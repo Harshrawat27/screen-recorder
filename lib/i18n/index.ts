@@ -1,3 +1,5 @@
+import { blogTwins, blogTwinsDe } from "./blog-map";
+
 // Languages for the localized marketing pages (home, privacy, terms, setup guide).
 // English lives at the normal paths; the others under /de, /fr and /ja.
 
@@ -39,9 +41,23 @@ export function splitPath(pathname: string): { locale: Locale; path: string } {
   return { locale: "en", path: pathname || "/" };
 }
 
-/** Where the language menu goes: the same page in that language, or its home page. */
+/** The blog index for a language: German has its own, the others read the English blog. */
+export const blogPath = (locale: Locale) => (locale === "de" ? "/de/blog" : "/blog");
+
+/**
+ * Where the language menu goes: the same page in that language, or its home page.
+ * Blog posts with a German version (lib/i18n/blog-map.ts) link to each other.
+ */
 export function switchHref(pathname: string, target: Locale) {
-  const { path } = splitPath(pathname);
+  const twins = blogTwins;
+  const twinsDe = blogTwinsDe;
+  const { locale, path } = splitPath(pathname);
   const clean = path.length > 1 ? path.replace(/\/$/, "") : "/";
+  if (clean === "/blog" || clean.startsWith("/blog/")) {
+    const slug = clean.slice("/blog/".length);
+    if (target === "de") return slug && locale === "en" && twins[slug] ? `/de/blog/${twins[slug]}` : slug && locale === "de" ? clean.replace("/blog", "/de/blog") : "/de/blog";
+    if (target === "en") return slug && locale === "de" && twinsDe[slug] ? `/blog/${twinsDe[slug]}` : slug && locale === "en" ? clean : "/blog";
+    return localePath(target, "/");
+  }
   return localePath(target, translatedPaths.includes(clean) ? clean : "/");
 }

@@ -2,6 +2,8 @@ import type { MetadataRoute } from "next";
 import { alternatives } from "@/lib/alternatives";
 import { guidePages, guidePath, teamGuidePages } from "@/lib/guide";
 import { posts } from "@/lib/blog";
+import { postsDe } from "@/lib/blog-de";
+import { blogTwins } from "@/lib/i18n/blog-map";
 import { site } from "@/lib/site";
 import { languageAlternates, localePath, otherLocales } from "@/lib/i18n";
 
@@ -20,7 +22,7 @@ const pages: { path: string; updated: string }[] = [
   { path: "/support", updated: "2026-11-10" },
   { path: "/about", updated: "2026-11-22" },
   { path: "/alternatives", updated: "2026-11-22" },
-  { path: "/blog", updated: "2026-11-22" },
+  { path: "/blog", updated: "2026-11-29" },
   { path: "/privacy", updated: "2026-11-21" },
   { path: "/terms", updated: "2026-11-28" },
 ];
@@ -39,6 +41,18 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...guidePages.map((page) => ({ url: `${site.url}${guidePath(page.slug)}`, lastModified: "2026-11-21" })),
     ...teamGuidePages.map((page) => ({ url: `${site.url}${guidePath(page.slug, "/guide/team")}`, lastModified: "2026-11-25" })),
     { url: `${site.url}/guide/update`, lastModified: "2026-11-26" },
-    ...posts.map((post) => ({ url: `${site.url}/blog/${post.slug}`, lastModified: post.updated })),
+    ...posts.map((post) => ({
+      url: `${site.url}/blog/${post.slug}`,
+      lastModified: post.updated,
+      ...(blogTwins[post.slug]
+        ? { alternates: { languages: { en: `${site.url}/blog/${post.slug}`, de: `${site.url}/de/blog/${blogTwins[post.slug]}` } } }
+        : {}),
+    })),
+    { url: `${site.url}/de/blog`, lastModified: "2026-11-29", alternates: { languages: { en: `${site.url}/blog`, de: `${site.url}/de/blog` } } },
+    ...postsDe.map((post) => ({
+      url: `${site.url}/de/blog/${post.slug}`,
+      lastModified: post.updated,
+      ...(post.en ? { alternates: { languages: { en: `${site.url}/blog/${post.en}`, de: `${site.url}/de/blog/${post.slug}` } } } : {}),
+    })),
   ];
 }

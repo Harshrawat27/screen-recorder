@@ -9,7 +9,7 @@ import { site } from "@/lib/site";
 export const metadata: Metadata = {
   title: "Blog",
   description: `Guides on screen recording, async video and working with clients, from the maker of ${site.name}.`,
-  alternates: { canonical: "/blog" },
+  alternates: { canonical: "/blog", languages: { en: "/blog", de: "/de/blog", "x-default": "/blog" } },
 };
 
 export default function BlogIndexPage() {
@@ -60,7 +60,7 @@ export default function BlogIndexPage() {
         </ul>
       </main>
 
-      <SiteFooter />
+      <SiteFooter path="/blog" />
     </>
   );
 }

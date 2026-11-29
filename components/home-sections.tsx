@@ -4,7 +4,7 @@ import { Savings } from "@/components/savings";
 import { CheckIcon, LogoMark, buttonClass } from "@/components/ui";
 import { site } from "@/lib/site";
 import { LIFETIME_PRICE, MAC_PRICE, shownTiers } from "@/lib/pricing";
-import { type Locale, fill, localeNames, localePath, locales } from "@/lib/i18n";
+import { type Locale, blogPath, fill, localeNames, localePath, locales, switchHref } from "@/lib/i18n";
 import { homeCopy } from "@/lib/i18n/home";
 import { ui } from "@/lib/i18n/ui";
 import type { HomeCopy } from "@/lib/i18n/home-types";
@@ -679,7 +679,7 @@ function footerColumns(locale: Locale) {
         { href: locale === "en" ? "/pricing" : `${home}/#pricing`, label: t.pricing },
         { href: `${home}/#faq`, label: t.faq },
         { href: "/roadmap", label: t.roadmap },
-        { href: "/blog", label: t.blog },
+        { href: blogPath(locale), label: t.blog },
         { href: localePath(locale, "/guide"), label: t.guide },
         { href: "/guide/team", label: t.teamGuide },
         { href: "/support", label: t.support },
@@ -743,7 +743,7 @@ export function SiteFooter({ locale = "en", path }: { locale?: Locale; path?: st
         {locales.map((l) => (
           <Link
             key={l}
-            href={localePath(l, path ?? "/")}
+            href={switchHref(localePath(locale, path ?? "/"), l)}
             hrefLang={l}
             lang={l}
             aria-current={l === locale ? "true" : undefined}

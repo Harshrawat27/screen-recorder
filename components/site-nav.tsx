@@ -5,7 +5,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { LanguageMenu } from "@/components/language-menu";
 import { LogoMark } from "@/components/ui";
 import { site } from "@/lib/site";
-import { type Locale, localePath } from "@/lib/i18n";
+import { type Locale, blogPath, localePath } from "@/lib/i18n";
 import { homeCopy } from "@/lib/i18n/home";
 import "./sky-hero.css";
 
@@ -19,7 +19,7 @@ function navLinks(locale: Locale): { href: string; label: string; demo?: boolean
     { href: `${home === "/" ? "" : home}/#how`, label: t.how, demo: true },
     { href: `${home === "/" ? "" : home}/#pricing`, label: t.pricing },
     { href: localePath(locale, "/guide"), label: t.guide },
-    { href: "/blog", label: t.blog },
+    { href: blogPath(locale), label: t.blog },
   ];
 }
 
