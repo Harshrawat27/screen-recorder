@@ -66,10 +66,6 @@ export const en: HomeCopy = {
     },
     bubble: { title: "Camera bubble", body: "Put your face in the corner so it feels like a conversation." },
     viewer: { title: "Anyone can watch", body: "Viewers just open the link. It plays in any browser, on any phone, without an account." },
-    safe: {
-      title: "Recordings don't get lost",
-      body: "Every recording is saved on your computer until it has fully uploaded, so a closed tab or a dropped connection doesn't cost you a take.",
-    },
     team: {
       title: "Bring your whole team",
       body: "Invite people by email into one shared library. Everyone records with their own account, and removing someone locks them out right away.",
@@ -92,7 +88,6 @@ export const en: HomeCopy = {
       oursForever: "{name}, forever",
       noSignup: "No sign-up to watch",
       anyBrowser: "Any browser",
-      safeRows: ["Saved on this computer", "Uploading as you talk", "Wi-Fi dropped? Picks up where it left off"],
       you: "You",
       admin: "Admin",
       invite: "Invite",

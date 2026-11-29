@@ -47,7 +47,6 @@ export type HomeCopy = {
     price: { title: string; body: string }; // {price}
     bubble: { title: string; body: string };
     viewer: { title: string; body: string };
-    safe: { title: string; body: string };
     team: { title: string; body: string };
     download: { title: string; body: string };
     talk: { title: string; body: string };
@@ -64,7 +63,6 @@ export type HomeCopy = {
       oursForever: string; // {name}
       noSignup: string;
       anyBrowser: string;
-      safeRows: [string, string, string];
       you: string;
       admin: string;
       invite: string;

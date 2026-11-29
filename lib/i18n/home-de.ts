@@ -64,10 +64,6 @@ export const de: HomeCopy = {
     },
     bubble: { title: "Kamerablase", body: "Zeig dein Gesicht in der Ecke, damit es sich wie ein Gespräch anfühlt." },
     viewer: { title: "Jeder kann zuschauen", body: "Zuschauer öffnen einfach den Link. Er läuft in jedem Browser und auf jedem Handy, ohne Konto." },
-    safe: {
-      title: "Keine Aufnahme geht verloren",
-      body: "Jede Aufnahme wird auf deinem Computer gespeichert, bis sie vollständig hochgeladen ist. Ein geschlossener Tab oder ein Verbindungsabbruch kostet dich keinen Take.",
-    },
     team: {
       title: "Bring dein ganzes Team mit",
       body: "Lade Leute per E-Mail in eine gemeinsame Bibliothek ein. Jeder nimmt mit seinem eigenen Konto auf, und wer entfernt wird, verliert sofort den Zugang.",
@@ -90,7 +86,6 @@ export const de: HomeCopy = {
       oursForever: "{name}, für immer",
       noSignup: "Zuschauen ohne Anmeldung",
       anyBrowser: "Jeder Browser",
-      safeRows: ["Auf diesem Computer gespeichert", "Lädt hoch, während du sprichst", "WLAN weg? Macht dort weiter, wo es aufgehört hat"],
       you: "Du",
       admin: "Admin",
       invite: "Einladen",

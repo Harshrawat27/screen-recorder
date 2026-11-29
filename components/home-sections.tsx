@@ -170,25 +170,6 @@ function ViewerVisual({ v }: { v: V }) {
   );
 }
 
-function SafeVisual({ v }: { v: V }) {
-  return (
-    <div className="flex h-full min-h-[200px] flex-col justify-center gap-2.5">
-      {[
-        { label: v.safeRows[0], done: true },
-        { label: v.safeRows[1], done: true },
-        { label: v.safeRows[2], done: false },
-      ].map((row) => (
-        <div key={row.label} className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-sm">
-          <span className={`grid size-5 shrink-0 place-items-center rounded-full ${row.done ? "bg-text text-canvas" : "border-2 border-line-strong"}`}>
-            {row.done && <CheckIcon className="size-3" />}
-          </span>
-          {row.label}
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function TeamVisual({ v }: { v: V }) {
   const people = [
     { name: v.you, note: v.admin },
@@ -297,16 +278,13 @@ export function Features({ price, locale = "en" }: { price: number; locale?: Loc
         <Tile className="md:col-span-1 lg:col-span-2" title={t.viewer.title} body={t.viewer.body}>
           <ViewerVisual v={v} />
         </Tile>
-        <Tile className="md:col-span-1 lg:col-span-2" title={t.safe.title} body={t.safe.body}>
-          <SafeVisual v={v} />
-        </Tile>
         <Tile className="md:col-span-1 lg:col-span-2" title={t.team.title} body={t.team.body}>
           <TeamVisual v={v} />
         </Tile>
         <Tile className="md:col-span-1 lg:col-span-2" title={t.download.title} body={t.download.body}>
           <DownloadVisual v={v} />
         </Tile>
-        <Tile className="md:col-span-2 lg:col-span-4" title={t.talk.title} body={t.talk.body}>
+        <Tile className="md:col-span-1 lg:col-span-2" title={t.talk.title} body={t.talk.body}>
           <TalkVisual v={v} />
         </Tile>
       </div>

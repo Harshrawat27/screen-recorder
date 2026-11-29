@@ -64,10 +64,6 @@ export const fr: HomeCopy = {
     },
     bubble: { title: "Bulle caméra", body: "Montrez votre visage dans un coin pour que ça ressemble à une vraie conversation." },
     viewer: { title: "Tout le monde peut regarder", body: "Les spectateurs ouvrent simplement le lien. Il fonctionne dans n’importe quel navigateur et sur n’importe quel téléphone, sans compte." },
-    safe: {
-      title: "Aucun enregistrement perdu",
-      body: "Chaque enregistrement est sauvegardé sur votre ordinateur jusqu’à ce qu’il soit entièrement envoyé. Un onglet fermé ou une coupure réseau ne vous fait pas perdre une prise.",
-    },
     team: {
       title: "Invitez toute votre équipe",
       body: "Invitez des personnes par e-mail dans une bibliothèque partagée. Chacun enregistre avec son propre compte, et une personne retirée perd l’accès immédiatement.",
@@ -90,7 +86,6 @@ export const fr: HomeCopy = {
       oursForever: "{name}, pour toujours",
       noSignup: "Visionnage sans inscription",
       anyBrowser: "Tous les navigateurs",
-      safeRows: ["Sauvegardé sur cet ordinateur", "S’envoie pendant que vous parlez", "Wi-Fi coupé ? Reprend là où il s’était arrêté"],
       you: "Vous",
       admin: "Admin",
       invite: "Inviter",
