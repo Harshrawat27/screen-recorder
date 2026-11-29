@@ -122,6 +122,7 @@ export type HomeCopy = {
     about: string;
     privacy: string;
     terms: string;
+    imprint: string;
     notAffiliated: string;
     language: string;
   };

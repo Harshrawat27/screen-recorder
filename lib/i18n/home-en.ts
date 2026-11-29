@@ -176,6 +176,7 @@ export const en: HomeCopy = {
     about: "About",
     privacy: "Privacy",
     terms: "Terms",
+    imprint: "Legal notice",
     notAffiliated: "Not affiliated with Cloudflare or any product we compare against.",
     language: "Language",
   },

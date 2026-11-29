@@ -219,6 +219,7 @@ export const ja: HomeCopy = {
     about: "私たちについて",
     privacy: "プライバシー",
     terms: "利用規約",
+    imprint: "運営者情報",
     notAffiliated: "Cloudflareおよび比較対象の製品とは提携していません。",
     language: "言語",
   },

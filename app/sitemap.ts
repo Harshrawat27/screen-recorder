@@ -48,6 +48,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
         ? { alternates: { languages: { en: `${site.url}/blog/${post.slug}`, de: `${site.url}/de/blog/${blogTwins[post.slug]}` } } }
         : {}),
     })),
+    { url: `${site.url}/legal-notice`, lastModified: "2026-11-29", alternates: { languages: { en: `${site.url}/legal-notice`, de: `${site.url}/de/impressum` } } },
+    { url: `${site.url}/de/impressum`, lastModified: "2026-11-29", alternates: { languages: { en: `${site.url}/legal-notice`, de: `${site.url}/de/impressum` } } },
     { url: `${site.url}/de/blog`, lastModified: "2026-11-29", alternates: { languages: { en: `${site.url}/blog`, de: `${site.url}/de/blog` } } },
     ...postsDe.map((post) => ({
       url: `${site.url}/de/blog/${post.slug}`,

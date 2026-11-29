@@ -703,6 +703,7 @@ function footerColumns(locale: Locale) {
         { href: "/about", label: t.about },
         { href: localePath(locale, "/privacy"), label: t.privacy },
         { href: localePath(locale, "/terms"), label: t.terms },
+        { href: locale === "de" ? "/de/impressum" : "/legal-notice", label: t.imprint },
       ],
     },
   ];

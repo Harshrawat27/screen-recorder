@@ -59,5 +59,7 @@ export function switchHref(pathname: string, target: Locale) {
     if (target === "en") return slug && locale === "de" && twinsDe[slug] ? `/blog/${twinsDe[slug]}` : slug && locale === "en" ? clean : "/blog";
     return localePath(target, "/");
   }
+  // The legal notice: German Impressum at /de/impressum, English at /legal-notice for everyone else.
+  if (clean === "/legal-notice" || (locale === "de" && clean === "/impressum")) return target === "de" ? "/de/impressum" : target === "en" ? "/legal-notice" : localePath(target, "/");
   return localePath(target, translatedPaths.includes(clean) ? clean : "/");
 }

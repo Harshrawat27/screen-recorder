@@ -219,6 +219,7 @@ export const de: HomeCopy = {
     about: "Über uns",
     privacy: "Datenschutz",
     terms: "Nutzungsbedingungen",
+    imprint: "Impressum",
     notAffiliated: "Nicht mit Cloudflare oder einem der verglichenen Produkte verbunden.",
     language: "Sprache",
   },
