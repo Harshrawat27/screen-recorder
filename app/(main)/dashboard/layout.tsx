@@ -1,5 +1,6 @@
 import { AccountMenu } from '@/components/account-menu';
-import { AnalyticsIdentify } from '@/components/analytics';
+import { AdsConversionEvent, AnalyticsIdentify } from '@/components/analytics';
+import { NEW_ACCOUNT_MS } from '@/lib/ads';
 import { MobileNav, SidebarNav } from '@/components/dashboard-nav';
 import { DashboardSearch } from '@/components/dashboard-search';
 import { NotificationBell } from '@/components/notification-bell';
@@ -43,6 +44,8 @@ export default async function DashboardLayout({
   return (
     <div className='lg:flex'>
       <AnalyticsIdentify id={user.id} />
+      {/* Google Ads "Sign-up": only for an account created in the last few minutes, once per browser. */}
+      {Date.now() - new Date(user.createdAt).getTime() < NEW_ACCOUNT_MS && <AdsConversionEvent kind='signup' id={user.id} />}
       <aside className='hidden border-r border-line bg-surface lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-64 lg:shrink-0 lg:flex-col'>
         <div className='px-5 pb-6 pt-5'>
           <Logo />

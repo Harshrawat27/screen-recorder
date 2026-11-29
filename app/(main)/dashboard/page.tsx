@@ -15,6 +15,7 @@ import { getPersonal, personalEnabled } from "@/lib/personal";
 import { requireSession } from "@/lib/session";
 import { getAccess, syncPayment } from "@/lib/billing";
 import { ownerFeatures } from "@/lib/plan";
+import { AdsConversionEvent } from "@/components/analytics";
 
 export const metadata: Metadata = { title: "Library", robots: { index: false } };
 
@@ -104,6 +105,15 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           />
         </PageHeader>
 
+        {/* Google Ads "Purchase": back from a paid Dodo checkout (not AppSumo or team access). */}
+        {returning && access.paid && access.purchase && !access.viaTeam && access.purchase.tier !== "appsumo" && (
+          <AdsConversionEvent
+            kind="purchase"
+            id={access.purchase.payment_id}
+            amount={access.purchase.amount / 100}
+            currency={access.purchase.currency}
+          />
+        )}
         {returning && access.paid && (
           <p role="status" className="mt-8 max-w-3xl rounded-control border border-line bg-surface px-4 py-3 text-sm">
             <span className="font-semibold">Payment received. Thank you!</span>{" "}

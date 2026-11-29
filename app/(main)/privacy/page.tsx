@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function Privacy() {
   return (
-    <LegalPage title="Privacy" updated="21 November 2026" path="/privacy">
+    <LegalPage title="Privacy" updated="29 November 2026" path="/privacy">
       <p>
         {site.name} is a screen recorder (a website and a Chrome extension) built so that your recordings live in your
         own Cloudflare account, not ours. This page explains what we keep, what passes through our services, and what
@@ -121,17 +121,23 @@ export default function Privacy() {
           they move from the home page to signing up, buying and setting up. PostHog sets a cookie (named{" "}
           <code>ph_…_posthog</code>) and receives your IP address, browser and the pages you visit. It can record your
           visit as a replay of clicks and scrolling, with anything you type hidden. PostHog stores this data in the
-          United States and processes it under its own privacy policy. There are no ads.
+          United States and processes it under its own privacy policy.
+        </li>
+        <li>
+          We advertise on Google. To see which ads lead to a signup or a purchase, we use the Google Ads tag. It sets a cookie
+          (named <code>_gcl_au</code>, and <code>_gcl_aw</code> if you arrived from one of our ads), and Google receives your IP
+          address, browser and the page you&rsquo;re on, which it processes under its own privacy policy. We use it only to
+          measure our ads: no remarketing, no personalised ads, and we never send Google your name or email.
         </li>
         <li>
           When you sign in, we link these visits to your {site.name} account using an internal ID, never your email. We
           also note when you buy, connect Cloudflare and connect the extension, so we can see where people get stuck.
         </li>
-        <li>PostHog doesn&rsquo;t run on shared video pages, so people watching your recordings aren&rsquo;t tracked.</li>
+        <li>PostHog and the Google Ads tag don&rsquo;t run on shared video pages, so people watching your recordings aren&rsquo;t tracked.</li>
         <li>
           Visitors in Europe (the EU, EEA, UK and Switzerland) are asked first, and PostHog loads only if they choose
-          Allow. Everyone else can turn it off at any time: choose Cookie settings at the bottom of any page, then Decline,
-          and the PostHog cookie is removed.
+          Allow. The Google Ads tag follows the same choice. Everyone else can turn both off at any time: choose Cookie
+          settings at the bottom of any page, then Decline, and the PostHog and Google Ads cookies are removed.
         </li>
         <li>
           People watching a share link don&rsquo;t need an account. Like any website, our hosting providers (Vercel and
@@ -141,7 +147,7 @@ export default function Privacy() {
 
       <h2>Services we use</h2>
       <ul>
-        <li>Google, to sign you in.</li>
+        <li>Google, to sign you in, and Google Ads, to measure our ads, as described above.</li>
         <li>Dodo Payments, to process payments. It receives your name and email for checkout and receipts.</li>
         <li>Vercel, to host our website and database.</li>
         <li>PostHog, for website analytics, as described above.</li>

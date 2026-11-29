@@ -8,10 +8,13 @@ import { POSTHOG_KEY, POSTHOG_UI, untracked } from "@/lib/analytics";
 import { getRegion } from "@/lib/region";
 import { type Locale, localePath } from "@/lib/i18n";
 import { ui } from "@/lib/i18n/ui";
+import { ADS_ID, ADS_LABELS, type AdsConversion } from "@/lib/ads";
 
 // PostHog in the browser, and the cookie banner.
 //   Europe (EU, EEA, UK, Switzerland): nothing loads until the visitor chooses Allow.
 //   Everyone else: it loads straight away; "Cookie settings" in the footer turns it off.
+// The same choice covers the Google Ads tag (lib/ads.ts), which only measures which ads lead to
+// signups and purchases: no remarketing, no ad personalisation.
 // It never loads on shared video pages (/v/...). PostHog's code is fetched only when it's
 // about to run, so it doesn't slow the first paint. Typing is hidden in session replays.
 
@@ -37,7 +40,84 @@ function save(choice: "yes" | "no") {
   } catch {}
 }
 
+/* ---------- Google Ads (conversion measurement only) ---------- */
+
+type Gtag = (...args: unknown[]) => void;
+let adsReady = false;
+const pendingConversions: (() => void)[] = [];
+
+function gtag(..._args: unknown[]) {
+  const w = window as unknown as { dataLayer: unknown[]; gtag?: Gtag };
+  w.dataLayer = w.dataLayer || [];
+  // gtag.js reads the arguments object itself, as Google's snippet does.
+  // eslint-disable-next-line prefer-rest-params
+  w.dataLayer.push(arguments);
+}
+
+function startAds() {
+  if (adsReady) return;
+  adsReady = true;
+  gtag("consent", "default", {
+    ad_storage: "granted",
+    ad_user_data: "granted",
+    ad_personalization: "denied",
+    analytics_storage: "denied",
+  });
+  gtag("js", new Date());
+  gtag("config", ADS_ID, { allow_ad_personalization_signals: false });
+  const script = document.createElement("script");
+  script.async = true;
+  script.src = `https://www.googletagmanager.com/gtag/js?id=${ADS_ID}`;
+  document.head.appendChild(script);
+  for (const send of pendingConversions.splice(0)) send();
+}
+
+function stopAds() {
+  if (adsReady) gtag("consent", "update", { ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" });
+  for (const c of document.cookie.split(";")) {
+    const name = c.split("=")[0].trim();
+    if (name.startsWith("_gcl")) {
+      document.cookie = `${name}=; Max-Age=0; path=/`;
+      document.cookie = `${name}=; Max-Age=0; path=/; domain=.${location.hostname.replace(/^www\./, "")}`;
+    }
+  }
+}
+
+/**
+ * Reports a conversion to Google Ads, once per `id` in this browser. Waits for consent: if the
+ * visitor hasn't allowed cookies, nothing is sent.
+ */
+export function reportConversion(kind: AdsConversion, id: string, value?: { amount: number; currency: string }) {
+  const label = ADS_LABELS[kind];
+  if (!label) return;
+  const key = `st_ads_${kind}_${id}`;
+  try {
+    if (localStorage.getItem(key)) return;
+  } catch {}
+  const send = () => {
+    gtag("event", "conversion", {
+      send_to: `${ADS_ID}/${label}`,
+      transaction_id: id,
+      ...(value ? { value: value.amount, currency: value.currency } : {}),
+    });
+    try {
+      localStorage.setItem(key, "1");
+    } catch {}
+  };
+  if (adsReady) send();
+  else pendingConversions.push(send);
+}
+
+/** Fires one conversion when the page shows (see the dashboard). */
+export function AdsConversionEvent({ kind, id, amount, currency }: { kind: AdsConversion; id: string; amount?: number; currency?: string }) {
+  useEffect(() => {
+    reportConversion(kind, id, amount !== undefined && currency ? { amount, currency } : undefined);
+  }, [kind, id, amount, currency]);
+  return null;
+}
+
 function start(): Promise<PostHog | null> {
+  startAds();
   if (ph) {
     if (ph.has_opted_out_capturing()) ph.opt_in_capturing();
     return Promise.resolve(ph);
@@ -77,6 +157,7 @@ function startWhenIdle() {
 }
 
 function stop() {
+  stopAds();
   if (ph) {
     ph.opt_out_capturing();
     ph.stopSessionRecording();

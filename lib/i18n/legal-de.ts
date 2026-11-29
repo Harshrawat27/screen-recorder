@@ -4,7 +4,7 @@ export const privacyDe: LegalDoc = {
   title: "Datenschutz",
   description:
     "Was Showthrough speichert, was es nie sieht und wie Analyse und Cookies funktionieren. Deine Videos bleiben in deinem eigenen Cloudflare-Konto, nicht auf unseren Servern.",
-  updated: "21. November 2026",
+  updated: "29. November 2026",
   intro: [
     "Showthrough ist ein Bildschirmrekorder (eine Website und eine Chrome-Erweiterung), der so gebaut ist, dass deine Aufnahmen in deinem eigenen Cloudflare-Konto liegen, nicht in unserem. Diese Seite erklärt, was wir speichern, was durch unsere Dienste läuft und was die Erweiterung auf deinem Computer tut.",
   ],
@@ -62,17 +62,18 @@ export const privacyDe: LegalDoc = {
       id: "analytics",
       ul: [
         "Wir nutzen Vercel Web Analytics, um Seitenaufrufe zu zählen. Es verwendet keine Cookies.",
-        "Außerdem nutzen wir PostHog, um zu verstehen, wie Menschen unsere Website nutzen: welche Seiten sie besuchen, wo sie klicken und wie sie von der Startseite zur Anmeldung, zum Kauf und zur Einrichtung gelangen. PostHog setzt ein Cookie (namens ph_…_posthog) und erhält deine IP-Adresse, deinen Browser und die besuchten Seiten. Es kann deinen Besuch als Wiedergabe von Klicks und Scrollen aufzeichnen, wobei alles, was du eintippst, verborgen bleibt. PostHog speichert diese Daten in den USA und verarbeitet sie nach seiner eigenen Datenschutzerklärung. Es gibt keine Werbung.",
+        "Außerdem nutzen wir PostHog, um zu verstehen, wie Menschen unsere Website nutzen: welche Seiten sie besuchen, wo sie klicken und wie sie von der Startseite zur Anmeldung, zum Kauf und zur Einrichtung gelangen. PostHog setzt ein Cookie (namens ph_…_posthog) und erhält deine IP-Adresse, deinen Browser und die besuchten Seiten. Es kann deinen Besuch als Wiedergabe von Klicks und Scrollen aufzeichnen, wobei alles, was du eintippst, verborgen bleibt. PostHog speichert diese Daten in den USA und verarbeitet sie nach seiner eigenen Datenschutzerklärung.",
+        "Wir schalten Anzeigen bei Google. Um zu sehen, welche Anzeigen zu einer Anmeldung oder einem Kauf führen, nutzen wir das Google-Ads-Tag. Es setzt ein Cookie (namens _gcl_au, und _gcl_aw, wenn du über eine unserer Anzeigen kommst), und Google erhält deine IP-Adresse, deinen Browser und die aufgerufene Seite und verarbeitet sie nach seiner eigenen Datenschutzerklärung. Wir nutzen es nur, um unsere Anzeigen zu messen: kein Remarketing, keine personalisierte Werbung, und wir übermitteln Google nie deinen Namen oder deine E-Mail-Adresse.",
         "Wenn du dich anmeldest, verknüpfen wir diese Besuche über eine interne ID mit deinem Showthrough-Konto, nie über deine E-Mail-Adresse. Wir vermerken außerdem, wann du kaufst, Cloudflare verbindest und die Erweiterung verbindest, damit wir sehen, wo Menschen hängen bleiben.",
-        "PostHog läuft nicht auf geteilten Videoseiten, Personen, die deine Aufnahmen ansehen, werden also nicht erfasst.",
-        "Besucher in Europa (EU, EWR, Vereinigtes Königreich und Schweiz) werden zuerst gefragt, und PostHog lädt nur, wenn sie „Zulassen“ wählen. Alle anderen können es jederzeit abschalten: Wähle „Cookie settings“ unten auf jeder Seite und dann „Decline“, und das PostHog-Cookie wird entfernt.",
+        "PostHog und das Google-Ads-Tag laufen nicht auf geteilten Videoseiten, Personen, die deine Aufnahmen ansehen, werden also nicht erfasst.",
+        "Besucher in Europa (EU, EWR, Vereinigtes Königreich und Schweiz) werden zuerst gefragt, und PostHog und das Google-Ads-Tag laden nur, wenn sie „Zulassen“ wählen. Alle anderen können beides jederzeit abschalten: Wähle „Cookie-Einstellungen“ unten auf jeder Seite und dann „Ablehnen“, und die Cookies von PostHog und Google Ads werden entfernt.",
         "Wer einen Link ansieht, braucht kein Konto. Wie bei jeder Website verarbeiten unsere Hosting-Anbieter (Vercel und Cloudflare) grundlegende Anfragedaten wie IP-Adressen, um die Seite und das Video auszuliefern.",
       ],
     },
     {
       h: "Dienste, die wir nutzen",
       ul: [
-        "Google, für die Anmeldung.",
+        "Google, für die Anmeldung, und Google Ads, um unsere Anzeigen zu messen (siehe oben).",
         "Dodo Payments, für Zahlungen. Es erhält deinen Namen und deine E-Mail-Adresse für Bezahlung und Belege.",
         "Vercel, für unsere Website und Datenbank.",
         "PostHog, für die Website-Analyse wie oben beschrieben.",

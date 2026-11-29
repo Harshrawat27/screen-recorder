@@ -11,7 +11,7 @@ export type UiCopy = {
 export const ui: Record<Locale, UiCopy> = {
   en: {
     cookie: {
-      text: "We use cookies to see how people use our website, so we can make it better. No ads.",
+      text: "We use cookies to see how people use our website and which of our ads bring visitors, so we can improve both. No personalised ads.",
       privacy: "Privacy",
       decline: "Decline",
       allow: "Allow",
@@ -30,7 +30,7 @@ export const ui: Record<Locale, UiCopy> = {
   },
   de: {
     cookie: {
-      text: "Wir nutzen Cookies, um zu sehen, wie unsere Website genutzt wird, damit wir sie verbessern können. Keine Werbung.",
+      text: "Wir nutzen Cookies, um zu sehen, wie unsere Website genutzt wird und welche unserer Anzeigen Besucher bringen, damit wir beides verbessern können. Keine personalisierte Werbung.",
       privacy: "Datenschutz",
       decline: "Ablehnen",
       allow: "Zulassen",
@@ -49,7 +49,7 @@ export const ui: Record<Locale, UiCopy> = {
   },
   fr: {
     cookie: {
-      text: "Nous utilisons des cookies pour comprendre comment notre site est utilisé et l’améliorer. Pas de publicité.",
+      text: "Nous utilisons des cookies pour comprendre comment notre site est utilisé et quelles annonces amènent des visiteurs, afin d’améliorer les deux. Pas de publicité personnalisée.",
       privacy: "Confidentialité",
       decline: "Refuser",
       allow: "Autoriser",
@@ -68,7 +68,7 @@ export const ui: Record<Locale, UiCopy> = {
   },
   ja: {
     cookie: {
-      text: "サイトの使われ方を把握して改善するためにCookieを使用しています。広告はありません。",
+      text: "サイトの使われ方と、どの広告から訪問があったかを把握して改善するためにCookieを使用しています。パーソナライズ広告は表示しません。",
       privacy: "プライバシー",
       decline: "拒否",
       allow: "許可",
