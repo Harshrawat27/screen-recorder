@@ -9,9 +9,17 @@ const de = {
   more: "Mehr über mich (Englisch)",
 };
 
-// "About the author" box at the end of blog posts. German posts pass locale="de".
-export function AuthorBox({ locale = "en" }: { locale?: "en" | "de" } = {}) {
-  const t = locale === "de" ? de : { label: "About the author", by: "Written by", short: author.short, more: "More about me" };
+const fr = {
+  label: "À propos de l’auteur",
+  by: "Écrit par",
+  short:
+    "Développeur indépendant basé à Delhi et fondateur de Showthrough. J’ai travaillé cinq ans en freelance en design et développement front-end, envoyé des mises à jour vidéo à mes clients presque chaque jour, et créé Showthrough pour rendre cela plus simple et moins cher.",
+  more: "En savoir plus sur moi (en anglais)",
+};
+
+// "About the author" box at the end of blog posts. German and French posts pass their locale.
+export function AuthorBox({ locale = "en" }: { locale?: "en" | "de" | "fr" } = {}) {
+  const t = locale === "de" ? de : locale === "fr" ? fr : { label: "About the author", by: "Written by", short: author.short, more: "More about me" };
   return (
     <aside aria-label={t.label} className="mt-14 flex gap-5 rounded-[24px] border border-line bg-surface p-6 sm:p-7">
       <span

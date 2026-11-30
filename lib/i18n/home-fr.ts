@@ -207,7 +207,7 @@ export const fr: HomeCopy = {
     pricing: "Tarifs",
     faq: "FAQ",
     roadmap: "Feuille de route",
-    blog: "Blog (en anglais)",
+    blog: "Blog",
     guide: "Installation",
     teamGuide: "Guide équipe (en anglais)",
     support: "Support",

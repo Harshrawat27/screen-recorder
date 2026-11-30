@@ -10,7 +10,7 @@ import { buttonClass } from "@/components/ui";
 import { author, authorId, personSchema } from "@/lib/author";
 import { formatDate, getPost, posts } from "@/lib/blog";
 import { site } from "@/lib/site";
-import { blogTwins } from "@/lib/i18n/blog-map";
+import { postLanguages } from "@/lib/i18n/blog-map";
 
 export const dynamicParams = false;
 
@@ -29,8 +29,8 @@ export async function generateMetadata({ params }: PageProps<"/blog/[slug]">): P
     description: post.description,
     alternates: {
       canonical: url,
-      // The German version of this post, when there is one.
-      ...(blogTwins[post.slug] ? { languages: { en: url, de: `/de/blog/${blogTwins[post.slug]}`, "x-default": url } } : {}),
+      // The German or French version of this post, when there is one.
+      ...(Object.keys(postLanguages("en", post.slug)).length > 2 ? { languages: postLanguages("en", post.slug) } : {}),
     },
     authors: [{ name: author.name, url: `${site.url}${author.path}` }],
     openGraph: {

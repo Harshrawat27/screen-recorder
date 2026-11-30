@@ -10,6 +10,7 @@ import { SiteNav } from "@/components/site-nav";
 import { buttonClass } from "@/components/ui";
 import { author, authorId, personSchema } from "@/lib/author";
 import { getPostDe, postsDe } from "@/lib/blog-de";
+import { blogIndexLanguages, postLanguages } from "@/lib/i18n/blog-map";
 import { site } from "@/lib/site";
 
 // The German blog: /de/blog and /de/blog/[slug]. Posts live in lib/blog-de.tsx.
@@ -22,7 +23,7 @@ const ogImage = (src: string, alt: string) => [{ url: src, width: 1600, height: 
 export const blogIndexMetadataDe: Metadata = {
   title: "Blog",
   description: "Anleitungen zur Bildschirmaufnahme, zu Video-Updates und zu Loom, vom Entwickler von Showthrough.",
-  alternates: { canonical: "/de/blog", languages: { en: "/blog", de: "/de/blog", "x-default": "/blog" } },
+  alternates: { canonical: "/de/blog", languages: blogIndexLanguages },
   openGraph: { type: "website", locale: "de_DE", url: "/de/blog", title: "Blog | Showthrough", images: ogImage("/og/de.png", "Showthrough") },
 };
 
@@ -84,11 +85,7 @@ export function postMetadataDe(slug: string): Metadata {
   const post = getPostDe(slug);
   if (!post) return {};
   const url = `/de/blog/${post.slug}`;
-  const languages: Record<string, string> = { de: url };
-  if (post.en) {
-    languages.en = `/blog/${post.en}`;
-    languages["x-default"] = `/blog/${post.en}`;
-  }
+  const languages = postLanguages("de", post.slug);
   return {
     title: post.metaTitle,
     description: post.description,

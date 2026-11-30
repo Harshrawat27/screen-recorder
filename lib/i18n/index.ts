@@ -1,4 +1,4 @@
-import { blogTwins, blogTwinsDe } from "./blog-map";
+import { type BlogLocale, blogLocales, twinSlug } from "./blog-map";
 
 // Languages for the localized marketing pages (home, privacy, terms, setup guide).
 // English lives at the normal paths; the others under /de, /fr and /ja.
@@ -41,23 +41,23 @@ export function splitPath(pathname: string): { locale: Locale; path: string } {
   return { locale: "en", path: pathname || "/" };
 }
 
-/** The blog index for a language: German has its own, the others read the English blog. */
-export const blogPath = (locale: Locale) => (locale === "de" ? "/de/blog" : "/blog");
+const hasBlog = (locale: Locale): locale is BlogLocale => (blogLocales as readonly string[]).includes(locale);
+
+/** The blog index for a language: German and French have their own, Japanese reads the English blog. */
+export const blogPath = (locale: Locale) => (hasBlog(locale) && locale !== "en" ? `/${locale}/blog` : "/blog");
 
 /**
  * Where the language menu goes: the same page in that language, or its home page.
- * Blog posts with a German version (lib/i18n/blog-map.ts) link to each other.
+ * Blog posts with a version in the target language (lib/i18n/blog-map.ts) link to each other.
  */
 export function switchHref(pathname: string, target: Locale) {
-  const twins = blogTwins;
-  const twinsDe = blogTwinsDe;
   const { locale, path } = splitPath(pathname);
   const clean = path.length > 1 ? path.replace(/\/$/, "") : "/";
   if (clean === "/blog" || clean.startsWith("/blog/")) {
+    if (!hasBlog(target)) return localePath(target, "/");
     const slug = clean.slice("/blog/".length);
-    if (target === "de") return slug && locale === "en" && twins[slug] ? `/de/blog/${twins[slug]}` : slug && locale === "de" ? clean.replace("/blog", "/de/blog") : "/de/blog";
-    if (target === "en") return slug && locale === "de" && twinsDe[slug] ? `/blog/${twinsDe[slug]}` : slug && locale === "en" ? clean : "/blog";
-    return localePath(target, "/");
+    const twin = slug && hasBlog(locale) ? twinSlug(locale, slug, target) : undefined;
+    return twin ? `${blogPath(target)}/${twin}` : blogPath(target);
   }
   // The legal notice: German Impressum at /de/impressum, English at /legal-notice for everyone else.
   if (clean === "/legal-notice" || (locale === "de" && clean === "/impressum")) return target === "de" ? "/de/impressum" : target === "en" ? "/legal-notice" : localePath(target, "/");

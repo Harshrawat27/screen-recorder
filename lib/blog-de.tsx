@@ -1361,7 +1361,432 @@ const loomDownload: PostDe = {
 
 /* ---------- All German posts ---------- */
 
-export const postsDe: PostDe[] = [hub, windows, mac, programme, loomKosten, loomDownload];
+/* ---------- Loom-Alternativen ---------- */
+
+const loomAltFaqs = [
+  {
+    q: "Was ist die beste kostenlose Alternative zu Loom?",
+    a: "Für Links zum Teilen ohne Video- und Zeitlimit Showthrough. Für eine Datei in Chrome ohne Limits Screenity. Für lange Aufnahmen in hoher Qualität OBS Studio. Cap ist die Open-Source-Variante mit Links, aber auch mit 5 Minuten pro Video.",
+  },
+  {
+    q: "Warum suchen viele eine Alternative zu Loom?",
+    a: "Der kostenlose Plan von Loom endet bei 25 Videos pro Person und 5 Minuten pro Aufnahme. Bezahlte Pläne kosten 18 US-Dollar pro Person und Monat, was sich in Teams schnell summiert.",
+  },
+  {
+    q: "Gibt es eine Loom-Alternative ohne Zeitlimit?",
+    a: "Ja. Showthrough, Screenity und OBS Studio haben in der kostenlosen Version kein Zeitlimit. Vidyard und Screencastify erlauben 30 Minuten pro Video, ScreenPal 15 Minuten.",
+  },
+  {
+    q: "Gibt es eine Loom-Alternative, bei der die Videos nicht beim Anbieter liegen?",
+    a: "Ja. Bei Showthrough liegen die Videos in deinem eigenen Cloudflare-Konto. Bei OBS, Screenity und den eingebauten Tools bleiben sie als Datei auf deinem Computer.",
+  },
+  {
+    q: "Gibt es eine Loom-Alternative mit Einmalzahlung?",
+    a: "Ja. Showthrough ist kostenlos ohne Limits; für Kommentare, Benachrichtigungen und Teams zahlst du einmal statt jeden Monat.",
+  },
+];
+
+const loomAlternativen: PostDe = {
+  slug: "loom-alternativen",
+  en: "free-loom-alternatives",
+  title: "Loom-Alternativen: 8 kostenlose Tools und was sie wirklich erlauben",
+  metaTitle: "Loom-Alternativen: 8 kostenlose Tools im Vergleich",
+  description:
+    "8 kostenlose Alternativen zu Loom im Vergleich: Showthrough, Screenity, OBS, Cap, Vidyard, Screencastify, ScreenPal und Zight, mit den echten Limits jedes Gratis-Plans.",
+  excerpt: "Acht Bildschirm-Recorder mit kostenlosem Plan, ihre echten Limits und welcher zu Kunden-Updates, Tutorials oder langen Aufnahmen passt.",
+  published: "2026-11-30",
+  updated: "2026-11-30",
+  readingMinutes: 7,
+  image: {
+    src: "/blog/free-loom-alternatives.webp",
+    alt: "Karten von Bildschirm-Recordern mit Limits wie 5 Minuten, 30 Minuten und 10 Videos, eine orange hervorgehobene Karte ohne Limit",
+    width: 1600,
+    height: 900,
+  },
+  faqs: loomAltFaqs,
+  Body: () => (
+    <>
+      <p>
+        Der kostenlose Plan von Loom endet bei 25 Videos und 5 Minuten pro Aufnahme (mehr dazu in <Link href="/de/blog/loom-kosten">Loom Kosten
+        2026</Link>). Wer täglich Updates aufnimmt, stößt schnell an diese Grenze. Es gibt kostenlose Alternativen, die weiter gehen, aber jede hat
+        ihren eigenen Haken: ein Monatslimit, ein Wasserzeichen oder gar keinen Link. Ich kenne das Problem: Als Freelancer musste ich wegen der 5
+        Minuten oft zwei, drei Videos aufnehmen, um eine einzige Sache zu erklären, bis ich den bezahlten Plan für 18 $ genommen habe. Hier sind
+        acht Alternativen, die sich lohnen, mit den echten Limits.
+      </p>
+
+      <Hero
+        src="/blog/free-loom-alternatives.webp"
+        alt="Karten von Bildschirm-Recordern mit Limits wie 5 Minuten, 30 Minuten und 10 Videos, eine orange hervorgehobene Karte ohne Limit"
+      />
+
+      <div className="callout">
+        <p>
+          <strong>Kurz gesagt:</strong> Für Links zum Teilen ohne Video- und Zeitlimit nimm <Link href="/de">Showthrough</Link>: Es nimmt in Chrome auf
+          und kopiert den Link, sobald du stoppst. Für eine Datei in Chrome ohne Limits: Screenity. Für lange Aufnahmen in hoher Qualität am Desktop:
+          OBS Studio. Cap gibt dir 25 kostenlose Links im Monat, je 5 Minuten.
+        </p>
+      </div>
+
+      <p className="text-sm">
+        Showthrough ist von uns. Gratis-Pläne geprüft am 22. November 2026 auf den Websites der Anbieter. Sie ändern sich oft, prüfe sie also, bevor
+        du dich darauf verlässt.
+      </p>
+
+      <h2>Die Gratis-Pläne im Überblick</h2>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Tool</th>
+              <th scope="col">Limit im Gratis-Plan</th>
+              <th scope="col">Link zum Teilen</th>
+              <th scope="col">Am besten für</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Showthrough</th>
+              <td>Kein Video- und kein Zeitlimit</td>
+              <td>Ja, sobald du stoppst</td>
+              <td>Kunden- und Team-Updates ohne Limits</td>
+            </tr>
+            <tr>
+              <th scope="row">Screenity</th>
+              <td>Kein Video- und kein Zeitlimit</td>
+              <td>Nein, eine Datei</td>
+              <td>Aufnehmen in Chrome ohne Limits</td>
+            </tr>
+            <tr>
+              <th scope="row">OBS Studio</th>
+              <td>Keine Limits</td>
+              <td>Nein, eine Datei</td>
+              <td>Lange Aufnahmen in hoher Qualität</td>
+            </tr>
+            <tr>
+              <th scope="row">Cap</th>
+              <td>25 Links im Monat, je 5 Minuten</td>
+              <td>Ja</td>
+              <td>Entwickler, die Open Source wollen</td>
+            </tr>
+            <tr>
+              <th scope="row">Vidyard</th>
+              <td>5 Videos im Monat, je 30 Minuten</td>
+              <td>Ja</td>
+              <td>Vertriebsvideos</td>
+            </tr>
+            <tr>
+              <th scope="row">Screencastify</th>
+              <td>10 Videos, je 30 Minuten, Wasserzeichen</td>
+              <td>Ja</td>
+              <td>Lehrkräfte und Schulen</td>
+            </tr>
+            <tr>
+              <th scope="row">ScreenPal</th>
+              <td>15 Minuten pro Aufnahme</td>
+              <td>Ja</td>
+              <td>Tutorials mit etwas Schnitt</td>
+            </tr>
+            <tr>
+              <th scope="row">Zight</th>
+              <td>5 Minuten pro Aufnahme, 720p, 1 GB Speicher</td>
+              <td>Ja</td>
+              <td>Screenshots, GIFs und kurze Clips</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>1. Showthrough: Links ohne Limits</h2>
+      <p>
+        <Link href="/de">Showthrough</Link> ist von uns, lies diesen Abschnitt also mit diesem Wissen. Es ist eine Chrome-Erweiterung, die Bildschirm,
+        Kamera und Stimme aufnimmt und beim Stoppen einen Link kopiert. Der Gratis-Plan hat kein Limit bei Anzahl oder Länge der Videos und kein
+        Wasserzeichen, und Zuschauer schauen im Browser, ohne Konto. Das geht, weil deine Videos in deinem eigenen Cloudflare-Konto liegen, das du mit
+        einem Klick verbindest; die Einrichtung übernehmen wir.
+      </p>
+      <p>
+        <strong>Der Haken:</strong> Du brauchst ein kostenloses Cloudflare-Konto. Kommentare, Reaktionen, Teammitglieder und Benachrichtigungen gibt
+        es im bezahlten Plan, für den du <Link href={PRICING}>einmal zahlst</Link>, kein Abo. KI-Zusammenfassungen und einen Editor gibt es noch nicht.
+      </p>
+
+      <h2>2. Screenity: kostenlos und unbegrenzt in Chrome</h2>
+      <p>
+        <a href="https://screenity.io/extension" {...ext}>
+          Screenity
+        </a>{" "}
+        ist eine Chrome-Erweiterung für Bildschirm, Tab oder Kamera. Der Recorder ist kostenlos und Open Source, ohne Wasserzeichen und ohne
+        Zeitlimit, und du brauchst kein Konto. Während der Aufnahme kannst du auf den Bildschirm zeichnen, Bereiche verwischen und Klicks hervorheben.
+      </p>
+      <p>
+        <strong>Der Haken:</strong> Das Video wird auf deinem Computer gespeichert; zum Verschicken musst du es selbst irgendwo hochladen. Der Editor
+        mit Zooms und Untertiteln kostet extra.
+      </p>
+
+      <h2>3. OBS Studio: kostenlos, stark, aber aufwendig</h2>
+      <p>
+        <a href="https://obsproject.com" {...ext}>
+          OBS Studio
+        </a>{" "}
+        ist kostenlos und Open Source für Windows, Mac und Linux, ohne Limits bei Anzahl oder Länge der Aufnahmen. Du mischst Bildschirm, Kamera und
+        mehrere Mikrofone zu einem Video; die meisten Streamer und YouTuber nutzen es.
+      </p>
+      <p>
+        <strong>Der Haken:</strong> Szenen und Quellen einzurichten dauert, und es gibt weder Editor noch Links. Für ein Zwei-Minuten-Update an einen
+        Kunden ist es zu viel.
+      </p>
+
+      <h2>4. Cap: Open Source, mit kostenlosen Links</h2>
+      <p>
+        <a href="https://cap.so/pricing" {...ext}>
+          Cap
+        </a>{" "}
+        ist die Open-Source-Variante, die Loom am nächsten kommt: aufnehmen unter Mac, Windows oder Linux und einen Link teilen. Der Gratis-Plan ist
+        für private Nutzung und gibt dir 25 Links im Monat mit je bis zu 5 Minuten. Du kannst Cap auch selbst hosten.
+      </p>
+      <p>
+        <strong>Der Haken:</strong> 5 Minuten pro geteiltem Video, also dasselbe Limit wie bei Loom gratis.
+      </p>
+
+      <h2>5. Vidyard: 30-Minuten-Videos, 5 im Monat</h2>
+      <p>
+        <a href="https://www.vidyard.com/pricing/" {...ext}>
+          Vidyard
+        </a>{" "}
+        ist für Vertriebsteams gemacht. Der Gratis-Plan erlaubt bis zu 30 Minuten pro Video, sechsmal so lang wie Loom gratis.
+      </p>
+      <p>
+        <strong>Der Haken:</strong> nur 5 Videos im Monat, und die meisten Extras wie Untertitel, eigene Vorschaubilder und Statistiken kosten.
+      </p>
+
+      <h2>6. Screencastify: gemacht für Schulen</h2>
+      <p>
+        <a href="https://www.screencastify.com/pricing" {...ext}>
+          Screencastify
+        </a>{" "}
+        ist ein Chrome-Recorder, der bei Lehrkräften beliebt ist. Gratis gibt es 10 Videos mit bis zu 30 Minuten, die du behalten und teilen kannst.
+      </p>
+      <p>
+        <strong>Der Haken:</strong> Kostenlose Videos tragen ein Wasserzeichen, was vor Kunden unprofessionell wirkt.
+      </p>
+
+      <h2>7. ScreenPal: 15 Minuten mit Editor</h2>
+      <p>
+        <a href="https://screenpal.com/plans" {...ext}>
+          ScreenPal
+        </a>
+        , früher Screencast-O-Matic, nimmt gratis bis zu 15 Minuten am Stück auf und hat einen einfachen Editor zum Schneiden, Zuschneiden, für Text
+        und Sprachaufnahmen.
+      </p>
+      <p>
+        <strong>Der Haken:</strong> Der Gratis-Plan nimmt keinen Systemton auf, Ton vom Computer fehlt also im Video.
+      </p>
+
+      <h2>8. Zight: Screenshots, GIFs und kurze Videos</h2>
+      <p>
+        <a href="https://zight.com/pricing/" {...ext}>
+          Zight
+        </a>
+        , früher CloudApp, vereint Screenshots, GIFs und Bildschirmaufnahmen in einer App. Gratis gibt es 5-Minuten-Aufnahmen in bis zu 720p, 1 GB
+        Speicher insgesamt und Zugriff auf deine letzten 50 Aufnahmen.
+      </p>
+      <p>
+        <strong>Der Haken:</strong> 5 Minuten und 1 GB sind bei täglicher Nutzung schnell voll.
+      </p>
+
+      <h2>Dein Computer hat vielleicht schon einen Recorder</h2>
+      <p>
+        Windows 11 (<Keys>Windows</Keys> + <Keys>Umschalt</Keys> + <Keys>R</Keys>), Mac (<Keys>Umschalt</Keys> + <Keys>Befehl</Keys> +{" "}
+        <Keys>5</Keys>) und jedes Chromebook nehmen den Bildschirm kostenlos und ohne Zeitlimit auf. Wie Screenity und OBS liefern sie aber eine
+        Datei, keinen Link. Alle Schritte stehen in <Link href="/de/blog/bildschirmaufnahme">Bildschirmaufnahme auf jedem Computer</Link>.
+      </p>
+
+      <h2>Welche Alternative passt zu dir?</h2>
+      <ul>
+        <li>
+          <strong>Tägliche Updates an Kunden oder Kollegen, mit Link und ohne Limits:</strong> Showthrough. Ich habe jahrelang von Delhi aus für
+          Kunden in Deutschland und Europa gearbeitet; ein kurzes Video statt eines Meetings hat bei 3,5 bis 4,5 Stunden Zeitverschiebung viel Zeit
+          gespart.
+        </li>
+        <li>
+          <strong>Ab und zu ein kurzes Update:</strong> Cap, oder du bleibst bei Loom gratis.
+        </li>
+        <li>
+          <strong>Lange Walkthroughs oder Übergaben:</strong> Vidyard oder Screencastify (30 Minuten), oder Screenity, wenn du keinen Link brauchst.
+        </li>
+        <li>
+          <strong>Tutorials und YouTube:</strong> OBS Studio, oder ScreenPal für einfachen Schnitt.
+        </li>
+        <li>
+          <strong>Schulen:</strong> Screencastify.
+        </li>
+      </ul>
+
+      <Faqs items={loomAltFaqs} />
+    </>
+  ),
+};
+
+/* ---------- Loom herunterladen (App) ---------- */
+
+const loomAppFaqs = [
+  {
+    q: "Ist der Loom-Download kostenlos?",
+    a: "Ja. Die Desktop-App, die Chrome-Erweiterung und die Handy-Apps sind kostenlos. Ohne bezahlten Plan gelten aber die Limits des Starter-Plans: 25 Videos pro Person und 5 Minuten pro Aufnahme.",
+  },
+  {
+    q: "Brauche ich die Loom-App oder reicht die Chrome-Erweiterung?",
+    a: "Für einfache Aufnahmen reicht die Erweiterung. Die Desktop-App kann mehr: bis zu 4K in bezahlten Plänen, Zeichnen auf dem Bildschirm und Sprechernotizen.",
+  },
+  {
+    q: "Wo lade ich Loom für Windows oder Mac herunter?",
+    a: "Auf der offiziellen Download-Seite von Loom (loom.com/download). Lade die App nur dort herunter, nicht von anderen Download-Portalen.",
+  },
+  {
+    q: "Brauche ich ein Konto für Loom?",
+    a: "Ja. Nach der Installation meldest du dich mit einem Loom- oder Atlassian-Konto an, sonst kannst du nicht aufnehmen.",
+  },
+  {
+    q: "Gibt es eine Alternative zu Loom ohne Installation und ohne Limits?",
+    a: "Ja. Showthrough ist eine Chrome-Erweiterung ohne Video- und Zeitlimit. Sie kopiert beim Stoppen einen Link, und die Videos liegen in deinem eigenen Cloudflare-Konto.",
+  },
+];
+
+const loomApp: PostDe = {
+  slug: "loom-herunterladen",
+  title: "Loom herunterladen: Desktop-App, Chrome-Erweiterung und eine Alternative ohne Limits",
+  metaTitle: "Loom herunterladen: App für Windows, Mac und Chrome",
+  description:
+    "Loom herunterladen für Windows, Mac, Chrome und Handy: wo du die App bekommst, wie du sie einrichtest, was gratis gilt und welche Alternative ohne 5-Minuten-Limit auskommt.",
+  excerpt: "Wo du Loom für Windows, Mac, Chrome und Handy bekommst, Schritt für Schritt eingerichtet, und was im Gratis-Plan wirklich drin ist.",
+  published: "2026-11-30",
+  updated: "2026-11-30",
+  readingMinutes: 5,
+  image: {
+    src: "/blog/loom-chrome-extension.webp",
+    alt: "Ein Browserfenster mit geöffnetem Erweiterungsmenü und einer hervorgehobenen Aufnahme-Erweiterung, darunter drei Aufnahmearten: Bildschirm, Bildschirm mit Kamera und nur Kamera",
+    width: 1600,
+    height: 900,
+  },
+  faqs: loomAppFaqs,
+  Body: () => (
+    <>
+      <p>
+        Loom gibt es als Desktop-App für Windows und Mac, als Chrome-Erweiterung und als App fürs Handy. Alle sind kostenlos herunterzuladen, aber
+        nicht alle können dasselbe, und der Gratis-Plan hat feste Grenzen. Hier siehst du, welche Version du brauchst, wie du sie einrichtest und was
+        du tust, wenn dir die Limits im Weg stehen. Du willst nicht die App, sondern ein Loom-Video speichern? Dann lies{" "}
+        <Link href="/de/blog/loom-videos-herunterladen">Loom-Videos herunterladen</Link>.
+      </p>
+
+      <Hero
+        src="/blog/loom-chrome-extension.webp"
+        alt="Ein Browserfenster mit geöffnetem Erweiterungsmenü und einer hervorgehobenen Aufnahme-Erweiterung, darunter drei Aufnahmearten: Bildschirm, Bildschirm mit Kamera und nur Kamera"
+      />
+
+      <div className="callout">
+        <p>
+          <strong>Kurz gesagt:</strong> Die Desktop-App lädst du auf der offiziellen Download-Seite von Loom herunter, die Erweiterung im Chrome Web
+          Store. Beides ist gratis, aber im Starter-Plan auf 25 Videos und 5 Minuten pro Aufnahme begrenzt; bezahlte Pläne kosten 18 $ pro Person und
+          Monat. Ohne diese Limits: <Link href="/de">Showthrough</Link>, kostenlos ohne Video- und Zeitlimit.
+        </p>
+      </div>
+
+      <p className="text-sm">Geprüft am 24. November 2026 anhand der Hilfeseiten von Loom.</p>
+
+      <h2>Welche Loom-Version brauchst du?</h2>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Version</th>
+              <th scope="col">Installation</th>
+              <th scope="col">Beste Qualität</th>
+              <th scope="col">Gut für</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Chrome-Erweiterung</th>
+              <td>Sekunden, im Chrome Web Store</td>
+              <td>720p gratis, 1080p bezahlt</td>
+              <td>Schnelle Aufnahmen im Browser</td>
+            </tr>
+            <tr>
+              <th scope="row">Desktop-App (Windows, Mac)</th>
+              <td>Download und Installation</td>
+              <td>Bis zu 4K in bezahlten Plänen</td>
+              <td>Zeichnen, Sprechernotizen, ganze Apps</td>
+            </tr>
+            <tr>
+              <th scope="row">Handy (iPhone, Android)</th>
+              <td>App Store oder Google Play</td>
+              <td>Je nach Gerät</td>
+              <td>Videos unterwegs ansehen und aufnehmen</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>Loom für Windows und Mac herunterladen</h2>
+      <ol>
+        <li>
+          Öffne die{" "}
+          <a href="https://www.loom.com/download" {...ext}>
+            offizielle Download-Seite von Loom
+          </a>{" "}
+          und lade die Version für dein System herunter. Nimm die App nur von dort, nicht von anderen Download-Portalen.
+        </li>
+        <li>Installiere die App: unter Windows per Doppelklick auf die Datei, am Mac durch Ziehen in den Ordner „Programme“.</li>
+        <li>Melde dich mit deinem Loom- oder Atlassian-Konto an oder erstelle ein kostenloses Konto.</li>
+        <li>
+          Erlaube die Bildschirmaufnahme, das Mikrofon und die Kamera. Am Mac geht das unter Systemeinstellungen &gt; Datenschutz &amp;
+          Sicherheit.
+        </li>
+        <li>Wähle Bildschirm und Kamera, nur Bildschirm oder nur Kamera, und starte die Aufnahme. Beim Stoppen öffnet sich das Video mit einem Link.</li>
+      </ol>
+
+      <h2>Die Loom-Erweiterung für Chrome</h2>
+      <p>
+        Wenn du nur im Browser aufnimmst, reicht die Erweiterung: Suche im Chrome Web Store nach <strong>Loom</strong>, klicke auf „Hinzufügen“,
+        hefte sie über das Puzzle-Symbol an und melde dich an. Sie nimmt den ganzen Bildschirm, ein Fenster oder einen Tab auf, mit oder ohne
+        Kamera. Zeichnen auf dem Bildschirm und Sprechernotizen gibt es nur in der Desktop-App. Ich habe Loom als Freelancer fast immer über die
+        Erweiterung genutzt; für Updates an Kunden hat sie gereicht.
+      </p>
+
+      <h2>Was im Gratis-Plan drin ist</h2>
+      <ul>
+        <li>
+          <strong>25 Videos pro Person.</strong> Danach musst du alte Videos löschen oder bezahlen.
+        </li>
+        <li>
+          <strong>5 Minuten pro Bildschirmaufnahme.</strong> Die Aufnahme stoppt dann.
+        </li>
+        <li>
+          <strong>Bis zu 720p in der Erweiterung.</strong>
+        </li>
+        <li>
+          <strong>Bezahlte Pläne</strong> ab 18 $ pro Person und Monat. Alle Preise stehen in <Link href="/de/blog/loom-kosten">Loom Kosten 2026</Link>.
+        </li>
+      </ul>
+
+      <h2>Die Alternative: ohne 5-Minuten-Limit, ohne Abo</h2>
+      <p>
+        Loom war jahrelang mein meistgenutztes Tool als Freelancer. Ich habe damit Updates an Kunden in Deutschland und Europa geschickt, statt bei
+        3,5 bis 4,5 Stunden Zeitverschiebung ein gemeinsames Meeting zu suchen. Im Gratis-Plan musste ich wegen der 5 Minuten oft zwei, drei
+        Videos aufnehmen, um eine einzige Sache zu erklären. Irgendwann habe ich den Plan für 18 $ im Monat gekauft, und als zwei, drei Leute mit
+        mir gearbeitet haben, wurde es richtig teuer, weil Loom pro Person abrechnet.
+      </p>
+      <p>
+        Deshalb habe ich <Link href="/de">Showthrough</Link> gebaut. Es ist eine Chrome-Erweiterung, du lädst also keine App herunter. Du nimmst
+        Bildschirm, Kamera und Stimme auf, und sobald du stoppst, ist der Link kopiert. Es gibt kein Video- und kein Zeitlimit, die Videos liegen in
+        deinem eigenen Cloudflare-Konto, und für Kommentare und Teams <Link href={PRICING}>zahlst du einmal</Link> statt jeden Monat. Weitere
+        Optionen findest du in <Link href="/de/blog/loom-alternativen">Loom-Alternativen: 8 kostenlose Tools</Link>.
+      </p>
+
+      <Faqs items={loomAppFaqs} />
+    </>
+  ),
+};
+
+export const postsDe: PostDe[] = [hub, windows, mac, programme, loomKosten, loomDownload, loomAlternativen, loomApp];
 
 export function getPostDe(slug: string) {
   return postsDe.find((p) => p.slug === slug);
