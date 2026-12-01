@@ -15,6 +15,7 @@ export const blogTwins: Record<string, string> = {
 /** English slug → French slug. */
 export const blogTwinsFr: Record<string, string> = {
   "best-screen-recorders": "meilleurs-enregistreurs-ecran-gratuits",
+  "how-to-screen-record-on-windows": "enregistrer-son-ecran-windows",
 };
 
 const reverse = (map: Record<string, string>) => Object.fromEntries(Object.entries(map).map(([en, other]) => [other, en]));

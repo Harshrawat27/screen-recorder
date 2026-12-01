@@ -162,7 +162,8 @@ const hub: PostFr = {
       <p>
         Sous <strong>Windows 10</strong>, utilisez la Xbox Game Bar : ouvrez l’application à montrer et appuyez sur <Keys>Windows</Keys> +{" "}
         <Keys>Alt</Keys> + <Keys>R</Keys>. Elle n’enregistre qu’une fenêtre d’application à la fois, pas le bureau. Pour filmer l’écran entier
-        sous Windows 10, PowerPoint fait l’affaire : Insertion &gt; Enregistrement de l’écran.
+        sous Windows 10, PowerPoint fait l’affaire : Insertion &gt; Enregistrement de l’écran. Toutes les étapes sont dans{" "}
+        <Link href="/fr/blog/enregistrer-son-ecran-windows">enregistrer son écran sur PC Windows 11 et 10</Link>.
       </p>
 
       <h2>Enregistrer son écran sur Mac</h2>
@@ -525,7 +526,219 @@ const gratuits: PostFr = {
   ),
 };
 
-export const postsFr: PostFr[] = [hub, gratuits];
+/* ---------- Enregistrer son écran sur PC (Windows) ---------- */
+
+const windowsFaqs = [
+  {
+    q: "Comment enregistrer son écran avec le son sous Windows 11 ?",
+    a: "Appuyez sur Windows + Maj + R, sélectionnez la zone, puis activez le micro et le son du système dans la barre avant de cliquer sur Démarrer. Si ces boutons manquent, mettez à jour l’Outil Capture d’écran dans le Microsoft Store.",
+  },
+  {
+    q: "Où sont enregistrées les captures vidéo de l’écran sous Windows ?",
+    a: "Les enregistrements de l’Outil Capture d’écran vont dans Vidéos > Enregistrements d’écran, ceux de la Xbox Game Bar dans Vidéos > Captures, au format MP4.",
+  },
+  {
+    q: "Pourquoi Windows + Maj + R ne fonctionne pas ?",
+    a: "L’enregistrement vidéo de l’Outil Capture d’écran n’existe que sous Windows 11. Mettez à jour Windows et l’outil. Sous Windows 10, utilisez la Xbox Game Bar ou PowerPoint.",
+  },
+  {
+    q: "Peut-on enregistrer tout l’écran sous Windows 10 ?",
+    a: "Pas avec la Xbox Game Bar, qui n’enregistre qu’une fenêtre d’application. PowerPoint (Insertion > Enregistrement de l’écran) enregistre une zone au choix ou l’écran entier.",
+  },
+  {
+    q: "Y a-t-il une limite de durée ?",
+    a: "Les outils intégrés à Windows n’ont pas de limite fixe ; seule la place libre sur le disque compte. Showthrough n’a pas non plus de limite de vidéos ni de durée et stocke les vidéos dans votre propre Cloudflare.",
+  },
+];
+
+const windows: PostFr = {
+  slug: "enregistrer-son-ecran-windows",
+  en: "how-to-screen-record-on-windows",
+  title: "Enregistrer son écran sur PC : Windows 11 et 10 (avec le son)",
+  metaTitle: "Enregistrer son écran sur PC Windows 11 et 10, avec le son",
+  description:
+    "Comment enregistrer son écran sur PC : l’Outil Capture d’écran sous Windows 11, la Xbox Game Bar ou PowerPoint sous Windows 10. Avec le son, où trouver la vidéo et comment l’envoyer.",
+  excerpt: "Trois façons gratuites d’enregistrer l’écran de votre PC, avec le son, où trouver la vidéo et quoi faire quand ça ne marche pas.",
+  published: "2026-12-01",
+  updated: "2026-12-01",
+  readingMinutes: 6,
+  image: {
+    src: "/blog/enregistrer-son-ecran-windows.webp",
+    alt: "Un ordinateur portable sous Windows avec un cadre d’enregistrement orange en pointillés autour d’une fenêtre, un bouton d’enregistrement et un micro",
+    width: 1600,
+    height: 900,
+  },
+  faqs: windowsFaqs,
+  Body: () => (
+    <>
+      <p>
+        Windows sait enregistrer l’écran sans rien installer. L’outil dépend de votre version : Windows 11 a l’Outil Capture d’écran, Windows 10
+        et 11 ont la Xbox Game Bar, et avec Microsoft Office, PowerPoint peut aussi enregistrer. Voici les trois, comment ajouter le son, où
+        trouver la vidéo et comment l’envoyer rapidement.
+      </p>
+
+      <Hero
+        src="/blog/enregistrer-son-ecran-windows.webp"
+        alt="Un ordinateur portable sous Windows avec un cadre d’enregistrement orange en pointillés autour d’une fenêtre, un bouton d’enregistrement et un micro"
+      />
+
+      <div className="callout">
+        <p>
+          <strong>En bref :</strong> sous Windows 11, appuyez sur <Keys>Windows</Keys> + <Keys>Maj</Keys> + <Keys>R</Keys>, tracez une zone,
+          cliquez sur Démarrer puis sur Arrêter. La vidéo est enregistrée en MP4 dans Vidéos &gt; Enregistrements d’écran. Sous Windows 10, ouvrez
+          l’application et appuyez sur <Keys>Windows</Keys> + <Keys>Alt</Keys> + <Keys>R</Keys>. Pour un lien plutôt qu’un fichier,{" "}
+          <Link href="/fr">Showthrough</Link> est gratuit, sans limite de vidéos ni de durée.
+        </p>
+      </div>
+
+      <h2>Méthode 1 : l’Outil Capture d’écran (Windows 11)</h2>
+      <p>
+        C’est la méthode la plus simple sous Windows 11. Les étapes suivent{" "}
+        <a href="https://support.microsoft.com/fr-fr/windows/use-snipping-tool-to-capture-screenshots-00246869-1843-655f-f220-97299b865f6b" {...ext}>
+          le guide de Microsoft sur l’Outil Capture d’écran
+        </a>
+        .
+      </p>
+      <ol>
+        <li>
+          <strong>Lancez l’enregistrement.</strong> Appuyez sur <Keys>Windows</Keys> + <Keys>Maj</Keys> + <Keys>R</Keys>. Ou ouvrez l’Outil
+          Capture d’écran, choisissez « Enregistrer » puis « Nouveau ».
+        </li>
+        <li>
+          <strong>Choisissez la zone.</strong> Tracez un cadre autour de la partie de l’écran à filmer, ou sur l’écran entier.
+        </li>
+        <li>
+          <strong>Activez le son.</strong> Dans les versions récentes, la barre a un bouton pour votre micro et un autre pour le son du système (le
+          son qui sort de l’ordinateur). S’ils n’apparaissent pas, mettez à jour l’outil dans le Microsoft Store.
+        </li>
+        <li>
+          <strong>Cliquez sur Démarrer.</strong> La barre permet de mettre en pause et de reprendre.
+        </li>
+        <li>
+          <strong>Cliquez sur Arrêter.</strong> L’enregistrement s’ouvre dans l’outil : vous pouvez l’enregistrer, le copier ou l’ouvrir dans
+          Clipchamp pour le monter.
+        </li>
+      </ol>
+      <p>
+        <strong>Où est la vidéo :</strong> Vidéos &gt; Enregistrements d’écran, en MP4, si l’enregistrement automatique est activé. Si une vidéo a
+        disparu, vérifiez dans les paramètres de l’outil que les enregistrements d’écran sont sauvegardés automatiquement ; sinon, une vidéo non
+        enregistrée est perdue à la fermeture de la fenêtre.
+      </p>
+
+      <h2>Méthode 2 : la Xbox Game Bar (Windows 10 et 11)</h2>
+      <p>Malgré son nom, la Game Bar enregistre n’importe quelle application, pas seulement les jeux. Sous Windows 10, c’est l’outil intégré.</p>
+      <ol>
+        <li>Activez-la dans les Paramètres : cherchez « Xbox Game Bar » et activez-la.</li>
+        <li>Ouvrez l’application à filmer, par exemple votre navigateur.</li>
+        <li>
+          Appuyez sur <Keys>Windows</Keys> + <Keys>Alt</Keys> + <Keys>R</Keys> pour démarrer.
+        </li>
+        <li>
+          Activez ou coupez votre micro avec <Keys>Windows</Keys> + <Keys>Alt</Keys> + <Keys>M</Keys>. Les commandes s’ouvrent avec{" "}
+          <Keys>Windows</Keys> + <Keys>G</Keys>.
+        </li>
+        <li>
+          Appuyez de nouveau sur <Keys>Windows</Keys> + <Keys>Alt</Keys> + <Keys>R</Keys> pour arrêter.
+        </li>
+      </ol>
+      <p>
+        <strong>Où est la vidéo :</strong> Vidéos &gt; Captures, en MP4.
+      </p>
+      <p>
+        <strong>Le hic :</strong> la Game Bar n’enregistre qu’une fenêtre d’application à la fois, jamais le bureau ni l’Explorateur. Pour montrer
+        comment vous passez d’une application à l’autre, elle ne convient pas.
+      </p>
+
+      <h2>Méthode 3 : PowerPoint (avec Microsoft Office)</h2>
+      <p>PowerPoint a son propre enregistreur, qui filme aussi l’écran entier sous Windows 10 et 11.</p>
+      <ol>
+        <li>Ouvrez PowerPoint et allez dans Insertion &gt; Enregistrement de l’écran.</li>
+        <li>Choisissez « Sélectionner une zone » et tracez-la. Le micro et le pointeur sont enregistrés par défaut.</li>
+        <li>
+          Cliquez sur « Enregistrer ». Pour arrêter : <Keys>Windows</Keys> + <Keys>Maj</Keys> + <Keys>Q</Keys>.
+        </li>
+        <li>La vidéo apparaît sur la diapositive. Clic droit, puis « Enregistrer le média sous » pour la sauvegarder en fichier vidéo.</li>
+      </ol>
+      <p>
+        PowerPoint enregistre votre micro, mais le son de l’ordinateur demande en général des réglages audio en plus. Si vous avez besoin du son
+        du système, prenez l’Outil Capture d’écran.
+      </p>
+
+      <h2>Quel outil choisir ?</h2>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Outil</th>
+              <th scope="col">Windows</th>
+              <th scope="col">Enregistre</th>
+              <th scope="col">Son</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Outil Capture d’écran</th>
+              <td>11</td>
+              <td>Une zone ou l’écran entier</td>
+              <td>Micro et son du système (versions récentes)</td>
+            </tr>
+            <tr>
+              <th scope="row">Xbox Game Bar</th>
+              <td>10 et 11</td>
+              <td>Une fenêtre d’application, pas le bureau</td>
+              <td>Son du système, micro au choix</td>
+            </tr>
+            <tr>
+              <th scope="row">PowerPoint</th>
+              <td>10 et 11, avec Office</td>
+              <td>Une zone ou l’écran entier</td>
+              <td>Micro</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>Si ça ne marche pas</h2>
+      <ul>
+        <li>
+          <strong>Windows + Maj + R ne fait rien.</strong> Il faut Windows 11. Mettez à jour Windows et l’Outil Capture d’écran. Sous Windows 10,
+          utilisez la Game Bar ou PowerPoint.
+        </li>
+        <li>
+          <strong>Pas de son.</strong> Vérifiez les boutons du micro et du son du système avant de commencer, on les oublie facilement. Dans la
+          Game Bar, le micro reste coupé tant que vous n’appuyez pas sur <Keys>Windows</Keys> + <Keys>Alt</Keys> + <Keys>M</Keys>.
+        </li>
+        <li>
+          <strong>La Game Bar n’enregistre pas.</strong> Elle ne fonctionne pas sur le bureau ni dans l’Explorateur. Cliquez d’abord dans une
+          fenêtre d’application.
+        </li>
+        <li>
+          <strong>Vidéo introuvable.</strong> Regardez dans Vidéos &gt; Enregistrements d’écran (Outil Capture d’écran) ou Vidéos &gt; Captures
+          (Game Bar).
+        </li>
+      </ul>
+
+      <h2>Quand quelqu’un doit voir la vidéo</h2>
+      <p>
+        Les trois outils donnent un fichier. Pour le garder, c’est parfait ; pour l’envoyer, c’est pénible : une vidéo de dix minutes dépasse la
+        taille de la plupart des pièces jointes, et l’envoi avec un lien de partage prend souvent plus de temps que l’enregistrement.
+      </p>
+      <p>
+        En freelance, avec des clients en Europe, dont des clients francophones, je le vivais tous les jours : avec 3 h 30 à 4 h 30 de décalage, une
+        courte vidéo que le client regardait le matin était bien plus simple qu’un créneau de réunion qui convienne à tous. C’est pour ça que j’ai
+        créé <Link href="/fr">Showthrough</Link> : une extension Chrome qui fonctionne de la même façon sous Windows, sur Mac et sur Chromebook.
+        Elle enregistre l’écran, la caméra et la voix, envoie la vidéo pendant que vous parlez, et copie un lien dès que vous arrêtez. Les vidéos
+        restent dans votre propre compte Cloudflare, connecté en un clic. C’est gratuit, sans limite de vidéos ni de durée, et pour les
+        commentaires ou les équipes, <Link href={PRICING}>vous payez une seule fois</Link>. Pour les autres appareils, voyez{" "}
+        <Link href="/fr/blog/enregistrer-son-ecran">comment enregistrer son écran sur PC, Mac et Chrome</Link>.
+      </p>
+
+      <Faqs items={windowsFaqs} />
+    </>
+  ),
+};
+
+export const postsFr: PostFr[] = [hub, gratuits, windows];
 
 export function getPostFr(slug: string) {
   return postsFr.find((p) => p.slug === slug);
