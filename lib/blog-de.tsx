@@ -62,6 +62,10 @@ const hubFaqs = [
     a: "Ja. Die eingebauten Tools von Windows, Mac und Chromebook haben kein festes Zeitlimit. Showthrough ist ebenfalls kostenlos, ohne Video- oder Zeitlimit, und gibt dir direkt einen Link statt einer Datei.",
   },
   {
+    q: "Wie erstelle ich ein Bildschirmvideo?",
+    a: "Mit dem eingebauten Tool deines Computers: unter Windows 11 Windows + Umschalt + R, am Mac Umschalt + Befehl + 5, am Chromebook Umschalt + Strg + Fenster anzeigen. Du bekommst eine Videodatei. Mit einer Chrome-Erweiterung wie Showthrough nimmst du Bildschirm, Kamera und Stimme auf und bekommst direkt einen Link.",
+  },
+  {
     q: "Wie verschicke ich eine Bildschirmaufnahme?",
     a: "Eine Datei musst du hochladen, zum Beispiel in einen Cloud-Speicher, und die Freigabe einstellen. Schneller geht es mit einem Recorder, der dir beim Stoppen einen Link kopiert, wie Showthrough.",
   },
@@ -72,10 +76,10 @@ const hub: PostDe = {
   title: "Bildschirmaufnahme: So nimmst du deinen Bildschirm auf (Windows, Mac, Chrome)",
   metaTitle: "Bildschirmaufnahme: Bildschirm aufnehmen, so geht’s",
   description:
-    "Bildschirm aufnehmen unter Windows, auf dem Mac, am Chromebook und in Chrome: Tastenkürzel, Aufnahme mit Ton, wo die Datei landet und wie du sie als Link teilst.",
+    "Bildschirm aufnehmen und ein Bildschirmvideo erstellen unter Windows, auf dem Mac, am Chromebook und in Chrome: Tastenkürzel, mit Ton, und wie du es als Link teilst.",
   excerpt: "Die schnellsten Wege, deinen Bildschirm aufzunehmen, auf jedem Computer, mit Ton, und wie du das Video danach verschickst.",
   published: "2026-11-29",
-  updated: "2026-11-29",
+  updated: "2026-12-02",
   readingMinutes: 6,
   image: {
     src: "/blog/bildschirmaufnahme.webp",
@@ -87,7 +91,8 @@ const hub: PostDe = {
   Body: () => (
     <>
       <p>
-        Jeder Computer kann seinen Bildschirm schon aufnehmen, ohne dass du etwas installierst. Du musst nur das richtige Tastenkürzel kennen. Hier
+        Jeder Computer kann seinen Bildschirm schon aufnehmen und daraus ein Bildschirmvideo machen, ohne dass du etwas installierst. Du musst nur
+        das richtige Tastenkürzel kennen. Hier
         findest du für Windows, Mac, Chromebook und Chrome den schnellsten Weg, wie du deinen Ton mit aufnimmst und was du tust, wenn jemand anderes
         das Video sehen soll.
       </p>
@@ -187,7 +192,7 @@ const hub: PostDe = {
         richten wir ein.
       </p>
 
-      <h2>Mit Ton aufnehmen</h2>
+      <h2>Ein Bildschirmvideo mit Ton aufnehmen</h2>
       <ul>
         <li>
           <strong>Deine Stimme (Mikrofon):</strong> nehmen alle eingebauten Tools auf. Prüfe vor dem Start, ob das Mikrofon eingeschaltet ist; das
@@ -1786,7 +1791,251 @@ const loomApp: PostDe = {
   ),
 };
 
-export const postsDe: PostDe[] = [hub, windows, mac, programme, loomKosten, loomDownload, loomAlternativen, loomApp];
+/* ---------- Asynchrone Kommunikation ---------- */
+
+const asyncFaqs = [
+  {
+    q: "Was ist asynchrone Kommunikation?",
+    a: "Asynchrone Kommunikation ist jede Nachricht, auf die niemand sofort antworten muss. Du schickst sie, wenn es dir passt, und die andere Person liest, schaut und antwortet, wenn es ihr passt. E-Mails, aufgenommene Videos, geteilte Dokumente und Kommentare sind asynchron.",
+  },
+  {
+    q: "Was ist ein Beispiel für asynchrone Kommunikation?",
+    a: "Ein zweiminütiges Bildschirmvideo, in dem du einem Kunden die Änderungen an seiner Website zeigst und das du als Link schickst, statt einen Termin zu buchen. Weitere Beispiele: ein schriftliches Daily, Kommentare in einem Dokument oder ein Code-Review.",
+  },
+  {
+    q: "Was ist der Unterschied zwischen synchroner und asynchroner Kommunikation?",
+    a: "Synchrone Kommunikation passiert live, alle sind gleichzeitig dabei, etwa in Meetings und Telefonaten. Asynchrone Kommunikation läuft im eigenen Tempo jeder Person, etwa per E-Mail, Video oder Dokument.",
+  },
+  {
+    q: "Ist Slack oder Teams synchron oder asynchron?",
+    a: "Beides ist möglich. Asynchron, wenn Antworten in Threads kommen, wann es passt. Synchron, wenn alle innerhalb von Minuten antworten sollen.",
+  },
+  {
+    q: "Wann ist ein Meeting besser als asynchrone Kommunikation?",
+    a: "Bei dringenden Problemen, bei Themen, die schon dreimal hin und her gingen, bei heiklen Gesprächen und wenn du jemanden zum ersten Mal kennenlernst.",
+  },
+];
+
+const asynchron: PostDe = {
+  slug: "asynchrone-kommunikation",
+  en: "async-communication",
+  title: "Asynchrone Kommunikation: Bedeutung, Beispiele und wie sie im Team klappt",
+  metaTitle: "Asynchrone Kommunikation: Bedeutung und Beispiele",
+  description:
+    "Asynchrone Kommunikation einfach erklärt: was sie bedeutet, der Unterschied zu synchron, Beispiele für Remote-Teams und Freelancer und wann ein Meeting doch besser ist.",
+  excerpt: "Was asynchrone Kommunikation bedeutet, wie sie sich von Meetings unterscheidet, echte Beispiele und die Regeln, mit denen sie im Team funktioniert.",
+  published: "2026-12-02",
+  updated: "2026-12-02",
+  readingMinutes: 7,
+  image: {
+    src: "/blog/async-kommunikation.webp",
+    alt: "Drei Nachrichten mit Uhren für Morgen, Nachmittag und Abend, eine davon mit einem Video, als Bild für asynchrone Kommunikation",
+    width: 1600,
+    height: 900,
+  },
+  faqs: asyncFaqs,
+  Body: () => (
+    <>
+      <p>
+        Asynchrone Kommunikation ist das, was gute Remote-Arbeit trägt. Statt alle in ein Meeting zu holen, schickst du eine Nachricht, ein Dokument
+        oder ein kurzes Video, und die anderen antworten, wenn sie Zeit haben. Hier erfährst du, was das genau bedeutet, wann es besser ist als ein
+        Meeting und wie es im Team klappt.
+      </p>
+
+      <Hero src="/blog/async-kommunikation.webp" alt="Drei Nachrichten mit Uhren für Morgen, Nachmittag und Abend, eine davon mit einem Video, als Bild für asynchrone Kommunikation" />
+
+      <div className="callout">
+        <p>
+          <strong>Kurz gesagt:</strong> Asynchrone Kommunikation ist jede Nachricht, auf die niemand sofort antworten muss. Du schickst sie, wenn es
+          dir passt, die andere Person reagiert, wenn es ihr passt. E-Mails, aufgenommene Videos, geteilte Dokumente und Kommentare sind{" "}
+          <strong>asynchron</strong>. Meetings, Telefonate und Live-Chats sind <strong>synchron</strong>: Alle müssen gleichzeitig da sein.
+        </p>
+      </div>
+
+      <h2>Asynchron vs. synchron</h2>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col" />
+              <th scope="col">Asynchron</th>
+              <th scope="col">Synchron</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Beispiele</th>
+              <td>E-Mail, aufgenommene Videos, Dokumente, Kommentare, Projekt-Boards</td>
+              <td>Meetings, Videocalls, Telefonate, Live-Chat</td>
+            </tr>
+            <tr>
+              <th scope="row">Wann geantwortet wird</th>
+              <td>Wenn es passt, oft innerhalb von Stunden</td>
+              <td>Sofort</td>
+            </tr>
+            <tr>
+              <th scope="row">Gut für</th>
+              <td>Updates, Reviews, Feedback, Entscheidungen, die einen Tag warten können</td>
+              <td>Dringendes, Brainstorming, heikle Gespräche</td>
+            </tr>
+            <tr>
+              <th scope="row">Nachteil</th>
+              <td>Langsameres Hin und Her; braucht klare Worte</td>
+              <td>Unterbricht die Konzentration; schwierig über Zeitzonen</td>
+            </tr>
+            <tr>
+              <th scope="row">Bleibt nachlesbar</th>
+              <td>Ja, automatisch</td>
+              <td>Nur mit Protokoll oder Aufzeichnung</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>Beispiele aus dem Arbeitsalltag</h2>
+      <ul>
+        <li>
+          <strong>Ein Video statt eines Meetings.</strong> Zwei Minuten aufnehmen, die ein Design, einen Fehler oder ein fertiges Feature zeigen,
+          und den Link schicken.
+        </li>
+        <li>
+          <strong>Ein schriftliches Daily.</strong> Alle schreiben, was sie erledigt haben, was als Nächstes kommt und was sie blockiert, statt
+          eines täglichen Calls.
+        </li>
+        <li>
+          <strong>Kommentare im Dokument.</strong> Ein Angebot wird direkt im Dokument geprüft, jeder zu seiner Zeit.
+        </li>
+        <li>
+          <strong>Code-Review.</strong> Entwickler kommentieren einen Pull Request, statt ihn gemeinsam live durchzugehen.
+        </li>
+        <li>
+          <strong>Ein Kunden-Update.</strong> Eine kurze Aufnahme des Wochenfortschritts, die der Kunde anschaut, wenn er sein Postfach öffnet.
+        </li>
+      </ul>
+
+      <h2>Warum Teams auf asynchron umstellen</h2>
+      <ul>
+        <li>
+          <strong>Weniger Unterbrechungen.</strong> Lange Phasen konzentrierter Arbeit statt eines Tages voller Calls.
+        </li>
+        <li>
+          <strong>Zeitzonen spielen keine Rolle mehr.</strong> Niemand muss um 23 Uhr in ein Meeting für ein Fünf-Minuten-Update.
+        </li>
+        <li>
+          <strong>Bessere Antworten.</strong> Man antwortet, nachdem man nachgedacht hat, nicht spontan.
+        </li>
+        <li>
+          <strong>Alles bleibt nachlesbar.</strong> Entscheidungen und Erklärungen sind auffindbar, neue Kollegen holen sich den Stand selbst.
+        </li>
+      </ul>
+      <p>
+        GitLab arbeitet komplett remote und macht asynchron zum Standard. Wie, steht in seinem öffentlichen{" "}
+        <a href="https://handbook.gitlab.com/handbook/company/culture/all-remote/asynchronous/" {...ext}>
+          Handbuch zur asynchronen Kommunikation
+        </a>{" "}
+        (auf Englisch), einer der gründlichsten Anleitungen zum Thema.
+      </p>
+
+      <h2>Wann ein Meeting doch besser ist</h2>
+      <p>Asynchron ist der Standard, keine Regel. Wechsle in einen Call, wenn:</p>
+      <ul>
+        <li>etwas dringend ist oder gerade kaputt ist,</li>
+        <li>ein Thema schon dreimal hin und her ging, ohne voranzukommen,</li>
+        <li>ihr brainstormt oder eine große Entscheidung mit vielen Meinungen trefft,</li>
+        <li>das Gespräch heikel ist, etwa Feedback zur Arbeit einer Person oder ein schwieriges Kundenthema,</li>
+        <li>du jemanden zum ersten Mal triffst und Vertrauen aufbaust.</li>
+      </ul>
+
+      <h2>Asynchron als Freelancer</h2>
+      <p>
+        Ich habe fünf Jahre als Freelancer gearbeitet, von Delhi aus, viel für Kunden in Deutschland und Europa. Bei 3,5 bis 4,5 Stunden
+        Zeitverschiebung war ein Meeting-Termin, der beiden passt, jedes Mal ein kleines Projekt. Und Kunden wollten ständig kleine Updates: eine
+        Änderung, einen behobenen Fehler, den Stand des Projekts. Die Wahl war meist: ein Call für ein Zwei-Minuten-Update oder eine Nachricht, so
+        lang wie ein Artikel.
+      </p>
+      <p>
+        Ein kurzes Bildschirmvideo hat beides gelöst. Der Kunde sieht genau, was sich geändert hat, hört warum und schaut es sich an, wenn sein Tag
+        beginnt. Ich bleibe konzentriert, und es gibt eine Aufzeichnung dessen, was wir besprochen haben. Diese Updates würde ich immer asynchron
+        schicken:
+      </p>
+      <ul>
+        <li>
+          <strong>Tägliche oder wöchentliche Updates:</strong> was fertig ist, was als Nächstes kommt, was ich vom Kunden brauche.
+        </li>
+        <li>
+          <strong>Design- und Website-Reviews:</strong> die Seite durchgehen und jede Entscheidung erklären.
+        </li>
+        <li>
+          <strong>Übergaben:</strong> wie man die Seite bearbeitet, wo was liegt, was zu tun ist, wenn etwas kaputtgeht.
+        </li>
+        <li>
+          <strong>Fehlermeldungen:</strong> den Fehler zeigen, statt ihn zu beschreiben.
+        </li>
+      </ul>
+
+      <h2>So klappt asynchrone Kommunikation</h2>
+      <ol>
+        <li>
+          <strong>Gib den ganzen Kontext.</strong> Schreib oder sprich so, als wüsste die andere Person nichts vom letzten Gespräch. Verlinke das
+          Dokument, das Design oder das Ticket.
+        </li>
+        <li>
+          <strong>Fang mit der Bitte an.</strong> Sag zuerst, was du brauchst: eine Entscheidung, Feedback oder nichts (nur zur Info).
+        </li>
+        <li>
+          <strong>Nenne eine Frist.</strong> „Kannst du bis Donnerstag antworten?“ verhindert, dass asynchron zu ewigem Warten wird.
+        </li>
+        <li>
+          <strong>Halte Videos kurz.</strong> Zwei bis fünf Minuten, ein Thema pro Video. Braucht es zwanzig Minuten, braucht es vielleicht ein
+          Meeting.
+        </li>
+        <li>
+          <strong>Zeigen statt beschreiben.</strong> Ein Bildschirmvideo schlägt drei Absätze darüber, wo man klicken muss.
+        </li>
+        <li>
+          <strong>Vereinbart Antwortzeiten.</strong> Zum Beispiel: Nachrichten innerhalb eines Arbeitstags, Dringendes per Telefon.
+        </li>
+      </ol>
+
+      <h3>Ein einfaches asynchrones Daily</h3>
+      <p>Jeden Tag zur gleichen Zeit, schriftlich oder als Ein-Minuten-Video:</p>
+      <ul>
+        <li>
+          <strong>Erledigt:</strong> was ich seit gestern geschafft habe
+        </li>
+        <li>
+          <strong>Als Nächstes:</strong> woran ich heute arbeite
+        </li>
+        <li>
+          <strong>Blockiert:</strong> was ich von wem brauche, und bis wann
+        </li>
+      </ul>
+
+      <h2>Tools für asynchrone Kommunikation</h2>
+      <ul>
+        <li>
+          <strong>Schreiben:</strong> E-Mail, Threads in Slack oder Teams, geteilte Dokumente wie Google Docs oder Notion.
+        </li>
+        <li>
+          <strong>Projekte:</strong> Boards und Ticketsysteme wie Trello, Linear oder Jira, wo der Status direkt bei der Arbeit steht.
+        </li>
+        <li>
+          <strong>Video:</strong> Bildschirm-Recorder, die dir einen Link geben, damit du zeigen statt schreiben kannst.
+        </li>
+      </ul>
+      <p>
+        Für Video habe ich <Link href="/de">Showthrough</Link> gebaut: eine Chrome-Erweiterung, die Bildschirm, Kamera und Stimme aufnimmt und den
+        Link kopiert, sobald du stoppst. Sie ist kostenlos, ohne Video- und Zeitlimit, und die Videos liegen in deinem eigenen Cloudflare-Konto. Für
+        Kommentare an der genauen Stelle im Video und für Teams <Link href={PRICING}>zahlst du einmal</Link>. Wie du überhaupt aufnimmst, steht in{" "}
+        <Link href="/de/blog/bildschirmaufnahme">Bildschirmaufnahme auf jedem Computer</Link>.
+      </p>
+
+      <Faqs items={asyncFaqs} />
+    </>
+  ),
+};
+
+export const postsDe: PostDe[] = [hub, windows, mac, programme, loomKosten, loomDownload, loomAlternativen, loomApp, asynchron];
 
 export function getPostDe(slug: string) {
   return postsDe.find((p) => p.slug === slug);

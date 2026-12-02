@@ -10,12 +10,14 @@ export const blogTwins: Record<string, string> = {
   "loom-pricing": "loom-kosten",
   "download-loom-videos": "loom-videos-herunterladen",
   "free-loom-alternatives": "loom-alternativen",
+  "async-communication": "asynchrone-kommunikation",
 };
 
 /** English slug → French slug. */
 export const blogTwinsFr: Record<string, string> = {
   "best-screen-recorders": "meilleurs-enregistreurs-ecran-gratuits",
   "how-to-screen-record-on-windows": "enregistrer-son-ecran-windows",
+  "async-communication": "communication-asynchrone",
 };
 
 const reverse = (map: Record<string, string>) => Object.fromEntries(Object.entries(map).map(([en, other]) => [other, en]));

@@ -738,7 +738,252 @@ const windows: PostFr = {
   ),
 };
 
-export const postsFr: PostFr[] = [hub, gratuits, windows];
+/* ---------- Communication asynchrone ---------- */
+
+const asyncFaqs = [
+  {
+    q: "Qu’est-ce que la communication asynchrone ?",
+    a: "La communication asynchrone désigne tout message qui n’attend pas de réponse immédiate. Vous l’envoyez quand cela vous convient, et l’autre personne le lit, le regarde et répond quand cela lui convient. Les e-mails, les vidéos enregistrées, les documents partagés et les commentaires sont asynchrones.",
+  },
+  {
+    q: "Quel est un exemple de communication asynchrone ?",
+    a: "Une vidéo d’écran de deux minutes qui montre à un client les modifications de son site, envoyée par lien au lieu de fixer un rendez-vous. Autres exemples : un point quotidien écrit, des commentaires dans un document ou une revue de code.",
+  },
+  {
+    q: "Quelle est la différence entre communication synchrone et asynchrone ?",
+    a: "La communication synchrone se fait en direct, tout le monde est présent en même temps, comme en réunion ou au téléphone. La communication asynchrone suit le rythme de chacun : e-mail, vidéo enregistrée, document.",
+  },
+  {
+    q: "Slack ou Teams, c’est synchrone ou asynchrone ?",
+    a: "Les deux. C’est asynchrone quand on répond dans des fils de discussion à son rythme, synchrone quand tout le monde doit répondre en quelques minutes.",
+  },
+  {
+    q: "Quand une réunion vaut-elle mieux que l’asynchrone ?",
+    a: "Pour un problème urgent, un sujet qui tourne en rond depuis plusieurs échanges, une conversation délicate, ou quand vous rencontrez quelqu’un pour la première fois.",
+  },
+];
+
+const asynchrone: PostFr = {
+  slug: "communication-asynchrone",
+  en: "async-communication",
+  title: "Communication asynchrone : définition, exemples et comment la réussir en équipe",
+  metaTitle: "Communication asynchrone : définition et exemples",
+  description:
+    "La communication asynchrone expliquée simplement : définition, différence avec le synchrone, exemples pour les équipes à distance et les freelances, et quand une réunion reste préférable.",
+  excerpt: "Ce que veut dire communication asynchrone, en quoi elle diffère des réunions, des exemples concrets et les règles pour qu’elle marche en équipe.",
+  published: "2026-12-02",
+  updated: "2026-12-02",
+  readingMinutes: 7,
+  image: {
+    src: "/blog/async-kommunikation.webp",
+    alt: "Trois messages avec des horloges du matin, de l’après-midi et du soir, dont un avec une vidéo, pour illustrer la communication asynchrone",
+    width: 1600,
+    height: 900,
+  },
+  faqs: asyncFaqs,
+  Body: () => (
+    <>
+      <p>
+        La communication asynchrone est ce qui fait fonctionner le bon travail à distance. Au lieu de réunir tout le monde, vous envoyez un message,
+        un document ou une courte vidéo, et chacun répond quand il est disponible. Voici ce que cela veut dire, quand c’est mieux qu’une réunion, et
+        comment la réussir en équipe.
+      </p>
+
+      <Hero src="/blog/async-kommunikation.webp" alt="Trois messages avec des horloges du matin, de l’après-midi et du soir, dont un avec une vidéo, pour illustrer la communication asynchrone" />
+
+      <div className="callout">
+        <p>
+          <strong>En bref :</strong> la communication asynchrone, c’est tout message qui n’attend pas de réponse immédiate. Vous l’envoyez quand cela
+          vous convient, l’autre réagit quand cela lui convient. E-mails, vidéos enregistrées, documents partagés et commentaires sont{" "}
+          <strong>asynchrones</strong>. Réunions, appels et chats en direct sont <strong>synchrones</strong> : tout le monde doit être là en même
+          temps.
+        </p>
+      </div>
+
+      <h2>Asynchrone ou synchrone ?</h2>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col" />
+              <th scope="col">Asynchrone</th>
+              <th scope="col">Synchrone</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Exemples</th>
+              <td>E-mail, vidéos enregistrées, documents, commentaires, tableaux de projet</td>
+              <td>Réunions, visioconférences, appels, chat en direct</td>
+            </tr>
+            <tr>
+              <th scope="row">Quand on répond</th>
+              <td>Quand on peut, souvent dans les heures qui suivent</td>
+              <td>Tout de suite</td>
+            </tr>
+            <tr>
+              <th scope="row">Idéal pour</th>
+              <td>Mises à jour, relectures, retours, décisions qui peuvent attendre un jour</td>
+              <td>Urgences, brainstorming, conversations délicates</td>
+            </tr>
+            <tr>
+              <th scope="row">Inconvénient</th>
+              <td>Échanges plus lents ; demande d’être clair</td>
+              <td>Coupe la concentration ; difficile avec un décalage horaire</td>
+            </tr>
+            <tr>
+              <th scope="row">Laisse une trace</th>
+              <td>Oui, automatiquement</td>
+              <td>Seulement avec un compte rendu ou un enregistrement</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>Des exemples au travail</h2>
+      <ul>
+        <li>
+          <strong>Une vidéo plutôt qu’une réunion.</strong> Deux minutes pour montrer une maquette, un bug ou une fonctionnalité terminée, puis
+          envoyer le lien.
+        </li>
+        <li>
+          <strong>Un point quotidien écrit.</strong> Chacun écrit ce qu’il a fait, ce qu’il fait ensuite et ce qui le bloque, au lieu d’un appel
+          quotidien.
+        </li>
+        <li>
+          <strong>Des commentaires dans un document.</strong> Une proposition est relue directement dans le document, chacun à son rythme.
+        </li>
+        <li>
+          <strong>La revue de code.</strong> Les développeurs commentent une pull request au lieu de la relire ensemble en direct.
+        </li>
+        <li>
+          <strong>Une mise à jour client.</strong> Un court enregistrement de l’avancement de la semaine, que le client regarde en ouvrant sa boîte
+          mail.
+        </li>
+      </ul>
+
+      <h2>Pourquoi les équipes passent à l’asynchrone</h2>
+      <ul>
+        <li>
+          <strong>Moins d’interruptions.</strong> De longues plages de travail concentré au lieu d’une journée hachée par les appels.
+        </li>
+        <li>
+          <strong>Le décalage horaire ne compte plus.</strong> Personne ne doit rejoindre une réunion à 23 h pour une mise à jour de cinq minutes.
+        </li>
+        <li>
+          <strong>De meilleures réponses.</strong> On répond après avoir réfléchi, pas à chaud.
+        </li>
+        <li>
+          <strong>Tout reste consultable.</strong> Décisions et explications restent faciles à retrouver ; les nouveaux se mettent à jour seuls.
+        </li>
+      </ul>
+      <p>
+        GitLab, entièrement en télétravail, a fait de l’asynchrone sa règle par défaut et explique comment dans son{" "}
+        <a href="https://handbook.gitlab.com/handbook/company/culture/all-remote/asynchronous/" {...ext}>
+          guide public sur la communication asynchrone
+        </a>{" "}
+        (en anglais), l’un des plus complets sur le sujet.
+      </p>
+
+      <h2>Quand une réunion reste préférable</h2>
+      <p>L’asynchrone est un réflexe, pas une règle. Passez à un appel quand :</p>
+      <ul>
+        <li>c’est urgent, ou quelque chose est cassé en ce moment ;</li>
+        <li>un sujet a fait trois allers-retours sans avancer ;</li>
+        <li>vous faites un brainstorming ou prenez une grande décision avec beaucoup d’avis ;</li>
+        <li>la conversation est délicate, comme un retour sur le travail de quelqu’un ou un problème client sensible ;</li>
+        <li>vous rencontrez quelqu’un pour la première fois et devez créer la confiance.</li>
+      </ul>
+
+      <h2>L’asynchrone quand on est freelance</h2>
+      <p>
+        J’ai travaillé cinq ans en freelance depuis Delhi, avec des clients en Europe, dont des clients francophones. Avec 3 h 30 à 4 h 30 de
+        décalage, trouver un créneau de réunion qui convienne aux deux était à chaque fois un petit projet. Et les clients voulaient sans arrêt de
+        petites mises à jour : une modification, un bug corrigé, l’état du projet. Le choix était souvent : un appel pour deux minutes de mise à jour,
+        ou un message aussi long qu’un article.
+      </p>
+      <p>
+        Une courte vidéo d’écran réglait les deux problèmes. Le client voit exactement ce qui a changé, entend pourquoi, et regarde au début de sa
+        journée. Je garde ma concentration, et il reste une trace de ce qu’on a décidé. Voici les mises à jour que j’enverrais toujours en
+        asynchrone :
+      </p>
+      <ul>
+        <li>
+          <strong>Points quotidiens ou hebdomadaires :</strong> ce qui est fait, ce qui vient ensuite, ce dont j’ai besoin du client.
+        </li>
+        <li>
+          <strong>Revues de maquettes et de sites :</strong> parcourir la page et expliquer chaque choix.
+        </li>
+        <li>
+          <strong>Passations :</strong> comment modifier le site, où se trouve quoi, que faire si quelque chose casse.
+        </li>
+        <li>
+          <strong>Signalements de bugs :</strong> montrer le problème plutôt que le décrire.
+        </li>
+      </ul>
+
+      <h2>Comment réussir la communication asynchrone</h2>
+      <ol>
+        <li>
+          <strong>Donnez tout le contexte.</strong> Écrivez ou parlez comme si l’autre ne savait rien de la dernière conversation. Mettez le lien
+          vers le document, la maquette ou le ticket.
+        </li>
+        <li>
+          <strong>Commencez par la demande.</strong> Dites d’abord ce qu’il vous faut : une décision, un retour, ou rien (simple information).
+        </li>
+        <li>
+          <strong>Fixez une échéance.</strong> « Peux-tu répondre d’ici jeudi ? » évite que l’asynchrone devienne une attente sans fin.
+        </li>
+        <li>
+          <strong>Gardez les vidéos courtes.</strong> Deux à cinq minutes, un sujet par vidéo. S’il en faut vingt, il faut peut-être une réunion.
+        </li>
+        <li>
+          <strong>Montrez plutôt que d’expliquer.</strong> Une vidéo d’écran vaut mieux que trois paragraphes sur où cliquer.
+        </li>
+        <li>
+          <strong>Convenez de délais de réponse.</strong> Par exemple : messages dans la journée de travail, urgences par téléphone.
+        </li>
+      </ol>
+
+      <h3>Un point quotidien asynchrone tout simple</h3>
+      <p>Chaque jour à la même heure, par écrit ou en vidéo d’une minute :</p>
+      <ul>
+        <li>
+          <strong>Fait :</strong> ce que j’ai terminé depuis hier
+        </li>
+        <li>
+          <strong>Ensuite :</strong> ce sur quoi je travaille aujourd’hui
+        </li>
+        <li>
+          <strong>Bloqué :</strong> ce dont j’ai besoin, de qui, et pour quand
+        </li>
+      </ul>
+
+      <h2>Les outils de la communication asynchrone</h2>
+      <ul>
+        <li>
+          <strong>L’écrit :</strong> e-mail, fils de discussion dans Slack ou Teams, documents partagés comme Google Docs ou Notion.
+        </li>
+        <li>
+          <strong>Le suivi de projet :</strong> tableaux et outils de tickets comme Trello, Linear ou Jira, où l’état du travail est visible.
+        </li>
+        <li>
+          <strong>La vidéo :</strong> des enregistreurs d’écran qui donnent un lien, pour montrer au lieu d’écrire.
+        </li>
+      </ul>
+      <p>
+        Pour la vidéo, j’ai créé <Link href="/fr">Showthrough</Link> : une extension Chrome qui enregistre votre écran, votre caméra et votre voix,
+        et copie le lien dès que vous arrêtez. C’est gratuit, sans limite de vidéos ni de durée, et vos vidéos restent dans votre propre compte
+        Cloudflare. Pour les commentaires au moment précis de la vidéo et pour les équipes, <Link href={PRICING}>vous payez une seule fois</Link>.
+        Pour apprendre à enregistrer, voyez <Link href="/fr/blog/enregistrer-son-ecran">comment enregistrer son écran sur PC, Mac et Chrome</Link>.
+      </p>
+
+      <Faqs items={asyncFaqs} />
+    </>
+  ),
+};
+
+export const postsFr: PostFr[] = [hub, gratuits, windows, asynchrone];
 
 export function getPostFr(slug: string) {
   return postsFr.find((p) => p.slug === slug);
