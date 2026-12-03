@@ -31,6 +31,7 @@ import { VideoThumb } from '@/components/video-thumb';
 import { type TeamPerson, VisibilityDialog } from '@/components/visibility-dialog';
 import { site } from '@/lib/site';
 import { openUpgrade } from '@/components/upgrade';
+import { UploadButton } from '@/components/video-upload';
 import { EmbedDialog } from '@/components/embed-dialog';
 
 // The library: tabs, view toggle, folders and video cards.
@@ -1158,6 +1159,8 @@ export function LibraryActions({
         updateHint={updateHint}
         className='inline-flex h-10 items-center gap-2 rounded-control border border-line bg-surface px-4 text-sm font-semibold transition-colors hover:border-line-strong hover:bg-sunken'
       />
+      {/* Upload a video file (paid plan; free accounts get the upgrade popup). Also drag and drop. */}
+      <UploadButton className='inline-flex h-10 items-center gap-2 rounded-control border border-line bg-surface px-4 text-sm font-semibold transition-colors hover:border-line-strong hover:bg-sunken' />
       {/* /record opens the extension's recording panel by itself (or explains how to install it). */}
       <a
         href='/record'

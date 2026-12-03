@@ -27,6 +27,8 @@ export const PAID_FEATURES = {
   notifications: { label: "Live notifications", since: 7 },
   cta: { label: "Buttons under your videos", since: 0 },
   hideBadge: { label: "Hiding “Recorded with Showthrough”", since: 0 },
+  // Needs nothing new in the Worker: uploaded files are stored exactly like a recording.
+  upload: { label: "Uploading your own videos", since: 0 },
 } as const;
 
 export type PaidFeature = keyof typeof PAID_FEATURES;

@@ -14,6 +14,8 @@ import { TeamSwitcher } from '@/components/team-ui';
 import { firstName, getTeamContext, teamChoices } from '@/lib/team';
 import { requireSession } from '@/lib/session';
 import { availableUpdate } from '@/lib/updates';
+import { ownerFeatures } from '@/lib/plan';
+import { VideoUploads } from '@/components/video-upload';
 import { markSeen } from '@/lib/last-seen';
 import { after } from 'next/server';
 
@@ -40,8 +42,11 @@ export default async function DashboardLayout({
   const update = member ? null : availableUpdate(team.workspace, access.viaTeam ? await ownAccess(user) : access);
   const adminBehind =
     member && team.workspace && team.workspace.worker_version < WORKER_VERSION;
+  // Uploading video files is a paid feature, decided by the workspace owner's plan.
+  const uploadLocked = !(await ownerFeatures(team.ownerId)).upload;
 
   return (
+    <VideoUploads locked={uploadLocked} connected={Boolean(team.workspace)}>
     <div className='lg:flex'>
       <AnalyticsIdentify id={user.id} />
       {/* Google Ads "Sign-up": only for an account created in the last few minutes, once per browser. */}
@@ -106,5 +111,6 @@ export default async function DashboardLayout({
         {children}
       </div>
     </div>
+    </VideoUploads>
   );
 }
