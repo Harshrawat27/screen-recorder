@@ -90,6 +90,7 @@ const shipped: { title: string; body: string; href?: string; link?: string }[] =
 const more: { title: string; body: string }[] = [
   { title: "Private links", body: "Password-protected videos, encrypted so only people with the link or password can watch." },
   { title: "Import from Loom", body: "Bring your whole Loom library over in one click." },
+  { title: "Screenshots with notes", body: "Take a screenshot, add arrows, boxes and text, and share it as a link." },
   { title: "Your own domain", body: "Share links on videos.yourcompany.com." },
   { title: "Slack previews", body: "Videos play right inside Slack." },
   { title: "Hover previews", body: "Scrub through a video by hovering, like YouTube." },
