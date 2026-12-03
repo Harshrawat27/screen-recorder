@@ -86,6 +86,7 @@ const shipped: { title: string; body: string; href?: string; link?: string }[] =
 const more: { title: string; body: string }[] = [
   { title: "Private links", body: "Password-protected videos, encrypted so only people with the link or password can watch." },
   { title: "Import from Loom", body: "Bring your whole Loom library over in one click." },
+  { title: "Upload your MP4s", body: "Add videos you already have and share them with a link, just like your recordings." },
   { title: "Your own domain", body: "Share links on videos.yourcompany.com." },
   { title: "Slack previews", body: "Videos play right inside Slack." },
   { title: "Hover previews", body: "Scrub through a video by hovering, like YouTube." },
