@@ -171,7 +171,8 @@ const hub: PostFr = {
         Appuyez sur <Keys>Maj</Keys> + <Keys>Cmd</Keys> + <Keys>5</Keys>. Une barre apparaît en bas de l’écran : choisissez l’écran entier, une
         fenêtre ou une zone, sélectionnez votre micro dans « Options », puis cliquez sur « Enregistrer ». Pour arrêter, appuyez sur{" "}
         <Keys>Cmd</Keys> + <Keys>Ctrl</Keys> + <Keys>Échap</Keys>. Le Mac n’enregistre le son des applications qu’à partir de macOS 27 ; avant,
-        il faut passer par QuickTime avec un outil audio en plus, ou par un enregistreur qui le gère.
+        il faut passer par QuickTime avec un outil audio en plus, ou par un enregistreur qui le gère. Toutes les étapes sont dans{" "}
+        <Link href="/fr/blog/enregistrer-son-ecran-mac">enregistrer son écran sur Mac avec le son</Link>.
       </p>
 
       <h2>Enregistrer son écran sur Chromebook</h2>
@@ -738,6 +739,228 @@ const windows: PostFr = {
   ),
 };
 
+/* ---------- Mac ---------- */
+
+const macFaqs = [
+  {
+    q: "Comment enregistrer son écran sur Mac ?",
+    a: "Appuyez sur Maj + Cmd + 5, choisissez l’écran entier, une fenêtre ou une zone, puis cliquez sur Enregistrer. Pour arrêter, cliquez sur le bouton d’arrêt dans la barre des menus ou appuyez sur Cmd + Ctrl + Échap.",
+  },
+  {
+    q: "Comment enregistrer l’écran du Mac avec le son ?",
+    a: "Pour votre voix, choisissez un micro dans Options. Le son des applications est enregistré par l’outil intégré à partir de macOS 27, toujours dans Options. Sur les versions plus anciennes, utilisez OBS Studio, un pilote audio virtuel comme BlackHole, ou une extension Chrome qui enregistre le son de l’onglet.",
+  },
+  {
+    q: "Où sont enregistrées les vidéos d’écran sur Mac ?",
+    a: "Par défaut sur le Bureau, en .mov, sous le nom « Enregistrement de l’écran [date] à [heure] ». Vous pouvez changer le dossier dans Options.",
+  },
+  {
+    q: "Pourquoi mon enregistrement d’écran sur Mac n’a pas de son ?",
+    a: "Le plus souvent, aucun micro n’est sélectionné dans Options, ou vous vouliez enregistrer le son d’une application, ce que l’outil intégré ne fait qu’à partir de macOS 27.",
+  },
+  {
+    q: "Comment arrêter un enregistrement d’écran sur Mac ?",
+    a: "Cliquez sur le bouton d’arrêt dans la barre des menus, en haut de l’écran, ou appuyez sur Cmd + Ctrl + Échap.",
+  },
+];
+
+const mac: PostFr = {
+  slug: "enregistrer-son-ecran-mac",
+  en: "how-to-screen-record-on-mac",
+  title: "Enregistrer son écran sur Mac (avec le son)",
+  metaTitle: "Enregistrer son écran sur Mac avec le son : mode d’emploi",
+  description:
+    "Comment enregistrer son écran sur Mac avec Maj + Cmd + 5 ou QuickTime : avec le micro et le son des applications, où trouver la vidéo et quoi faire s’il n’y a pas de son.",
+  excerpt: "Enregistrer l’écran du Mac en trois secondes, avec le bon son, puis retrouver la vidéo ou la partager avec un lien.",
+  published: "2026-12-03",
+  updated: "2026-12-03",
+  readingMinutes: 5,
+  image: {
+    src: "/blog/how-to-screen-record-on-mac.webp",
+    alt: "Un Mac avec la barre d’enregistrement d’écran en bas de l’écran",
+    width: 1600,
+    height: 900,
+  },
+  faqs: macFaqs,
+  Body: () => (
+    <>
+      <p>
+        Tous les Mac ont un enregistreur d’écran intégré, et il démarre en trois secondes. Le seul point délicat, c’est le son : votre micro se
+        règle en un clic, mais le son des applications dépend de votre version de macOS. Voici tout ce qu’il faut savoir.
+      </p>
+
+      <Hero src="/blog/how-to-screen-record-on-mac.webp" alt="Un Mac avec la barre d’enregistrement d’écran en bas de l’écran" />
+
+      <div className="callout">
+        <p>
+          <strong>En bref :</strong> appuyez sur <Keys>Maj</Keys> + <Keys>Cmd</Keys> + <Keys>5</Keys>, choisissez ce que vous voulez filmer,
+          sélectionnez votre micro dans « Options » et cliquez sur « Enregistrer ». Pour arrêter : <Keys>Cmd</Keys> + <Keys>Ctrl</Keys> +{" "}
+          <Keys>Échap</Keys>. La vidéo est enregistrée en .mov sur le Bureau. Le son des applications est pris en charge à partir de macOS 27. Pour
+          un lien plutôt qu’un fichier, <Link href="/fr">Showthrough</Link> est gratuit, sans limite de vidéos ni de durée.
+        </p>
+      </div>
+
+      <p className="text-sm">
+        Étapes vérifiées le 3 décembre 2026 avec{" "}
+        <a href="https://support.apple.com/fr-fr/102618" {...ext}>
+          la page d’assistance d’Apple
+        </a>
+        .
+      </p>
+
+      <h2>Méthode 1 : Maj + Cmd + 5</h2>
+      <p>La méthode la plus rapide, à partir de macOS Mojave.</p>
+      <ol>
+        <li>
+          <strong>Ouvrez la barre.</strong> Appuyez sur <Keys>Maj</Keys> + <Keys>Cmd</Keys> + <Keys>5</Keys>. Une barre apparaît en bas de
+          l’écran.
+        </li>
+        <li>
+          <strong>Choisissez quoi filmer.</strong> « Enregistrer tout l’écran », « Enregistrer la fenêtre sélectionnée » (à partir de macOS Tahoe
+          26) ou « Enregistrer la partie sélectionnée ». Pour une zone, ajustez le cadre en tirant sur ses bords.
+        </li>
+        <li>
+          <strong>Réglez le son et le reste.</strong> Dans « Options », choisissez votre micro, le son du système (à partir de macOS 27), un
+          minuteur, l’affichage des clics et le dossier d’enregistrement.
+        </li>
+        <li>
+          <strong>Cliquez sur « Enregistrer ».</strong> Pour une fenêtre, cliquez sur la fenêtre à filmer.
+        </li>
+        <li>
+          <strong>Arrêtez.</strong> Cliquez sur le bouton d’arrêt dans la barre des menus ou appuyez sur <Keys>Cmd</Keys> + <Keys>Ctrl</Keys> +{" "}
+          <Keys>Échap</Keys>. Un aperçu apparaît dans le coin : cliquez dessus pour couper le début ou la fin, sinon la vidéo est enregistrée sur
+          le Bureau.
+        </li>
+      </ol>
+
+      <h2>Méthode 2 : QuickTime Player</h2>
+      <ol>
+        <li>Ouvrez QuickTime Player depuis le dossier Applications.</li>
+        <li>
+          Choisissez Fichier &gt; Nouvel enregistrement de l’écran, ou appuyez sur <Keys>Ctrl</Keys> + <Keys>Cmd</Keys> + <Keys>N</Keys>.
+        </li>
+        <li>
+          Sur les versions récentes de macOS, la même barre que dans la méthode 1 s’ouvre. Sur les plus anciennes, choisissez votre micro avec la
+          flèche à côté du bouton d’enregistrement, puis lancez.
+        </li>
+        <li>Une fois arrêté, l’enregistrement s’ouvre dans QuickTime, où vous pouvez le raccourcir avant de l’enregistrer.</li>
+      </ol>
+
+      <h2>Enregistrer le son des applications (son du système)</h2>
+      <p>
+        Pour votre voix, c’est simple : choisissez un micro dans « Options ». Pour le son que joue le Mac, par exemple une vidéo, un onglet du
+        navigateur ou un appel, tout dépend de votre version :
+      </p>
+      <ul>
+        <li>
+          <strong>macOS 27 ou plus récent :</strong> dans la barre de <Keys>Maj</Keys> + <Keys>Cmd</Keys> + <Keys>5</Keys>, activez le son du
+          système dans « Options ». Il s’enregistre en même temps que le micro.
+        </li>
+        <li>
+          <strong>Versions plus anciennes :</strong> les outils intégrés n’enregistrent que le micro. Trois solutions :
+          <ul>
+            <li>
+              <strong>OBS Studio :</strong> gratuit, enregistre le son des applications sur les versions récentes de macOS, mais demande un peu de
+              configuration.
+            </li>
+            <li>
+              <strong>BlackHole :</strong> un pilote audio virtuel gratuit qui envoie le son du Mac dans l’enregistrement. Il se règle dans
+              l’application « Configuration audio et MIDI ».
+            </li>
+            <li>
+              <strong>Une extension Chrome qui enregistre le son de l’onglet :</strong> si le son vient d’un onglet du navigateur, un enregistreur
+              comme Showthrough enregistre le son de l’onglet et votre voix, sans rien régler.
+            </li>
+          </ul>
+        </li>
+      </ul>
+
+      <h2>Quelle méthode choisir ?</h2>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Méthode</th>
+              <th scope="col">Prix</th>
+              <th scope="col">Son des applications</th>
+              <th scope="col">Résultat</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Maj + Cmd + 5</th>
+              <td>Gratuit</td>
+              <td>À partir de macOS 27</td>
+              <td>Un fichier .mov</td>
+            </tr>
+            <tr>
+              <th scope="row">QuickTime Player</th>
+              <td>Gratuit</td>
+              <td>Micro seulement</td>
+              <td>Un fichier .mov, facile à raccourcir</td>
+            </tr>
+            <tr>
+              <th scope="row">OBS Studio</th>
+              <td>Gratuit</td>
+              <td>Oui</td>
+              <td>Un fichier, avec un contrôle total</td>
+            </tr>
+            <tr>
+              <th scope="row">Showthrough (Chrome)</th>
+              <td>Gratuit, sans limite</td>
+              <td>Son de l’onglet</td>
+              <td>Un lien dès que vous arrêtez</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>Si ça ne marche pas</h2>
+      <ul>
+        <li>
+          <strong>Pas de son.</strong> Vérifiez dans « Options » qu’un micro est sélectionné. Pour le son des applications, vérifiez votre version
+          de macOS (voir plus haut).
+        </li>
+        <li>
+          <strong>Une application demande une autorisation ou n’enregistre que du noir.</strong> Ouvrez Réglages Système &gt; Confidentialité et
+          sécurité &gt; Enregistrement de l’écran et de l’audio système, et autorisez l’application.
+        </li>
+        <li>
+          <strong>Une fenêtre reste noire.</strong> Certaines applications, comme l’app Apple TV, empêchent l’enregistrement de leurs fenêtres.
+        </li>
+        <li>
+          <strong>Vidéo introuvable.</strong> Cherchez « Enregistrement de l’écran [date] à [heure].mov » sur le Bureau, ou regardez le dossier
+          choisi dans « Options ».
+        </li>
+        <li>
+          <strong>Fichier trop lourd pour être envoyé.</strong> Filmez une zone plus petite, ou envoyez un lien plutôt qu’un fichier.
+        </li>
+      </ul>
+
+      <h2>À envoyer ? Un lien plutôt qu’un fichier</h2>
+      <p>
+        Quelques minutes d’enregistrement d’écran sur Mac pèsent vite plusieurs centaines de mégaoctets, trop pour la plupart des e-mails. Quand
+        vous voulez montrer quelque chose à un client ou à votre équipe, un enregistreur qui donne un lien vous évite l’envoi.
+      </p>
+      <p>
+        En freelance, avec des clients en Europe, dont des clients francophones, je travaillais comme ça : au lieu de chercher un créneau de
+        réunion avec 3 h 30 à 4 h 30 de décalage, j’enregistrais une vidéo et j’envoyais le lien. Le client la regardait quand ça lui convenait.
+      </p>
+      <p>
+        <Link href="/fr">Showthrough</Link> est l’outil que j’ai créé : une extension Chrome qui enregistre l’écran, une fenêtre ou un onglet avec
+        la caméra et la voix, et copie un lien dès que vous arrêtez. Je travaille moi-même sur un MacBook, et c’est avec Showthrough que j’enregistre
+        toutes mes vidéos de travail. Pas de limite de vidéos ni de durée, vos destinataires regardent dans le
+        navigateur, et c’est gratuit. Pour les fonctions en plus, <Link href={PRICING}>vous payez une seule fois</Link>. Il n’a pas encore
+        d’éditeur : pour des démos montées avec soin, les outils intégrés plus un logiciel de montage restent meilleurs. D’autres outils sont
+        comparés dans <Link href="/fr/blog/meilleurs-enregistreurs-ecran-gratuits">les meilleurs enregistreurs d’écran gratuits</Link>, et pour
+        Windows, voyez <Link href="/fr/blog/enregistrer-son-ecran-windows">enregistrer son écran sur PC Windows 11 et 10</Link>.
+      </p>
+
+      <Faqs items={macFaqs} />
+    </>
+  ),
+};
+
 /* ---------- Communication asynchrone ---------- */
 
 const asyncFaqs = [
@@ -983,7 +1206,7 @@ const asynchrone: PostFr = {
   ),
 };
 
-export const postsFr: PostFr[] = [hub, gratuits, windows, asynchrone];
+export const postsFr: PostFr[] = [hub, gratuits, windows, mac, asynchrone];
 
 export function getPostFr(slug: string) {
   return postsFr.find((p) => p.slug === slug);

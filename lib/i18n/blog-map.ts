@@ -17,6 +17,7 @@ export const blogTwins: Record<string, string> = {
 export const blogTwinsFr: Record<string, string> = {
   "best-screen-recorders": "meilleurs-enregistreurs-ecran-gratuits",
   "how-to-screen-record-on-windows": "enregistrer-son-ecran-windows",
+  "how-to-screen-record-on-mac": "enregistrer-son-ecran-mac",
   "async-communication": "communication-asynchrone",
 };
 
