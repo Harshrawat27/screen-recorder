@@ -20,12 +20,12 @@ const big: { title: string; body: string; points: string[]; icon: React.ReactNod
     title: "Mac app for product demos",
     body: "A native Mac app for recordings that need to look polished: product demos, launch videos and walkthroughs. Record in up to 4K, zoom in on what matters, and keep your camera on screen the whole time. When you stop, you get the same share link as always.",
     points: [
-      "Record in up to 4K",
-      "Zoom in on a click or an area, then zoom back out",
-      "Camera bubble that stays on screen throughout the video",
-      "Record any app, no need to open Chrome",
-      "Controls floating over every app",
-      "Same share link, stored in your own Cloudflare",
+      "Record your screen, a window or an area, in up to 4K at 30 or 60 fps",
+      "Automatic zoom that follows your clicks, typing and cursor",
+      "Camera bubble, or switch to camera only or a large camera",
+      "Draw while you record: pen, highlighter, laser, arrows and boxes",
+      "Advanced editor: trim and cut, a smooth cursor with click effects, and backgrounds with padding, rounded corners and shadow",
+      "Get a share link the moment you stop, or keep it as an MP4 on your Mac",
     ],
     icon: (
       <svg viewBox="0 0 24 24" fill="none" className="size-5" aria-hidden>
