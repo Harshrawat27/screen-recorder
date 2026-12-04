@@ -1,4 +1,5 @@
 import { Pool } from "pg";
+import { isSealed, open, seal, sealingEnabled } from "@/lib/secret-box";
 
 // One pool per server instance (and one across hot reloads in development).
 const globalForDb = globalThis as unknown as { pgPool?: Pool; schemaReady?: Promise<void> };
@@ -47,14 +48,31 @@ export type Workspace = {
   created_at: Date;
 };
 
+/**
+ * A workspace row with its upload key decrypted (lib/secret-box.ts). A key stored before
+ * encryption was turned on is encrypted in the database now, in the background.
+ */
+function readable(row: Workspace | undefined): Workspace | null {
+  if (!row) return null;
+  if (!isSealed(row.upload_key) && sealingEnabled()) {
+    pool
+      .query("update workspace set upload_key = $2 where owner_id = $1 and upload_key = $3", [row.owner_id, seal(row.upload_key), row.upload_key])
+      .catch((err) => console.error("Could not encrypt a stored upload key", err));
+  }
+  return { ...row, upload_key: open(row.upload_key) };
+}
+
 export async function getWorkspace(userId: string): Promise<Workspace | null> {
   await ensureSchema();
   const { rows } = await pool.query<Workspace>("select * from workspace where owner_id = $1", [userId]);
-  return rows[0] ?? null;
+  return readable(rows[0]);
 }
 
 export async function saveWorkspace(w: Omit<Workspace, "id" | "created_at" | "extension_connected_at">) {
   await ensureSchema();
+  // Encrypted keys never compare equal in SQL (each encryption is different), so compare here.
+  const current = await getWorkspace(w.owner_id);
+  const sameKey = current?.upload_key === w.upload_key;
   await pool.query(
     `insert into workspace (id, owner_id, cf_account_id, cf_account_name, space, worker_url, bucket, upload_key, worker_version)
      values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
@@ -63,9 +81,9 @@ export async function saveWorkspace(w: Omit<Workspace, "id" | "created_at" | "ex
        worker_url = excluded.worker_url, bucket = excluded.bucket, upload_key = excluded.upload_key,
        worker_version = excluded.worker_version,
        -- An update keeps the same upload key, so the extension stays connected.
-       extension_connected_at = case when workspace.upload_key = excluded.upload_key then workspace.extension_connected_at else null end,
+       extension_connected_at = case when $10 then workspace.extension_connected_at else null end,
        updated_at = now()`,
-    [crypto.randomUUID(), w.owner_id, w.cf_account_id, w.cf_account_name, w.space, w.worker_url, w.bucket, w.upload_key, w.worker_version],
+    [crypto.randomUUID(), w.owner_id, w.cf_account_id, w.cf_account_name, w.space, w.worker_url, w.bucket, seal(w.upload_key), w.worker_version, sameKey],
   );
 }
 
@@ -73,7 +91,7 @@ export async function saveWorkspace(w: Omit<Workspace, "id" | "created_at" | "ex
 export async function getWorkspaceBySpace(space: string): Promise<Workspace | null> {
   await ensureSchema();
   const { rows } = await pool.query<Workspace>("select * from workspace where space = $1 limit 1", [space]);
-  return rows[0] ?? null;
+  return readable(rows[0]);
 }
 
 export async function markExtensionConnected(userId: string) {

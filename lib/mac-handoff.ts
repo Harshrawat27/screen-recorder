@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { MEDIA_URL } from "@/lib/config";
 import { getWorkspace, pool } from "@/lib/db";
+import { open, seal } from "@/lib/secret-box";
 import { firstName, getMemberships, getPerson, listMembers, memberKey } from "@/lib/team";
 
 // Connecting the Mac app. The browser page (signed in) collects every place this person can
@@ -95,7 +96,8 @@ export async function createHandoff(userId: string, accounts: MacAccount[]) {
   await ensureSchema();
   const code = randomBytes(24).toString("base64url");
   await pool.query(`delete from mac_handoff where created_at < now() - interval '${TTL_MINUTES} minutes'`);
-  await pool.query("insert into mac_handoff (code, user_id, accounts) values ($1, $2, $3)", [code, userId, JSON.stringify(accounts)]);
+  // The accounts hold upload keys: stored encrypted, as one string (lib/secret-box.ts).
+  await pool.query("insert into mac_handoff (code, user_id, accounts) values ($1, $2, $3)", [code, userId, JSON.stringify(seal(JSON.stringify(accounts)))]);
   return code;
 }
 
@@ -103,9 +105,11 @@ export async function createHandoff(userId: string, accounts: MacAccount[]) {
 export async function redeemHandoff(code: string): Promise<MacAccount[] | null> {
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(code)) return null;
   await ensureSchema();
-  const { rows } = await pool.query<{ accounts: MacAccount[] }>(
+  const { rows } = await pool.query<{ accounts: MacAccount[] | string }>(
     `delete from mac_handoff where code = $1 and created_at > now() - interval '${TTL_MINUTES} minutes' returning accounts`,
     [code],
   );
-  return rows[0]?.accounts ?? null;
+  const stored = rows[0]?.accounts;
+  if (stored == null) return null;
+  return typeof stored === "string" ? (JSON.parse(open(stored)) as MacAccount[]) : stored;
 }

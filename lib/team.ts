@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { type Workspace, getWorkspace, pool } from "@/lib/db";
+import { isSealed, open, seal, sealingEnabled } from "@/lib/secret-box";
 
 // Teams. The admin is the account owner who connected Cloudflare; everyone they invite records
 // into the same Cloudflare with their own Showthrough login. Teams are keyed by the admin's
@@ -87,18 +88,34 @@ export type TeamContext = {
 
 type MemberRow = { user_id: string; owner_id: string; member_key: string | null; extension_connected_at: Date | null; joined_at: Date };
 
+/** A membership with its key decrypted (lib/secret-box.ts); an old unencrypted key is encrypted in the background. */
+function readableMember(row: MemberRow): MemberRow {
+  if (!row.member_key) return row;
+  if (!isSealed(row.member_key) && sealingEnabled()) {
+    pool
+      .query("update team_member set member_key = $3 where user_id = $1 and owner_id = $2 and member_key = $4", [
+        row.user_id,
+        row.owner_id,
+        seal(row.member_key),
+        row.member_key,
+      ])
+      .catch((err) => console.error("Could not encrypt a stored member key", err));
+  }
+  return { ...row, member_key: open(row.member_key) };
+}
+
 /** Every team someone is a member of (not counting their own), oldest first. */
 export async function getMemberships(userId: string): Promise<MemberRow[]> {
   await ensureSchema();
   const { rows } = await pool.query<MemberRow>("select * from team_member where user_id = $1 order by joined_at", [userId]);
-  return rows;
+  return rows.map(readableMember);
 }
 
 /** Their membership of one team, or null. */
 export async function getMembership(userId: string, ownerId: string): Promise<MemberRow | null> {
   await ensureSchema();
   const { rows } = await pool.query<MemberRow>("select * from team_member where user_id = $1 and owner_id = $2", [userId, ownerId]);
-  return rows[0] ?? null;
+  return rows[0] ? readableMember(rows[0]) : null;
 }
 
 /** The cookie that remembers which team the dashboard shows. */
@@ -308,7 +325,7 @@ export async function memberKey(ws: Workspace, userId: string): Promise<string> 
   const key = membership.member_key ?? randomBytes(32).toString("base64url");
   // Registering again is harmless, and repairs a backend that lost it.
   await workerMembers(ws, { method: "POST", body: { userId, keyHash: createHash("sha256").update(key).digest("hex") } });
-  if (!membership.member_key) await pool.query("update team_member set member_key = $3 where user_id = $1 and owner_id = $2", [userId, ws.owner_id, key]);
+  if (!membership.member_key) await pool.query("update team_member set member_key = $3 where user_id = $1 and owner_id = $2", [userId, ws.owner_id, seal(key)]);
   return key;
 }
 
