@@ -4,6 +4,7 @@ import { EmbedPlayer } from "@/components/embed-player";
 import { MEDIA_URL } from "@/lib/config";
 import { getWorkspaceBySpace } from "@/lib/db";
 import { showsBadge } from "@/lib/plan";
+import { SHOT_FILE, isScreenshot } from "@/lib/screenshots";
 
 // The page inside an embed (<iframe>) on another website: just the player. Built once and kept for
 // five minutes, so a busy embed costs almost nothing to serve. Framing is allowed for this path
@@ -20,10 +21,12 @@ const ID = /^[a-z0-9]{8,64}$/;
 
 type Params = { params: Promise<{ space: string; id: string }> };
 
-async function readTitle(base: string): Promise<string | null> {
+type Meta = { title?: string | null; thumbnail?: string | null; kind?: string | null };
+
+async function readMeta(base: string): Promise<Meta | null> {
   try {
     const res = await fetch(`${base}/meta.json`, { next: { revalidate: 300 }, signal: AbortSignal.timeout(2500) });
-    return res.ok ? (((await res.json()) as { title?: string | null }).title ?? null) : null;
+    return res.ok ? ((await res.json()) as Meta) : null;
   } catch {
     return null;
   }
@@ -31,7 +34,7 @@ async function readTitle(base: string): Promise<string | null> {
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { space, id } = await params;
-  const title = SPACE.test(space) && ID.test(id) ? await readTitle(`${MEDIA_URL}/${space}/videos/${id}`) : null;
+  const title = SPACE.test(space) && ID.test(id) ? ((await readMeta(`${MEDIA_URL}/${space}/videos/${id}`))?.title ?? null) : null;
   return { title: title || "Video", robots: { index: false, follow: false } };
 }
 
@@ -41,6 +44,15 @@ export default async function EmbedPage({ params }: Params) {
   const ws = await getWorkspaceBySpace(space).catch(() => null);
   if (!ws) notFound();
   const base = `${MEDIA_URL}/${space}/videos/${id}`;
+  const meta = await readMeta(base);
+  if (isScreenshot(meta)) {
+    return (
+      <main className="grid h-dvh place-items-center overflow-hidden bg-black">
+        {/* eslint-disable-next-line @next/next/no-img-element -- served from the sender's own Cloudflare */}
+        <img src={`${base}/${SHOT_FILE}`} alt={meta?.title || "Screenshot"} className="max-h-full max-w-full object-contain" />
+      </main>
+    );
+  }
   return (
     <main className="h-dvh overflow-hidden bg-black">
       <EmbedPlayer space={space} id={id} src={`${base}/master.m3u8`} poster={`${base}/thumb.jpg`} badge={await showsBadge(ws.owner_id)} />

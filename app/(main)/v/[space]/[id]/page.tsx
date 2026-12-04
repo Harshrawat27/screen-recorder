@@ -8,11 +8,12 @@ import { getWorkspaceBySpace } from "@/lib/db";
 import { ownerFeatures, showsBadge } from "@/lib/plan";
 import { getSession } from "@/lib/session";
 import { managesVideo } from "@/lib/video-files";
+import { SHOT_FILE, isScreenshot } from "@/lib/screenshots";
 
 const SPACE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const ID = /^[a-z0-9]{8,64}$/;
 
-type Meta = { title?: string | null; thumbnail?: string | null; createdAt?: number | null };
+type Meta = { title?: string | null; thumbnail?: string | null; createdAt?: number | null; kind?: string | null };
 
 async function readMeta(base: string): Promise<Meta | null> {
   try {
@@ -30,9 +31,13 @@ export async function generateMetadata({ params }: PageProps<"/v/[space]/[id]">)
   if (!SPACE.test(space) || !ID.test(id)) return { title: "Video", robots };
   const base = `${MEDIA_URL}/${space}/videos/${id}`;
   const meta = await readMeta(base);
-  const title = meta?.title || "Screen recording";
-  const image = meta?.thumbnail ? `${base}/${meta.thumbnail}` : undefined;
-  const description = "A screen recording shared with Showthrough. Opens in your browser, no account needed.";
+  const shot = isScreenshot(meta);
+  const title = meta?.title || (shot ? "Screenshot" : "Screen recording");
+  // Screenshots: the 16:9 thumbnail, which suits link previews better than the full picture.
+  const image = shot ? `${base}/thumb.jpg` : meta?.thumbnail ? `${base}/${meta.thumbnail}` : undefined;
+  const description = shot
+    ? "A screenshot shared with Showthrough. Opens in your browser, no account needed."
+    : "A screen recording shared with Showthrough. Opens in your browser, no account needed.";
   // Pasting the link into Notion, Medium and the like embeds the player (app/api/oembed).
   const oembed = `${site.url}/api/oembed?url=${encodeURIComponent(`${site.url}/v/${space}/${id}`)}`;
   return {
@@ -40,7 +45,7 @@ export async function generateMetadata({ params }: PageProps<"/v/[space]/[id]">)
     description,
     robots,
     alternates: { types: { "application/json+oembed": oembed } },
-    openGraph: { title, description, type: "video.other", siteName: "Showthrough", images: image ? [{ url: image, width: 1280, height: 720 }] : undefined },
+    openGraph: { title, description, type: shot ? "website" : "video.other", siteName: "Showthrough", images: image ? [{ url: image, width: 1280, height: 720 }] : undefined },
     twitter: { card: image ? "summary_large_image" : "summary", title, description, images: image ? [image] : undefined },
   };
 }
@@ -59,11 +64,12 @@ export default async function SharedVideoPage({ params, searchParams }: PageProp
   // What the sender's plan includes: comments (paid), and whether "Recorded with" shows.
   const [features, badge] = ws ? await Promise.all([ownerFeatures(ws.owner_id), showsBadge(ws.owner_id)]) : [null, true];
   // On the free plan only the sender sees the comments panel (locked: using it offers the upgrade).
+  const shot = isScreenshot(meta);
   const ownerOnFree = Boolean(ws && features && !features.comments && (await managesVideo(ws, id, (await getSession())?.user.id)));
 
   return (
     <div className="min-h-screen">
-      <FrameToEmbed space={space} id={id} />
+      {!shot && <FrameToEmbed space={space} id={id} />}
       <VideoSocial
         space={space}
         id={id}
@@ -75,6 +81,8 @@ export default async function SharedVideoPage({ params, searchParams }: PageProp
         createdAt={typeof meta?.createdAt === "number" ? meta.createdAt : null}
         commentsOn={Boolean(ws && ws.worker_version >= 2 && (features?.comments || ownerOnFree))}
         badge={badge}
+        image={shot ? `${base}/${SHOT_FILE}` : null}
+        downloadLocked={!features?.screenshotDownload}
       />
     </div>
   );

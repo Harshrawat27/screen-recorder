@@ -3,6 +3,7 @@ import type { VideoSummary } from "@/lib/cloudflare";
 import { MEDIA_URL } from "@/lib/config";
 import type { Workspace } from "@/lib/db";
 import { canManage, canSee, recorderOf } from "@/lib/team-access";
+import { SHOT_FILE, isScreenshot } from "@/lib/screenshots";
 
 // Turns what the Worker returns into the library's cards. Shared by the library and folder pages.
 
@@ -26,8 +27,17 @@ function when(ms: number | null) {
  * Library cards for a viewer. `viewerId` decides what they may change (their own recordings, or
  * everything for the admin); leave it out for the admin's own pages.
  */
-/** `stats`: show views, comments and reactions (the workspace owner's plan includes them). */
-export function toLibraryVideos(videos: VideoSummary[], ws: Workspace, viewerId: string = ws.owner_id, stats = true): LibraryVideo[] {
+/**
+ * `stats`: show views, comments and reactions (the workspace owner's plan includes them).
+ * `downloads`: screenshots can be downloaded (paid plan).
+ */
+export function toLibraryVideos(
+  videos: VideoSummary[],
+  ws: Workspace,
+  viewerId: string = ws.owner_id,
+  stats = true,
+  downloads = true,
+): LibraryVideo[] {
   return videos.map((video) => ({
     id: video.id,
     title: video.title || "Untitled recording",
@@ -47,6 +57,8 @@ export function toLibraryVideos(videos: VideoSummary[], ws: Workspace, viewerId:
     canManage: canManage(video, viewerId, ws.owner_id),
     visibility: video.visibility ?? "team",
     sharedWith: video.sharedWith ?? [],
+    image: isScreenshot(video) ? `${MEDIA_URL}/${ws.space}/videos/${video.id}/${SHOT_FILE}` : null,
+    downloadLocked: !downloads,
   }));
 }
 

@@ -38,6 +38,35 @@ function DownloadButton({ src }: { src: string }) {
   );
 }
 
+/** The owner's "Download image" button for a screenshot. On the free plan it offers the upgrade. */
+function ImageDownloadButton({ image, locked }: { image: string; locked: boolean }) {
+  const [busy, setBusy] = useState(false);
+  async function download() {
+    if (locked) return openUpgrade("screenshotDownload");
+    setBusy(true);
+    try {
+      const res = await fetch(image, { cache: "no-store" });
+      if (!res.ok) throw new Error(String(res.status));
+      const url = URL.createObjectURL(await res.blob());
+      const name = document.title.replace(/\s*\|\s*Showthrough\s*$/, "").replace(/[\\/:*?"<>|]+/g, " ").trim() || "Screenshot";
+      const a = Object.assign(document.createElement("a"), { href: url, download: `${name}.png` });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch {
+      window.open(image, "_blank", "noopener");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <button type="button" onClick={download} disabled={busy} className={buttonClass("secondary", "sm")}>
+      {busy ? "Downloading…" : "Download image"}
+    </button>
+  );
+}
+
 export type CtaState = { buttons: Cta[]; isOwner: boolean; enabled: boolean; loaded: boolean };
 
 /** The video's buttons and whether the viewer may edit them, loaded once for the page. */
@@ -90,7 +119,24 @@ export function CtaButtons({ cta }: { cta: CtaHandle }) {
  * The owner's tools for this video, shown in the page's top bar: the buttons under it,
  * Download MP4 and (on a team) who can see it. Needs a <VideoDownloads> around it.
  */
-export function CtaOwnerTools({ cta, space, id, src, title }: { cta: CtaHandle; space: string; id: string; src?: string; title?: string | null }) {
+export function CtaOwnerTools({
+  cta,
+  space,
+  id,
+  src,
+  title,
+  image = null,
+  downloadLocked = false,
+}: {
+  cta: CtaHandle;
+  space: string;
+  id: string;
+  src?: string;
+  title?: string | null;
+  /** A screenshot: "Download image" instead of "Download MP4", and no embed. */
+  image?: string | null;
+  downloadLocked?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [embed, setEmbed] = useState(false);
   const [rows, setRows] = useState<Row[]>([]);
@@ -140,14 +186,18 @@ export function CtaOwnerTools({ cta, space, id, src, title }: { cta: CtaHandle; 
           </>
         )}
       </button>
-      {src && <DownloadButton src={src} />}
-      <button type="button" onClick={() => setEmbed(true)} className={buttonClass("secondary", "sm")}>
-        <svg viewBox="0 0 24 24" fill="none" aria-hidden className="size-4">
-          <path d="M8.5 7 3.5 12l5 5M15.5 7l5 5-5 5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-        Embed
-      </button>
-      <EmbedDialog space={space} id={id} title={title} open={embed} onOpenChange={setEmbed} />
+      {image ? <ImageDownloadButton image={image} locked={downloadLocked} /> : src && <DownloadButton src={src} />}
+      {!image && (
+        <>
+          <button type="button" onClick={() => setEmbed(true)} className={buttonClass("secondary", "sm")}>
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden className="size-4">
+              <path d="M8.5 7 3.5 12l5 5M15.5 7l5 5-5 5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            Embed
+          </button>
+          <EmbedDialog space={space} id={id} title={title} open={embed} onOpenChange={setEmbed} />
+        </>
+      )}
       <VideoVisibility space={space} id={id} />
 
       <Dialog open={open} onOpenChange={(next) => !next && !busy && setOpen(false)}>

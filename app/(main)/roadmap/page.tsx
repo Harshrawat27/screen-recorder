@@ -74,6 +74,10 @@ const big: { title: string; body: string; points: string[]; icon: React.ReactNod
 // pulling attention from what's next.
 const shipped: { title: string; body: string; href?: string; link?: string }[] = [
   {
+    title: "Screenshots with notes",
+    body: "Take a screenshot of the page or an area, add arrows, boxes, text and blur, and share it as a link. Free.",
+  },
+  {
     title: "Upload your videos",
     body: "Drop an MP4, MOV or WebM into your dashboard and share it with a link, just like a recording. It goes straight to your own Cloudflare.",
   },
@@ -90,7 +94,6 @@ const shipped: { title: string; body: string; href?: string; link?: string }[] =
 const more: { title: string; body: string }[] = [
   { title: "Private links", body: "Password-protected videos, encrypted so only people with the link or password can watch." },
   { title: "Import from Loom", body: "Bring your whole Loom library over in one click." },
-  { title: "Screenshots with notes", body: "Take a screenshot, add arrows, boxes and text, and share it as a link." },
   { title: "Your own domain", body: "Share links on videos.yourcompany.com." },
   { title: "Slack previews", body: "Videos play right inside Slack." },
   { title: "Hover previews", body: "Scrub through a video by hovering, like YouTube." },

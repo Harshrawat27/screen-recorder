@@ -127,6 +127,8 @@ export function VideoSocial({
   createdAt: initialCreatedAt,
   commentsOn,
   badge,
+  image = null,
+  downloadLocked = false,
 }: {
   space: string;
   id: string;
@@ -141,6 +143,10 @@ export function VideoSocial({
   commentsOn: boolean;
   /** "Recorded with Showthrough": always on the free plan; paid senders can turn it off. */
   badge: boolean;
+  /** A screenshot instead of a video: the picture's address. Comments then have no moment. */
+  image?: string | null;
+  /** Downloading a screenshot is on the paid plan: the owner's button offers the upgrade. */
+  downloadLocked?: boolean;
 }) {
   const api = `/api/v/${space}/${id}/social`;
   const cta = useCta(space, id);
@@ -268,7 +274,20 @@ export function VideoSocial({
     window.setTimeout(() => el.classList.remove("comment-flash"), 2600);
   }, [social]);
 
+  // A screenshot counts as viewed when the page opens; it has no moments to pin comments to.
+  useEffect(() => {
+    if (!image || counted.current) return;
+    counted.current = true;
+    fetch(api, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "view" }) })
+      .then((res) => res.json())
+      .then((data: { counted?: boolean; views?: number }) => {
+        if (data.counted && typeof data.views === "number") setSocial((s) => (s && s.enabled ? { ...s, views: data.views as number } : s));
+      })
+      .catch(() => {});
+  }, [image, api]);
+
   const now = () => {
+    if (image) return null;
     const t = videoRef.current?.currentTime;
     return typeof t === "number" && Number.isFinite(t)
       ? Math.round(t * 10) / 10
@@ -482,7 +501,11 @@ export function VideoSocial({
     <p className="flex min-h-5 flex-wrap items-center gap-x-2 text-sm text-muted">
       {/* Worked out on the server too, where the clock, time zone and date format differ:
           let the browser's version win instead of failing the whole page's hydration. */}
-      {meta.createdAt && <span suppressHydrationWarning>Recorded {recordedAgo(meta.createdAt)}</span>}
+      {meta.createdAt && (
+        <span suppressHydrationWarning>
+          {image ? "Captured" : "Recorded"} {recordedAgo(meta.createdAt)}
+        </span>
+      )}
       {commentsOn &&
         (enabled ? (
           <>
@@ -512,7 +535,7 @@ export function VideoSocial({
           strokeLinejoin="round"
         />
       </svg>
-      {later.saved ? "Saved for later" : "Watch later"}
+      {later.saved ? "Saved for later" : image ? "Save for later" : "Watch later"}
     </button>
   );
 
@@ -537,7 +560,7 @@ export function VideoSocial({
         <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 sm:mt-3">
           {statsLine}
           <div className="flex flex-wrap items-center gap-2">
-            <CtaOwnerTools cta={cta} space={space} id={id} src={src} title={meta.title} />
+            <CtaOwnerTools cta={cta} space={space} id={id} src={image ? undefined : src} image={image} downloadLocked={downloadLocked} title={meta.title} />
             {watchLater}
           </div>
         </div>
@@ -573,20 +596,13 @@ export function VideoSocial({
     </div>
   ) : null;
 
-  const player = (
-    <Player
-      src={src}
-      poster={poster}
-      finishing={finishing}
-      onVideo={onVideo}
-      bare
-      belowVideo={
+  const below = (
         <>
           <CtaButtons cta={cta} />
           {reactionBar}
           {badge && (
           <p className="mt-6 text-sm text-muted">
-            Recorded with{" "}
+            {image ? "Captured with" : "Recorded with"}{" "}
             <Link href="/" className="font-semibold text-text underline decoration-line-strong underline-offset-4 hover:decoration-brand">
               {site.name}
             </Link>
@@ -594,8 +610,17 @@ export function VideoSocial({
           </p>
           )}
         </>
-      }
-    />
+  );
+  const player = image ? (
+    <div>
+      <div className="grid place-items-center overflow-hidden rounded-panel border border-line bg-sunken">
+        {/* eslint-disable-next-line @next/next/no-img-element -- served from the sender's own Cloudflare */}
+        <img src={image} alt={meta.title || "Screenshot"} className="block h-auto max-h-[78vh] w-auto max-w-full" />
+      </div>
+      {below}
+    </div>
+  ) : (
+    <Player src={src} poster={poster} finishing={finishing} onVideo={onVideo} bare belowVideo={below} />
   );
 
   const skeletonRows = (
@@ -638,7 +663,7 @@ export function VideoSocial({
         <div className="grid flex-1 place-items-center p-6 text-center">
           <div>
             <p className="font-semibold">Comments aren&rsquo;t available right now</p>
-            <p className="mt-1.5 text-sm text-muted">The video still plays. Try again in a minute.</p>
+            <p className="mt-1.5 text-sm text-muted">{image ? "The screenshot is still here." : "The video still plays."} Try again in a minute.</p>
             {!social.enabled && social.isOwner && social.reason === "update" && (
               <Link href="/dashboard" className="mt-4 inline-block text-sm font-semibold underline underline-offset-4">
                 Update from your dashboard
@@ -651,7 +676,7 @@ export function VideoSocial({
           <ol ref={listRef} className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 py-5">
             {feed.length === 0 && (
               <li className="py-10 text-center text-sm text-muted">
-                No comments yet. Pause on a moment and say something about it.
+                {image ? "No comments yet. Say something about this screenshot." : "No comments yet. Pause on a moment and say something about it."}
               </li>
             )}
             {feed.map((entry) => {

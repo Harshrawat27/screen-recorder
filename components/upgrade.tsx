@@ -11,7 +11,7 @@ import { CheckIcon, buttonClass } from "@/components/ui";
 //   any API answering 402 with { plan: true } (lib/plan-response.ts), caught below
 // <UpgradeHost /> is mounted once, in the root layout.
 
-type Feature = "comments" | "folders" | "team" | "notifications" | "cta" | "hideBadge" | "upload";
+type Feature = "comments" | "folders" | "team" | "notifications" | "cta" | "hideBadge" | "upload" | "screenshotDownload";
 
 const EVENT = "showthrough:upgrade";
 
@@ -26,6 +26,7 @@ const PERKS: { key: Feature; title: string; body: string }[] = [
   { key: "team", title: "Your whole team", body: "Invite people into one shared library. No per-seat pricing." },
   { key: "folders", title: "Folders", body: "Keep clients and projects apart." },
   { key: "upload", title: "Upload your own videos", body: "Add MP4s you already have and share them like your recordings." },
+  { key: "screenshotDownload", title: "Download your screenshots", body: "Save the marked-up image to your computer as a PNG." },
   { key: "cta", title: "Buttons under your videos", body: "Book a call, open your doc, try your product." },
   { key: "hideBadge", title: "Your share pages, without our name", body: "Turn off “Recorded with Showthrough”." },
 ];
@@ -38,6 +39,7 @@ const HEADLINE: Record<Feature, string> = {
   cta: "Buttons under videos come with the paid plan",
   hideBadge: "Hiding our name comes with the paid plan",
   upload: "Uploading videos comes with the paid plan",
+  screenshotDownload: "Downloading screenshots comes with the paid plan",
 };
 
 export function UpgradeHost() {

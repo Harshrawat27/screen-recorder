@@ -61,6 +61,10 @@ export type LibraryVideo = {
   /** Who can find it in the dashboard: the whole team, or only chosen members. */
   visibility?: 'team' | 'chosen';
   sharedWith?: string[];
+  /** A screenshot from the extension: the full picture (shot.png). Null or missing for videos. */
+  image?: string | null;
+  /** Downloading a screenshot is paid: on the free plan the menu item offers the upgrade. */
+  downloadLocked?: boolean;
 };
 
 /** Someone in the team, for "Who can see this". */
@@ -373,6 +377,23 @@ function IconButton({
   );
 }
 
+/** Saves a screenshot as "<title>.png". */
+async function downloadImage(src: string, title: string) {
+  try {
+    const res = await fetch(src, { cache: 'no-store' });
+    if (!res.ok) throw new Error(String(res.status));
+    const url = URL.createObjectURL(await res.blob());
+    const name = title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Screenshot';
+    const a = Object.assign(document.createElement('a'), { href: url, download: `${name}.png` });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  } catch {
+    window.open(src, '_blank', 'noopener');
+  }
+}
+
 function VideoMenu({
   video,
   trigger,
@@ -402,7 +423,9 @@ function VideoMenu({
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end' className='w-48'>
           <DropdownMenuItem onClick={copy}>Copy link</DropdownMenuItem>
-          <DropdownMenuItem onClick={() => setDialog('embed')}>Embed</DropdownMenuItem>
+          {!video.image && (
+            <DropdownMenuItem onClick={() => setDialog('embed')}>Embed</DropdownMenuItem>
+          )}
           <DropdownMenuItem onClick={() => window.open(video.href, '_blank')}>
             Open in new tab
           </DropdownMenuItem>
@@ -410,7 +433,11 @@ function VideoMenu({
             disabled={!later}
             onClick={() => toggleLater(video.id)}
           >
-            {later?.has(video.id) ? 'Remove from Watch later' : 'Watch later'}
+            {later?.has(video.id)
+              ? 'Remove from Watch later'
+              : video.image
+                ? 'Save for later'
+                : 'Watch later'}
           </DropdownMenuItem>
           {manage && (
             <DropdownMenuItem
@@ -427,12 +454,25 @@ function VideoMenu({
                 : 'Who can see this · Team'}
             </DropdownMenuItem>
           )}
-          <DropdownMenuItem
-            disabled={!video.ready}
-            onClick={() => download(video.src, video.title)}
-          >
-            Download MP4
-          </DropdownMenuItem>
+          {video.image ? (
+            <DropdownMenuItem
+              disabled={!video.ready}
+              onClick={() =>
+                video.downloadLocked
+                  ? openUpgrade('screenshotDownload')
+                  : downloadImage(video.image as string, video.title)
+              }
+            >
+              Download image
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem
+              disabled={!video.ready}
+              onClick={() => download(video.src, video.title)}
+            >
+              Download MP4
+            </DropdownMenuItem>
+          )}
           {manage && (
             <>
               <DropdownMenuItem onClick={() => setDialog('rename')}>
@@ -720,10 +760,15 @@ function Thumb({
       <span className='absolute inset-0 bg-black/0 transition-colors group-hover/thumb:bg-black/25' />
       <span className='absolute inset-0 grid place-items-center opacity-0 transition-opacity group-hover/thumb:opacity-100 group-focus-visible/thumb:opacity-100'>
         <span className='inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-black shadow-lg'>
-          {icons.play}
-          Watch video
+          {video.image ? null : icons.play}
+          {video.image ? 'View screenshot' : 'Watch video'}
         </span>
       </span>
+      {video.image && (
+        <span className='absolute bottom-2 left-2 rounded-md bg-black/70 px-1.5 py-0.5 text-xs font-semibold text-white'>
+          Screenshot
+        </span>
+      )}
       {video.length && (
         <span className='tabular absolute bottom-2 left-2 rounded-md bg-black/70 px-1.5 py-0.5 text-xs font-semibold text-white'>
           {video.length}
