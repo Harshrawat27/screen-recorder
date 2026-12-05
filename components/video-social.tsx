@@ -129,6 +129,7 @@ export function VideoSocial({
   badge,
   image = null,
   downloadLocked = false,
+  editLocked = false,
 }: {
   space: string;
   id: string;
@@ -147,6 +148,8 @@ export function VideoSocial({
   image?: string | null;
   /** Downloading a screenshot is on the paid plan: the owner's button offers the upgrade. */
   downloadLocked?: boolean;
+  /** The editor is on the paid plan: the owner's Edit button offers the upgrade. */
+  editLocked?: boolean;
 }) {
   const api = `/api/v/${space}/${id}/social`;
   const cta = useCta(space, id);
@@ -560,7 +563,7 @@ export function VideoSocial({
         <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 sm:mt-3">
           {statsLine}
           <div className="flex flex-wrap items-center gap-2">
-            <CtaOwnerTools cta={cta} space={space} id={id} src={image ? undefined : src} image={image} downloadLocked={downloadLocked} title={meta.title} />
+            <CtaOwnerTools cta={cta} space={space} id={id} image={image} downloadLocked={downloadLocked} editLocked={editLocked} title={meta.title} />
             {watchLater}
           </div>
         </div>

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { buttonClass } from "@/components/ui";
 import { VideoVisibility } from "@/components/video-visibility";
-import { useVideoDownload } from "@/components/video-download";
+import Link from "next/link";
 import { type Cta, CTA_LABEL_MAX, CTA_MAX, cleanButtons, ctaHost } from "@/lib/cta";
 import { openUpgrade } from "@/components/upgrade";
 import { EmbedDialog } from "@/components/embed-dialog";
@@ -26,15 +26,27 @@ type Row = Cta & { key: number };
 let nextKey = 0;
 const row = (b: Cta = { label: "", url: "" }): Row => ({ ...b, key: nextKey++ });
 
-/** The owner's "Download MP4" button on the share page. */
-function DownloadButton({ src }: { src: string }) {
-  const download = useVideoDownload();
-  // The page title is the recording's title ("Title | Showthrough").
-  const title = () => document.title.replace(/\s*\|\s*Showthrough\s*$/, "");
+/** The owner's "Edit" button on the share page. The editor is paid: on the free plan it offers the upgrade. */
+function EditButton({ id, locked }: { id: string; locked: boolean }) {
+  const icon = (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden className="size-4">
+      <circle cx="6" cy="7" r="2.5" stroke="currentColor" strokeWidth="1.7" />
+      <circle cx="6" cy="17" r="2.5" stroke="currentColor" strokeWidth="1.7" />
+      <path d="M8.2 8.4 19 17M8.2 15.6 19 7" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+    </svg>
+  );
+  if (locked)
+    return (
+      <button type="button" onClick={() => openUpgrade("editor")} className={buttonClass("secondary", "sm")}>
+        {icon}
+        Edit
+      </button>
+    );
   return (
-    <button type="button" onClick={() => download(src, title())} className={buttonClass("secondary", "sm")}>
-      Download MP4
-    </button>
+    <Link href={`/dashboard/edit/${id}`} className={buttonClass("secondary", "sm")}>
+      {icon}
+      Edit
+    </Link>
   );
 }
 
@@ -117,25 +129,25 @@ export function CtaButtons({ cta }: { cta: CtaHandle }) {
 
 /**
  * The owner's tools for this video, shown in the page's top bar: the buttons under it,
- * Download MP4 and (on a team) who can see it. Needs a <VideoDownloads> around it.
+ * Edit (or Download image for a screenshot), Embed and (on a team) who can see it.
  */
 export function CtaOwnerTools({
   cta,
   space,
   id,
-  src,
   title,
   image = null,
   downloadLocked = false,
+  editLocked = false,
 }: {
   cta: CtaHandle;
   space: string;
   id: string;
-  src?: string;
   title?: string | null;
-  /** A screenshot: "Download image" instead of "Download MP4", and no embed. */
+  /** A screenshot: "Download image" instead of "Edit", and no embed. */
   image?: string | null;
   downloadLocked?: boolean;
+  editLocked?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [embed, setEmbed] = useState(false);
@@ -186,7 +198,7 @@ export function CtaOwnerTools({
           </>
         )}
       </button>
-      {image ? <ImageDownloadButton image={image} locked={downloadLocked} /> : src && <DownloadButton src={src} />}
+      {image ? <ImageDownloadButton image={image} locked={downloadLocked} /> : <EditButton id={id} locked={editLocked} />}
       {!image && (
         <>
           <button type="button" onClick={() => setEmbed(true)} className={buttonClass("secondary", "sm")}>

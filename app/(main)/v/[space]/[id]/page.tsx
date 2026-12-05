@@ -86,6 +86,7 @@ export default async function SharedVideoPage({ params, searchParams }: PageProp
         badge={badge}
         image={shot ? `${base}/${SHOT_FILE}` : null}
         downloadLocked={!features?.screenshotDownload}
+        editLocked={!features?.editor}
       />
     </div>
   );
