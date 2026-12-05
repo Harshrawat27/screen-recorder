@@ -8,7 +8,7 @@ import { listVideos } from "@/lib/cloudflare";
 import { markExtensionConnected } from "@/lib/db";
 import { readyForDashboard, setupStep } from "@/lib/onboarding";
 import { requireSession } from "@/lib/session";
-import { firstName, getTeamContext, markMemberExtensionConnected } from "@/lib/team";
+import { firstName, getTeamContext, markMemberExtensionConnected, teamChoices } from "@/lib/team";
 
 export const metadata: Metadata = { title: "Get set up", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -83,6 +83,8 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
         }
         member={team.role === "member" ? { admin: firstName(team.owner), ownId: user.id } : null}
         accountName={team.workspace?.cf_account_name ?? null}
+        // On someone's team (or several): switch to one that's ready instead of setting up.
+        teams={{ choices: (await teamChoices(user, true)).map(({ ownerId, label }) => ({ ownerId, label })), current: team.ownerId }}
       />
     </>
   );

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { resetAnalytics } from "@/components/analytics";
 import { ConnectCloudflareButton } from "@/components/connect-cloudflare";
+import { TeamSwitcher } from "@/components/team-ui";
 import { Logo } from "@/components/header";
 import { buttonClass, CheckIcon } from "@/components/ui";
 import { authClient } from "@/lib/auth-client";
@@ -86,12 +87,15 @@ export function Onboarding({
   notice,
   member,
   accountName,
+  teams,
 }: {
   start: Step;
   user: { name: string; email: string };
   notice: string | null;
   member: { admin: string; ownId: string } | null;
   accountName: string | null;
+  /** Their spaces: their own and any teams they're on. Shown as a switcher when there's more than one. */
+  teams?: { choices: { ownerId: string; label: string }[]; current: string };
 }) {
   const router = useRouter();
   const [step, setStep] = useState<Step>(start);
@@ -322,8 +326,16 @@ export function Onboarding({
 
   return (
     <div className="flex min-h-dvh flex-col bg-canvas text-text">
-      <header className="flex items-center gap-4 border-b border-line px-5 py-4 sm:px-8">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line px-5 py-4 sm:px-8">
         <Logo />
+        {teams && teams.choices.length > 1 && (
+          <div className="order-last flex w-full items-center gap-2 text-sm text-muted md:order-none md:w-auto">
+            <span className="shrink-0">Want to open</span>
+            <div className="w-48">
+              <TeamSwitcher choices={teams.choices} current={teams.current} />
+            </div>
+          </div>
+        )}
         {step !== "waiting-admin" && (
           <div className="ml-auto hidden items-center gap-3 sm:flex" aria-label={`Step ${current} of ${total}`}>
             <span className="text-sm text-muted">
