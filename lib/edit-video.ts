@@ -10,6 +10,7 @@
 
 import { Cancelled, IMMUTABLE, PLAYLIST_TYPE, Uploader } from "@/lib/upload-video";
 import { namesForTag, videoFileNames } from "@/lib/video-files-names";
+import { type Overlay, activeAt, drawOverlay } from "@/lib/video-overlays";
 
 /** A part of the original video that stays, in seconds. */
 export type Range = { start: number; end: number };
@@ -257,6 +258,7 @@ export async function saveEdit({
   duration,
   thumbAt,
   mutes = [],
+  overlays = [],
   stems = null,
   signal,
   report,
@@ -271,6 +273,8 @@ export async function saveEdit({
   thumbAt: number | null;
   /** Parts of the sound to silence; track "all", or a separate track's name. */
   mutes?: Mute[];
+  /** Hide boxes and annotations, drawn into the frames they show on. */
+  overlays?: Overlay[];
   stems?: Stems | null;
   signal: AbortSignal;
   report: (step: EditStep, progress: number) => void;
@@ -306,8 +310,11 @@ export async function saveEdit({
     const mutesFor = (name: string): Range[] => mutes.filter((m) => m.track === "all" || m.track === name);
     // Muting only the voice or only the tab sound: the sound is mixed again from the two.
     const remixing = Boolean(stems && audio && mutes.some((m) => m.track !== "all"));
-    const reencode = !whole;
-    const newSound = reencode || mutes.length > 0;
+    const cutting = !whole;
+    // Hide boxes and annotations are drawn into the picture, so it's made again too.
+    const drawing = overlays.some((o) => keep.some((r) => o.end > r.start && o.start < r.end));
+    const reencode = cutting || drawing;
+    const newSound = cutting || mutes.length > 0;
     const repackage = !reencode && (mode === "new" || mutes.length > 0);
     const playlists = new Map<string, string>();
 
@@ -338,6 +345,7 @@ export async function saveEdit({
       });
 
       // Cut parts are dropped and everything after them moves up, sound and picture alike.
+      let canvas: OffscreenCanvas | null = null;
       const remixed = remixing && soundCodec ? new mb.AudioSampleSource({ codec: soundCodec, bitrate: 128_000 }) : null;
       const conversion = await mb.Conversion.init({
         input,
@@ -352,10 +360,23 @@ export async function saveEdit({
               forceTranscode: true,
               allowRotationMetadata: false,
               process: (sample) => {
-                const t = mapTime(keep, sample.timestamp + 1e-6);
+                const source = sample.timestamp;
+                const t = mapTime(keep, source + 1e-6);
                 if (t === null) return null;
-                sample.setTimestamp(t);
-                return sample;
+                const on = drawing ? activeAt(overlays, source) : [];
+                if (!on.length) {
+                  sample.setTimestamp(t);
+                  return sample;
+                }
+                // The frame, then each overlay on top of it.
+                const w = sample.displayWidth;
+                const h = sample.displayHeight;
+                if (!canvas || canvas.width !== w || canvas.height !== h) canvas = new OffscreenCanvas(w, h);
+                const ctx = canvas.getContext("2d")!;
+                ctx.clearRect(0, 0, w, h);
+                sample.draw(ctx, 0, 0, w, h);
+                for (const o of on) drawOverlay(ctx, o, w, h, canvas);
+                return new mb.VideoSample(canvas, { timestamp: t, duration: sample.duration });
               },
             }
           : {},

@@ -1,24 +1,50 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { openUpgrade } from "@/components/upgrade";
 import { buttonClass } from "@/components/ui";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import type { EditGrant, EditMeta, EditStep, Mute, Range, Stems } from "@/lib/edit-video";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import type { EditGrant, EditMeta, EditStep, Range, Stems } from "@/lib/edit-video";
+import { type Overlay, type OverlayType, type Rect, HIGHLIGHT, OVERLAY_COLORS, activeAt, boundsOf, drawOverlay, hits, moved, pixels } from "@/lib/video-overlays";
 import type { Peaks } from "@/lib/waveform";
 
-// The video editor (paid plan), on its own full-screen page (/editor/<space>/<id>): trim the
-// start and end, cut parts out, mute parts of the sound, and pick the cover. Nothing changes until
-// Save, which offers "Save as a new video" or "Replace the original" (with a second warning: the
-// original can't be recovered). The saving itself is lib/edit-video.ts.
+// The video editor (paid plan), on its own full-screen page (/editor/<space>/<id>).
+//
+// - Cut and Mute add a 3-second part at the playhead; drag its sides to make it longer or shorter,
+//   or its middle to move it. Dragging anywhere else on the timeline moves the playhead.
+// - Hide (blur) and annotations (arrow, box, highlight, text) are drawn on the video and show for
+//   a part of the timeline, which also has bars to change.
+// - Nothing changes until Save, which offers "Save as a new video" or "Replace the original"
+//   (with a second warning: the original can't be recovered). The saving is lib/edit-video.ts.
 
-const MIN_GAP = 0.1; // the shortest piece that can stay, go or be muted, in seconds
+const NEW_PART = 3; // seconds a new cut, mute or overlay covers
+const MIN_PART = 0.2; // the shortest part, in seconds
 const BUCKETS = 1200; // slices of the sound rows
 
-/** Rows of the timeline. "mixed" is the video's own sound (recordings without separate tracks). */
-const ROW_LABELS: Record<string, string> = { video: "Video", mixed: "Sound", voice: "Voice", sound: "Tab & system sound" };
-const MUTE_LABELS: Record<string, string> = { all: "Mute sound", voice: "Mute voice", sound: "Mute tab sound" };
+const ROW_LABELS: Record<string, string> = { mixed: "Sound", voice: "Voice", sound: "Tab & system sound" };
+const MUTE_LABELS: Record<string, string> = { all: "Mute all sound", voice: "Mute voice", sound: "Mute tab sound" };
+const OVERLAY_LABELS: Record<OverlayType, string> = { blur: "Hide", arrow: "Arrow", box: "Box", highlight: "Highlight", text: "Text" };
+
+type Part = { id: number; start: number; end: number };
+type MutePart = Part & { track: string };
+type Edit = { trim: Range; cuts: Part[]; mutes: MutePart[]; overlays: Overlay[]; cover: number | null };
+type Picked = { kind: "cut" | "mute" | "overlay"; id: number } | null;
+type Phase =
+  | { kind: "editing" }
+  | { kind: "choose" }
+  | { kind: "confirm-replace" }
+  | { kind: "saving"; mode: "new" | "replace"; step: EditStep; progress: number }
+  | { kind: "done"; mode: "new" | "replace"; url: string }
+  | { kind: "error"; message: string };
+
+const STEP_TEXT: Record<EditStep, string> = {
+  reading: "Reading your video…",
+  encoding: "Editing and encoding…",
+  uploading: "Uploading to your Cloudflare…",
+  finishing: "Finishing…",
+};
 
 function clock(seconds: number, precise = true) {
   const s = Math.max(0, seconds);
@@ -40,18 +66,79 @@ function keptRanges(trim: Range, cuts: Range[]): Range[] {
   return out.filter((r) => r.end - r.start > 0.04);
 }
 
-/** Adds a range to a list, merging it with any it touches. */
-function addRange<T extends Range>(list: T[], item: T, same: (a: T) => boolean = () => true): T[] {
-  const others = list.filter((x) => !same(x));
-  const all = [...list.filter(same), item].sort((a, b) => a.start - b.start);
-  const out: T[] = [];
-  for (const c of all) {
-    const last = out.at(-1);
-    if (last && c.start <= last.end + 0.01) last.end = Math.max(last.end, c.end);
-    else out.push({ ...c });
+/** A new part at the playhead, NEW_PART long, kept inside [from, to] (near the end it ends there). */
+function partAt(time: number, from: number, to: number): Range | null {
+  if (to - from < MIN_PART) return null;
+  let start = Math.max(from, Math.min(time, to));
+  let end = start + NEW_PART;
+  if (end > to) {
+    end = to;
+    start = Math.max(from, end - NEW_PART);
   }
-  return [...others, ...out];
+  return end - start >= MIN_PART ? { start, end } : null;
 }
+
+/** Puts overlapping parts on separate lanes, so every bar can be reached. */
+function lanes<T extends Part>(items: T[]): T[][] {
+  const out: T[][] = [];
+  for (const item of [...items].sort((a, b) => a.start - b.start)) {
+    const lane = out.find((l) => l.at(-1)!.end <= item.start + 0.001);
+    if (lane) lane.push(item);
+    else out.push([item]);
+  }
+  return out;
+}
+
+const icons = {
+  cut: (
+    <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden>
+      <circle cx="6" cy="7" r="2.5" stroke="currentColor" strokeWidth="1.7" />
+      <circle cx="6" cy="17" r="2.5" stroke="currentColor" strokeWidth="1.7" />
+      <path d="M8.2 8.4 19 17M8.2 15.6 19 7" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+    </svg>
+  ),
+  mute: (
+    <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden>
+      <path d="M4 9.5h3l4-3.5v12l-4-3.5H4z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+      <path d="m15.5 9.5 5 5m0-5-5 5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+    </svg>
+  ),
+  blur: (
+    <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden>
+      <path d="M4 4h4v4H4zM12 4h4v4h-4zM8 8h4v4H8zM16 8h4v4h-4zM4 12h4v4H4zM12 12h4v4h-4zM8 16h4v4H8zM16 16h4v4h-4z" fill="currentColor" />
+    </svg>
+  ),
+  arrow: (
+    <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden>
+      <path d="M5 19 19 5M9 5h10v10" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ),
+  box: (
+    <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden>
+      <rect x="4" y="5" width="16" height="14" rx="2" stroke="currentColor" strokeWidth="1.8" />
+    </svg>
+  ),
+  highlight: (
+    <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden>
+      <path d="m9 11-6 6v3h3l6-6M14 4l6 6-8 8-6-6z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+    </svg>
+  ),
+  text: (
+    <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden>
+      <path d="M5 6V4h14v2M12 4v16M9 20h6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  ),
+  expand: (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" className="size-[18px] shrink-0" aria-hidden>
+      <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ),
+  shrink: (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" className="size-[18px] shrink-0" aria-hidden>
+      <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ),
+};
 
 /** One sound row: the loudest moment of each slice, drawn as bars from the middle. */
 function Waveform({ peaks }: { peaks: Float32Array }) {
@@ -68,7 +155,6 @@ function Waveform({ peaks }: { peaks: Float32Array }) {
       const g = canvas.getContext("2d")!;
       g.clearRect(0, 0, w, h);
       g.fillStyle = getComputedStyle(canvas).color;
-      // Quiet sound still shows: levels are scaled to the loudest moment, gently.
       let max = 0.02;
       for (const v of peaks) if (v > max) max = v;
       const bar = Math.max(1, Math.floor(dpr));
@@ -86,51 +172,87 @@ function Waveform({ peaks }: { peaks: Float32Array }) {
     observer.observe(canvas);
     return () => observer.disconnect();
   }, [peaks]);
-  return <canvas ref={ref} className="absolute inset-0 size-full text-text/45" aria-hidden />;
+  return <canvas ref={ref} className="pointer-events-none absolute inset-0 size-full text-text/45" aria-hidden />;
 }
 
-type Edit = { trim: Range; cuts: Range[]; mutes: Mute[]; cover: number | null };
-type Selection = Range & { row: string };
-type Phase =
-  | { kind: "editing" }
-  | { kind: "choose" }
-  | { kind: "confirm-replace" }
-  | { kind: "saving"; mode: "new" | "replace"; step: EditStep; progress: number }
-  | { kind: "done"; mode: "new" | "replace"; url: string }
-  | { kind: "error"; message: string };
-
-const STEP_TEXT: Record<EditStep, string> = {
-  reading: "Reading your video…",
-  encoding: "Cutting and encoding…",
-  uploading: "Uploading to your Cloudflare…",
-  finishing: "Finishing…",
-};
-
-const icons = {
-  cut: (
-    <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden>
-      <circle cx="6" cy="7" r="2.5" stroke="currentColor" strokeWidth="1.7" />
-      <circle cx="6" cy="17" r="2.5" stroke="currentColor" strokeWidth="1.7" />
-      <path d="M8.2 8.4 19 17M8.2 15.6 19 7" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-    </svg>
-  ),
-  mute: (
-    <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden>
-      <path d="M4 9.5h3l4-3.5v12l-4-3.5H4z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
-      <path d="m15.5 9.5 5 5m0-5-5 5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-    </svg>
-  ),
-  expand: (
-    <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden>
-      <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  ),
-  shrink: (
-    <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden>
-      <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  ),
-};
+/**
+ * A part on the timeline (a cut, a mute, an overlay's time): drag its sides to make it longer or
+ * shorter, its middle to move it. Changes are live; `onDone` is called once a drag ends.
+ */
+function PartBar({
+  part,
+  duration,
+  at,
+  picked,
+  className,
+  tint,
+  children,
+  label,
+  onPick,
+  onChange,
+  onDone,
+}: {
+  part: Part;
+  duration: number;
+  at: (clientX: number) => number;
+  picked: boolean;
+  className: string;
+  /** A background colour (an annotation's own colour). */
+  tint?: string;
+  children?: React.ReactNode;
+  label: string;
+  onPick: () => void;
+  onChange: (range: Range) => void;
+  onDone: () => void;
+}) {
+  const pct = (t: number) => `${(t / duration) * 100}%`;
+  function drag(e: React.PointerEvent, mode: "start" | "end" | "move") {
+    e.stopPropagation();
+    if (e.button !== 0) return;
+    onPick();
+    const el = e.currentTarget as HTMLElement;
+    el.setPointerCapture(e.pointerId);
+    const grab = at(e.clientX);
+    const { start, end } = part;
+    let moved = false;
+    const move = (ev: PointerEvent) => {
+      moved = true;
+      const t = at(ev.clientX);
+      if (mode === "start") onChange({ start: Math.max(0, Math.min(t, end - MIN_PART)), end });
+      else if (mode === "end") onChange({ start, end: Math.min(duration, Math.max(t, start + MIN_PART)) });
+      else {
+        const shift = Math.max(-start, Math.min(duration - end, t - grab));
+        onChange({ start: start + shift, end: end + shift });
+      }
+    };
+    const up = () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      if (moved) onDone();
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+  }
+  return (
+    <div
+      role="button"
+      tabIndex={-1}
+      aria-label={label}
+      title={`${label}: ${clock(part.start)} – ${clock(part.end)}`}
+      onPointerDown={(e) => drag(e, "move")}
+      className={`absolute inset-y-1 z-20 flex cursor-grab items-center overflow-hidden rounded-md border text-[11px] font-semibold active:cursor-grabbing ${className} ${picked ? "ring-2 ring-text ring-offset-1 ring-offset-sunken" : ""}`}
+      style={{
+        left: pct(part.start),
+        width: pct(part.end - part.start),
+        ...(tint ? { background: tint, color: ["#ffffff", "#f59e0b"].includes(tint.toLowerCase()) ? "#111" : "#fff" } : {}),
+      }}
+    >
+      <span onPointerDown={(e) => drag(e, "start")} className="absolute inset-y-0 left-0 z-10 w-2 cursor-ew-resize bg-black/15" />
+      <span className="pointer-events-none mx-auto flex min-w-0 items-center gap-1 truncate px-2.5">{children}</span>
+      <span onPointerDown={(e) => drag(e, "end")} className="absolute inset-y-0 right-0 z-10 w-2 cursor-ew-resize bg-black/15" />
+    </div>
+  );
+}
 
 export function VideoEditor({
   id,
@@ -159,21 +281,29 @@ export function VideoEditor({
   stems?: Stems | null;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const previewRef = useRef<HTMLCanvasElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
+  const nextId = useRef(1);
   const [duration, setDuration] = useState(savedDuration);
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [edit, setEdit] = useState<Edit>({ trim: { start: 0, end: savedDuration }, cuts: [], mutes: [], cover: null });
+  const [edit, setEdit] = useState<Edit>({ trim: { start: 0, end: savedDuration }, cuts: [], mutes: [], overlays: [], cover: null });
   const [history, setHistory] = useState<Edit[]>([]);
-  const [selection, setSelection] = useState<Selection | null>(null);
+  const [picked, setPicked] = useState<Picked>(null);
+  const [tool, setTool] = useState<OverlayType | null>(null);
+  const [color, setColor] = useState(OVERLAY_COLORS[0]);
+  const [notice, setNotice] = useState<string | null>(null);
   const [coverImage, setCoverImage] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: "editing" });
   const [fullscreen, setFullscreen] = useState(false);
+  // Where the picture sits on the stage, in CSS pixels.
+  const [frame, setFrame] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const soundRows = useMemo(() => (stems ? stems.tracks : ["mixed"]), [stems]);
-  // Sound rows: placeholders until the levels are read.
   const [sound, setSound] = useState<Peaks[]>(() => soundRows.map((name) => ({ name, peaks: new Float32Array(0), done: false })));
 
+  // ---- Sound levels for the rows --------------------------------------------------------------
   useEffect(() => {
     const controller = new AbortController();
     (async () => {
@@ -194,19 +324,33 @@ export function VideoEditor({
     return () => controller.abort();
   }, [stems, fileBase, src, savedDuration, soundRows]);
 
-  const keep = useMemo(() => keptRanges(edit.trim, edit.cuts), [edit]);
+  const keep = useMemo(() => keptRanges(edit.trim, edit.cuts), [edit.trim, edit.cuts]);
   const newLength = keep.reduce((sum, r) => sum + r.end - r.start, 0);
   const videoChanged = !(keep.length === 1 && keep[0].start <= 0.05 && keep[0].end >= duration - 0.05);
-  const mutes = useMemo(() => edit.mutes.filter((m) => keep.some((r) => m.end > r.start && m.start < r.end)), [edit.mutes, keep]);
-  const changed = videoChanged || mutes.length > 0 || edit.cover !== null;
+  const changed = videoChanged || edit.mutes.length > 0 || edit.overlays.length > 0 || edit.cover !== null;
   const saving = phase.kind === "saving";
-  const trackMutes = mutes.some((m) => m.track !== "all");
+  const trackMutes = edit.mutes.some((m) => m.track !== "all");
+  const pickedOverlay = picked?.kind === "overlay" ? (edit.overlays.find((o) => o.id === picked.id) ?? null) : null;
 
+  /** A change that Undo can take back. */
   const change = useCallback((next: (e: Edit) => Edit) => {
     setEdit((current) => {
-      setHistory((h) => [...h.slice(-50), current]);
+      setHistory((h) => [...h.slice(-80), current]);
       return next(current);
     });
+  }, []);
+  /** Live changes while dragging: one Undo step for the whole drag (see `commit`). */
+  const dragStart = useRef<Edit | null>(null);
+  const live = useCallback((next: (e: Edit) => Edit) => {
+    setEdit((current) => {
+      dragStart.current ??= current;
+      return next(current);
+    });
+  }, []);
+  const commit = useCallback(() => {
+    const before = dragStart.current;
+    dragStart.current = null;
+    if (before) setHistory((h) => [...h.slice(-80), before]);
   }, []);
   const undo = useCallback(() => {
     setHistory((h) => {
@@ -214,7 +358,13 @@ export function VideoEditor({
       if (last) setEdit(last);
       return h.slice(0, -1);
     });
+    setPicked(null);
   }, []);
+
+  const flash = (text: string) => {
+    setNotice(text);
+    window.setTimeout(() => setNotice((n) => (n === text ? null : n)), 3000);
+  };
 
   // ---- The preview: hls.js where needed, Safari plays HLS itself -------------------------------
   useEffect(() => {
@@ -239,12 +389,32 @@ export function VideoEditor({
     };
   }, [src]);
 
-  // While playing, removed parts are skipped and fully muted parts are silent, so the preview is
+  // The picture's place on the stage: as big as fits, keeping its shape.
+  const layout = useCallback(() => {
+    const stage = stageRef.current;
+    const video = videoRef.current;
+    if (!stage || !video) return;
+    const pad = window.innerWidth < 640 ? 12 : 20;
+    const cw = stage.clientWidth - pad * 2;
+    const ch = stage.clientHeight - pad * 2;
+    const ratio = video.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : 16 / 9;
+    const w = Math.max(1, Math.min(cw, ch * ratio));
+    const h = w / ratio;
+    setFrame({ x: (stage.clientWidth - w) / 2, y: (stage.clientHeight - h) / 2, w, h });
+  }, []);
+  useLayoutEffect(() => {
+    layout();
+    const observer = new ResizeObserver(layout);
+    if (stageRef.current) observer.observe(stageRef.current);
+    return () => observer.disconnect();
+  }, [layout]);
+
+  // Removed parts are skipped while playing, and fully muted parts are silent, so the preview is
   // what the saved video will be. (Muting only the voice or the tab sound shows once saved.)
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-    let frame = 0;
+    let raf = 0;
     const tick = () => {
       const t = video.currentTime;
       if (!video.paused) {
@@ -258,14 +428,45 @@ export function VideoEditor({
           }
         }
       }
-      const silent = mutes.some((m) => m.track === "all" && t >= m.start && t < m.end);
+      const silent = edit.mutes.some((m) => m.track === "all" && t >= m.start && t < m.end);
       if (video.muted !== silent) video.muted = silent;
       setTime(video.currentTime);
-      frame = requestAnimationFrame(tick);
+      raf = requestAnimationFrame(tick);
     };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [keep, mutes]);
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [keep, edit.mutes]);
+
+  // Annotations drawn over the picture (blurs are CSS, below).
+  const measure = useCallback(
+    (text: string, size: number) => {
+      if (!frame || typeof document === "undefined") return size * 0.6 * text.length;
+      measurer ??= document.createElement("canvas").getContext("2d");
+      if (!measurer) return size * 0.6 * text.length;
+      measurer.font = `700 ${size * frame.h}px -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif`;
+      return measurer.measureText(text).width / frame.w;
+    },
+    [frame],
+  );
+  const shown = useMemo(() => {
+    const on = activeAt(edit.overlays, time);
+    // The one being changed shows even outside its time, so it can be seen and moved.
+    if (pickedOverlay && !on.includes(pickedOverlay)) on.push(pickedOverlay);
+    return on;
+  }, [edit.overlays, time, pickedOverlay]);
+  useEffect(() => {
+    const canvas = previewRef.current;
+    if (!canvas || !frame) return;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(frame.w * dpr);
+    canvas.height = Math.round(frame.h * dpr);
+    const ctx = canvas.getContext("2d")!;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (const o of shown) {
+      ctx.globalAlpha = t0(o, time) ? 1 : 0.45;
+      drawOverlay(ctx, o, canvas.width, canvas.height);
+    }
+  }, [shown, frame, time]);
 
   const seek = useCallback(
     (t: number) => {
@@ -281,38 +482,40 @@ export function VideoEditor({
     const video = videoRef.current;
     if (!video) return;
     if (video.paused) {
-      // From the end (or a removed part), play from the first part that stays.
       const t = video.currentTime;
       if (!keep.some((r) => t >= r.start && t < r.end - 0.05)) video.currentTime = (keep.find((r) => r.start > t) ?? keep[0])?.start ?? 0;
       void video.play();
     } else video.pause();
   }, [keep]);
 
-  /** The part of the selection inside the trims, or null if too short. */
-  const selected = useCallback(() => {
-    if (!selection) return null;
-    const range = { start: Math.max(edit.trim.start, selection.start), end: Math.min(edit.trim.end, selection.end) };
-    return range.end - range.start < MIN_GAP ? null : range;
-  }, [selection, edit.trim]);
+  // ---- Adding parts ---------------------------------------------------------------------------
+  const addCut = useCallback(() => {
+    const e = edit;
+    const range = partAt(time, e.trim.start, e.trim.end);
+    if (!range) return flash("There's no room for a cut here.");
+    if (keptRanges(e.trim, [...e.cuts, range]).length === 0) return flash("Keep at least part of the video.");
+    const part = { id: nextId.current++, ...range };
+    change((x) => ({ ...x, cuts: [...x.cuts, part] }));
+    setPicked({ kind: "cut", id: part.id });
+  }, [time, change, edit]);
 
-  const cutSelection = useCallback(() => {
-    const cut = selected();
-    if (!cut) return;
-    if (keptRanges(edit.trim, addRange(edit.cuts, cut)).length === 0) return;
-    change((e) => ({ ...e, cuts: addRange(e.cuts, cut) }));
-    setSelection(null);
-  }, [selected, edit, change]);
+  const addMute = useCallback(
+    (track: string) => {
+      const range = partAt(time, 0, duration);
+      if (!range) return;
+      const part = { id: nextId.current++, ...range, track };
+      change((x) => ({ ...x, mutes: [...x.mutes, part] }));
+      setPicked({ kind: "mute", id: part.id });
+    },
+    [time, duration, change],
+  );
 
-  // Muting: the whole sound from the video row (or a recording without separate tracks), one
-  // track from its own row.
-  const muteTrack = selection && selection.row !== "video" && selection.row !== "mixed" ? selection.row : "all";
-  const muteSelection = useCallback(() => {
-    const range = selected();
-    if (!range) return;
-    const mute = { ...range, track: muteTrack };
-    change((e) => ({ ...e, mutes: addRange(e.mutes, mute, (m) => m.track === mute.track) }));
-    setSelection(null);
-  }, [selected, muteTrack, change]);
+  const removePicked = useCallback(() => {
+    if (!picked) return;
+    const key = picked.kind === "cut" ? "cuts" : picked.kind === "mute" ? "mutes" : "overlays";
+    change((x) => ({ ...x, [key]: (x[key] as Part[]).filter((p) => p.id !== picked.id) }));
+    setPicked(null);
+  }, [picked, change]);
 
   const setCover = useCallback(() => {
     const video = videoRef.current;
@@ -330,6 +533,130 @@ export function VideoEditor({
     change((e) => ({ ...e, cover: t }));
   }, [change]);
 
+  // ---- Drawing on the picture -----------------------------------------------------------------
+  const toFrame = (e: { clientX: number; clientY: number }) => {
+    const stage = stageRef.current!.getBoundingClientRect();
+    return { x: (e.clientX - stage.left - frame!.x) / frame!.w, y: (e.clientY - stage.top - frame!.y) / frame!.h };
+  };
+
+  function onPictureDown(e: React.PointerEvent) {
+    if (e.button !== 0 || !frame || saving) return;
+    const el = e.currentTarget as HTMLElement;
+    const p = toFrame(e);
+
+    if (tool) {
+      // Drawing a new overlay; it shows from the playhead for NEW_PART seconds.
+      el.setPointerCapture(e.pointerId);
+      videoRef.current?.pause();
+      const range = partAt(time, 0, duration) ?? { start: 0, end: duration };
+      const base = { id: nextId.current++, ...range };
+      let overlay: Overlay =
+        tool === "arrow"
+          ? { ...base, type: "arrow", x1: p.x, y1: p.y, x2: p.x, y2: p.y, color }
+          : tool === "text"
+            ? { ...base, type: "text", x: p.x, y: p.y, text: "Text", color, size: 0.06 }
+            : tool === "blur"
+              ? { ...base, type: "blur", rect: { x: p.x, y: p.y, w: 0, h: 0 } }
+              : tool === "highlight"
+                ? { ...base, type: "highlight", rect: { x: p.x, y: p.y, w: 0, h: 0 } }
+                : { ...base, type: "box", rect: { x: p.x, y: p.y, w: 0, h: 0 }, color };
+      live((x) => ({ ...x, overlays: [...x.overlays, overlay] }));
+      setPicked({ kind: "overlay", id: overlay.id });
+      const move = (ev: PointerEvent) => {
+        const q = toFrame(ev);
+        if (overlay.type === "arrow") overlay = { ...overlay, x2: q.x, y2: q.y };
+        else if (overlay.type !== "text") overlay = { ...overlay, rect: { ...overlay.rect, w: q.x - p.x, h: q.y - p.y } };
+        const next = overlay;
+        live((x) => ({ ...x, overlays: x.overlays.map((o) => (o.id === next.id ? next : o)) }));
+      };
+      const up = () => {
+        el.removeEventListener("pointermove", move);
+        el.removeEventListener("pointerup", up);
+        // A click without a drag: a sensible default size.
+        const fix = (o: Overlay): Overlay => {
+          if (o.type === "arrow" && Math.hypot(o.x2 - o.x1, o.y2 - o.y1) < 0.02) return { ...o, x1: o.x1 - 0.12, y1: o.y1 + 0.1 };
+          if ((o.type === "blur" || o.type === "box" || o.type === "highlight") && (Math.abs(o.rect.w) < 0.02 || Math.abs(o.rect.h) < 0.02))
+            return { ...o, rect: { x: o.rect.x - 0.1, y: o.rect.y - 0.05, w: 0.2, h: 0.1 } };
+          if (o.type === "blur" || o.type === "box" || o.type === "highlight") {
+            const b = boundsOf(o);
+            return { ...o, rect: b };
+          }
+          return o;
+        };
+        const id = overlay.id;
+        live((x) => ({ ...x, overlays: x.overlays.map((o) => (o.id === id ? fix(o) : o)) }));
+        commit();
+        setTool(null);
+      };
+      el.addEventListener("pointermove", move);
+      el.addEventListener("pointerup", up);
+      return;
+    }
+
+    // Picking an overlay that shows now (the top one first), and moving it.
+    const slack = 10 / frame.h;
+    const hit = [...shown].reverse().find((o) => hits(o, p.x, p.y, slack, measure));
+    if (!hit) {
+      setPicked(null);
+      toggle();
+      return;
+    }
+    setPicked({ kind: "overlay", id: hit.id });
+    el.setPointerCapture(e.pointerId);
+    const original = hit;
+    const move = (ev: PointerEvent) => {
+      const q = toFrame(ev);
+      const next = moved(original, q.x - p.x, q.y - p.y);
+      live((x) => ({ ...x, overlays: x.overlays.map((o) => (o.id === next.id ? next : o)) }));
+    };
+    const up = () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      commit();
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+  }
+
+  /** Dragging a handle of the picked overlay: a corner of a rectangle, or an end of an arrow. */
+  function onHandleDown(e: React.PointerEvent, handle: string) {
+    e.stopPropagation();
+    if (!pickedOverlay || !frame) return;
+    const el = e.currentTarget as HTMLElement;
+    el.setPointerCapture(e.pointerId);
+    const original = pickedOverlay;
+    const move = (ev: PointerEvent) => {
+      const q = toFrame(ev);
+      let next: Overlay = original;
+      if (original.type === "arrow") next = handle === "a" ? { ...original, x1: q.x, y1: q.y } : { ...original, x2: q.x, y2: q.y };
+      else if (original.type === "text") {
+        const b = boundsOf(original, measure);
+        next = { ...original, size: Math.max(0.02, Math.min(0.3, (original.size * (q.y - original.y)) / Math.max(0.01, b.h))) };
+      } else {
+        const r = boundsOf(original);
+        const left = handle.includes("l") ? q.x : r.x;
+        const right = handle.includes("r") ? q.x : r.x + r.w;
+        const top = handle.includes("t") ? q.y : r.y;
+        const bottom = handle.includes("b") ? q.y : r.y + r.h;
+        const rect: Rect = { x: Math.min(left, right), y: Math.min(top, bottom), w: Math.abs(right - left), h: Math.abs(bottom - top) };
+        next = { ...original, rect };
+      }
+      live((x) => ({ ...x, overlays: x.overlays.map((o) => (o.id === next.id ? next : o)) }));
+    };
+    const up = () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      commit();
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+  }
+
+  const updateOverlay = (patch: Partial<Overlay>) => {
+    if (!pickedOverlay) return;
+    change((x) => ({ ...x, overlays: x.overlays.map((o) => (o.id === pickedOverlay.id ? ({ ...o, ...patch } as Overlay) : o)) }));
+  };
+
   // Full screen: the whole editor, not just the video.
   useEffect(() => {
     const update = () => setFullscreen(Boolean(document.fullscreenElement));
@@ -341,12 +668,12 @@ export function VideoEditor({
     else void document.documentElement.requestFullscreen?.().catch(() => {});
   };
 
-  // Keyboard: Space plays, arrows step, Delete cuts, M mutes, Cmd/Ctrl+Z undoes.
+  // Keyboard: Space plays, arrows step, Delete removes what's picked, Cmd/Ctrl+Z undoes.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (phase.kind !== "editing") return;
       const target = e.target as HTMLElement;
-      if (target.closest("input, textarea, [contenteditable], [role=dialog]")) return;
+      if (target.closest("input, textarea, select, [contenteditable], [role=dialog], [role=menu]")) return;
       const video = videoRef.current;
       if (e.key === " ") {
         e.preventDefault();
@@ -355,20 +682,20 @@ export function VideoEditor({
         e.preventDefault();
         const step = e.shiftKey ? 5 : e.altKey ? 1 / 30 : 1;
         seek((video?.currentTime ?? 0) + (e.key === "ArrowLeft" ? -step : step));
-      } else if ((e.key === "Delete" || e.key === "Backspace") && selection) {
+      } else if ((e.key === "Delete" || e.key === "Backspace") && picked) {
         e.preventDefault();
-        cutSelection();
-      } else if (e.key.toLowerCase() === "m" && selection && !e.metaKey && !e.ctrlKey) {
-        e.preventDefault();
-        muteSelection();
+        removePicked();
       } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
         e.preventDefault();
         undo();
-      } else if (e.key === "Escape") setSelection(null);
+      } else if (e.key === "Escape") {
+        setPicked(null);
+        setTool(null);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [phase.kind, toggle, seek, selection, cutSelection, muteSelection, undo]);
+  }, [phase.kind, toggle, seek, picked, removePicked, undo]);
 
   // Leaving with unsaved changes, or while saving, asks first.
   useEffect(() => {
@@ -379,69 +706,22 @@ export function VideoEditor({
   }, [saving, changed, phase.kind]);
 
   // ---- The timeline ---------------------------------------------------------------------------
-  const at = (clientX: number) => {
-    const rect = trackRef.current!.getBoundingClientRect();
-    return Math.max(0, Math.min(duration, ((clientX - rect.left) / rect.width) * duration));
-  };
+  const at = useCallback(
+    (clientX: number) => {
+      const rect = trackRef.current!.getBoundingClientRect();
+      return Math.max(0, Math.min(duration, ((clientX - rect.left) / rect.width) * duration));
+    },
+    [duration],
+  );
   const pct = (t: number) => `${(t / duration) * 100}%`;
 
+  /** Pressing and moving on the timeline moves the playhead (scrubbing). */
   function onTrackDown(e: React.PointerEvent) {
     if (e.button !== 0) return;
-    const row = (e.target as HTMLElement).closest<HTMLElement>("[data-row]")?.dataset.row ?? "video";
-    const start = at(e.clientX);
-    const startX = e.clientX;
-    let dragging = false;
+    setPicked(null);
     const el = e.currentTarget as HTMLElement;
     el.setPointerCapture(e.pointerId);
-    const move = (ev: PointerEvent) => {
-      if (!dragging && Math.abs(ev.clientX - startX) < 4) return;
-      dragging = true;
-      const t = at(ev.clientX);
-      setSelection({ start: Math.min(start, t), end: Math.max(start, t), row });
-    };
-    const up = (ev: PointerEvent) => {
-      el.removeEventListener("pointermove", move);
-      el.removeEventListener("pointerup", up);
-      if (!dragging) {
-        setSelection(null);
-        seek(at(ev.clientX));
-      }
-    };
-    el.addEventListener("pointermove", move);
-    el.addEventListener("pointerup", up);
-  }
-
-  function onHandleDown(e: React.PointerEvent, side: "start" | "end") {
-    e.stopPropagation();
-    const el = e.currentTarget as HTMLElement;
-    el.setPointerCapture(e.pointerId);
-    const before = edit;
-    let moved = false;
-    const move = (ev: PointerEvent) => {
-      moved = true;
-      const t = at(ev.clientX);
-      setEdit((cur) => {
-        const trim =
-          side === "start"
-            ? { start: Math.min(t, cur.trim.end - MIN_GAP * 5), end: cur.trim.end }
-            : { start: cur.trim.start, end: Math.max(t, cur.trim.start + MIN_GAP * 5) };
-        return { ...cur, trim };
-      });
-      seek(t);
-    };
-    const up = () => {
-      el.removeEventListener("pointermove", move);
-      el.removeEventListener("pointerup", up);
-      if (moved) setHistory((h) => [...h.slice(-50), before]);
-    };
-    el.addEventListener("pointermove", move);
-    el.addEventListener("pointerup", up);
-  }
-
-  function onPlayheadDown(e: React.PointerEvent) {
-    e.stopPropagation();
-    const el = e.currentTarget as HTMLElement;
-    el.setPointerCapture(e.pointerId);
+    seek(at(e.clientX));
     const move = (ev: PointerEvent) => seek(at(ev.clientX));
     const up = () => {
       el.removeEventListener("pointermove", move);
@@ -451,12 +731,42 @@ export function VideoEditor({
     el.addEventListener("pointerup", up);
   }
 
+  function onTrimDown(e: React.PointerEvent, side: "start" | "end") {
+    e.stopPropagation();
+    const el = e.currentTarget as HTMLElement;
+    el.setPointerCapture(e.pointerId);
+    const move = (ev: PointerEvent) => {
+      const t = at(ev.clientX);
+      live((cur) => ({
+        ...cur,
+        trim: side === "start" ? { start: Math.min(t, cur.trim.end - MIN_PART * 2), end: cur.trim.end } : { start: cur.trim.start, end: Math.max(t, cur.trim.start + MIN_PART * 2) },
+      }));
+      seek(t);
+    };
+    const up = () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      commit();
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+  }
+
+  /** Live change of a part's time; a cut that would remove everything is refused. */
+  const movePart = (kind: "cuts" | "mutes" | "overlays", id: number, range: Range) =>
+    live((x) => {
+      const list = (x[kind] as Part[]).map((p) => (p.id === id ? { ...p, ...range } : p));
+      if (kind === "cuts" && keptRanges(x.trim, list).length === 0) return x;
+      return { ...x, [kind]: list };
+    });
+
   const ticks = useMemo(() => {
     const step = [1, 2, 5, 10, 15, 30, 60, 120, 300].find((s) => duration / s <= 12) ?? 600;
     const out: number[] = [];
     for (let t = 0; t <= duration + 0.001; t += step) out.push(t);
     return out;
   }, [duration]);
+  const overlayLanes = useMemo(() => lanes(edit.overlays), [edit.overlays]);
 
   // ---- Saving ---------------------------------------------------------------------------------
   async function save(mode: "new" | "replace") {
@@ -474,7 +784,7 @@ export function VideoEditor({
       if (data.plan) return setPhase({ kind: "editing" }); // the upgrade popup opens by itself
       if (!res.ok || !data.id || !data.uploadUrl || !data.uploadKey || !data.shareUrl) throw new Error(data.error ?? "Couldn't start saving. Try again.");
       const { saveEdit } = await import("@/lib/edit-video");
-      let shown = 0;
+      let shownProgress = 0;
       const url = await saveEdit({
         mode,
         grant: data as EditGrant,
@@ -482,14 +792,15 @@ export function VideoEditor({
         fileBase,
         meta,
         keep,
-        mutes,
+        mutes: edit.mutes,
+        overlays: edit.overlays.map((o) => (o.type === "text" ? { ...o, text: o.text.trim() || " " } : o)),
         duration,
         thumbAt: edit.cover,
         stems,
         signal: controller.signal,
         report: (step, progress) => {
-          shown = Math.max(shown, progress);
-          setPhase({ kind: "saving", mode, step, progress: shown });
+          shownProgress = Math.max(shownProgress, progress);
+          setPhase({ kind: "saving", mode, step, progress: shownProgress });
         },
       });
       setPhase({ kind: "done", mode, url });
@@ -504,10 +815,34 @@ export function VideoEditor({
 
   const removed: Range[] = [
     ...(edit.trim.start > 0.01 ? [{ start: 0, end: edit.trim.start }] : []),
-    ...edit.cuts.filter((c) => c.end > edit.trim.start && c.start < edit.trim.end),
     ...(edit.trim.end < duration - 0.01 ? [{ start: edit.trim.end, end: duration }] : []),
+    ...edit.cuts,
   ];
-  const canAct = Boolean(selected()) && !saving;
+  const pickedPart = picked && picked.kind !== "overlay" ? ((picked.kind === "cut" ? edit.cuts : edit.mutes) as Part[]).find((p) => p.id === picked.id) : null;
+
+  // Handles of the picked overlay, in CSS pixels on the stage.
+  const handles: { key: string; x: number; y: number; cursor: string }[] = [];
+  let outline: { x: number; y: number; w: number; h: number } | null = null;
+  if (pickedOverlay && frame) {
+    const px = (fx: number, fy: number) => ({ x: frame.x + fx * frame.w, y: frame.y + fy * frame.h });
+    if (pickedOverlay.type === "arrow") {
+      handles.push({ key: "a", ...px(pickedOverlay.x1, pickedOverlay.y1), cursor: "move" }, { key: "b", ...px(pickedOverlay.x2, pickedOverlay.y2), cursor: "move" });
+    } else {
+      const b = boundsOf(pickedOverlay, measure);
+      const tl = px(b.x, b.y);
+      outline = { x: tl.x, y: tl.y, w: b.w * frame.w, h: b.h * frame.h };
+      if (pickedOverlay.type === "text") handles.push({ key: "size", ...px(b.x + b.w, b.y + b.h), cursor: "nwse-resize" });
+      else
+        handles.push(
+          { key: "tl", ...px(b.x, b.y), cursor: "nwse-resize" },
+          { key: "tr", ...px(b.x + b.w, b.y), cursor: "nesw-resize" },
+          { key: "bl", ...px(b.x, b.y + b.h), cursor: "nesw-resize" },
+          { key: "br", ...px(b.x + b.w, b.y + b.h), cursor: "nwse-resize" },
+        );
+    }
+  }
+
+  const blurs = frame ? shown.filter((o): o is Extract<Overlay, { type: "blur" }> => o.type === "blur") : [];
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-canvas text-text">
@@ -517,46 +852,102 @@ export function VideoEditor({
           ← Library
         </Link>
         <span className="h-5 w-px bg-line" />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold">{title}</p>
-        </div>
+        <p className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</p>
         <button type="button" onClick={undo} disabled={!history.length || saving} className={buttonClass("ghost", "sm", "disabled:opacity-40")}>
           Undo
         </button>
-        <button type="button" onClick={toggleFullscreen} aria-label={fullscreen ? "Exit full screen" : "Full screen"} title={fullscreen ? "Exit full screen" : "Full screen"} className={buttonClass("ghost", "sm", "w-9 px-0 [&_svg]:size-[18px]")}>
+        <button type="button" onClick={toggleFullscreen} aria-label={fullscreen ? "Exit full screen" : "Full screen"} title={fullscreen ? "Exit full screen" : "Full screen"} className={buttonClass("ghost", "sm", "w-9 px-0")}>
           {fullscreen ? icons.shrink : icons.expand}
         </button>
-        <button
-          type="button"
-          disabled={!changed || saving}
-          onClick={() => (locked ? openUpgrade("editor") : setPhase({ kind: "choose" }))}
-          className={buttonClass("primary", "sm", "disabled:opacity-40")}
-        >
+        <button type="button" disabled={!changed || saving} onClick={() => (locked ? openUpgrade("editor") : setPhase({ kind: "choose" }))} className={buttonClass("primary", "sm", "disabled:opacity-40")}>
           Save
         </button>
       </header>
 
       <div className="flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 flex-col">
-          {/* The video, as big as the window allows */}
-          <div className="relative min-h-[180px] flex-1 bg-[#0b0b0c]">
+          {/* Drawing tools */}
+          <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-line px-3 py-2 sm:px-5">
+            {(["blur", "arrow", "box", "highlight", "text"] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setTool((cur) => (cur === t ? null : t))}
+                aria-pressed={tool === t}
+                className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold transition-colors ${tool === t ? "bg-text text-canvas" : "text-muted hover:bg-sunken hover:text-text"}`}
+              >
+                {icons[t]}
+                {OVERLAY_LABELS[t]}
+              </button>
+            ))}
+            <span className="mx-2 h-5 w-px bg-line" />
+            {OVERLAY_COLORS.map((c) => (
+              <button
+                key={c}
+                type="button"
+                aria-label={`Colour ${c}`}
+                onClick={() => {
+                  setColor(c);
+                  if (pickedOverlay && pickedOverlay.type !== "blur" && pickedOverlay.type !== "highlight") updateOverlay({ color: c } as Partial<Overlay>);
+                }}
+                className={`size-5 rounded-full border-2 border-surface ${color === c ? "ring-2 ring-text" : "ring-1 ring-line"}`}
+                style={{ background: c }}
+              />
+            ))}
+            {tool && <span className="ml-3 text-sm text-muted">{tool === "text" ? "Click on the video to add text." : "Drag on the video to draw."}</span>}
+          </div>
+
+          {/* The picture, as big as the window allows */}
+          <div ref={stageRef} className="relative min-h-[180px] flex-1 overflow-hidden bg-[#0b0b0c]">
             <video
               ref={videoRef}
               poster={poster}
               crossOrigin="anonymous"
               playsInline
-              onClick={toggle}
               onPlay={() => setPlaying(true)}
               onPause={() => setPlaying(false)}
               onLoadedMetadata={(e) => {
+                layout();
                 const d = e.currentTarget.duration;
                 if (Number.isFinite(d) && d > 0 && Math.abs(d - duration) > 0.2) {
                   setDuration(d);
                   setEdit((cur) => (cur.trim.end >= duration - 0.05 ? { ...cur, trim: { ...cur.trim, end: d } } : cur));
                 }
               }}
-              className="absolute inset-0 m-auto size-full cursor-pointer object-contain p-3 sm:p-5"
+              className="absolute bg-black object-contain"
+              style={frame ? { left: frame.x, top: frame.y, width: frame.w, height: frame.h } : { inset: 0, width: "100%", height: "100%" }}
             />
+            {blurs.map((o) => {
+              const r = pixels(o.rect, frame!.w, frame!.h);
+              return (
+                <div
+                  key={o.id}
+                  className="pointer-events-none absolute backdrop-blur-xl"
+                  style={{ left: frame!.x + r.x, top: frame!.y + r.y, width: r.w, height: r.h, opacity: t0(o, time) ? 1 : 0.6, background: "rgba(127,127,127,.15)" }}
+                />
+              );
+            })}
+            {frame && (
+              <canvas ref={previewRef} className="pointer-events-none absolute" style={{ left: frame.x, top: frame.y, width: frame.w, height: frame.h }} aria-hidden />
+            )}
+            {frame && (
+              <div
+                onPointerDown={onPictureDown}
+                data-testid="picture"
+                className={`absolute touch-none ${tool ? "cursor-crosshair" : "cursor-pointer"}`}
+                style={{ left: frame.x, top: frame.y, width: frame.w, height: frame.h }}
+              />
+            )}
+            {outline && <div className="pointer-events-none absolute rounded-sm border border-dashed border-white/90 shadow-[0_0_0_1px_rgba(0,0,0,.5)]" style={{ left: outline.x - 3, top: outline.y - 3, width: outline.w + 6, height: outline.h + 6 }} />}
+            {handles.map((h) => (
+              <span
+                key={h.key}
+                onPointerDown={(e) => onHandleDown(e, h.key)}
+                className="absolute z-10 size-3 -translate-1/2 rounded-full border-2 border-white bg-text shadow"
+                style={{ left: h.x, top: h.y, cursor: h.cursor }}
+              />
+            ))}
+            {notice && <div className="absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-full bg-text px-4 py-1.5 text-sm font-semibold text-canvas shadow">{notice}</div>}
           </div>
 
           {/* Controls */}
@@ -577,14 +968,30 @@ export function VideoEditor({
               {clock(time)} <span className="text-muted">/ {clock(duration)}</span>
             </span>
             <span className="flex-1" />
-            <button type="button" onClick={cutSelection} disabled={!canAct} className={buttonClass("secondary", "sm", "disabled:opacity-40")}>
+            <button type="button" onClick={addCut} disabled={saving} className={buttonClass("secondary", "sm", "disabled:opacity-40")}>
               {icons.cut}
               Cut
             </button>
-            <button type="button" onClick={muteSelection} disabled={!canAct} className={buttonClass("secondary", "sm", "disabled:opacity-40")}>
-              {icons.mute}
-              {MUTE_LABELS[muteTrack] ?? "Mute"}
-            </button>
+            {stems ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger disabled={saving} className={buttonClass("secondary", "sm", "disabled:opacity-40")}>
+                  {icons.mute}
+                  Mute
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-48">
+                  {["all", ...stems.tracks].map((track) => (
+                    <DropdownMenuItem key={track} onClick={() => addMute(track)}>
+                      {MUTE_LABELS[track] ?? `Mute ${track}`}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+              <button type="button" onClick={() => addMute("all")} disabled={saving} className={buttonClass("secondary", "sm", "disabled:opacity-40")}>
+                {icons.mute}
+                Mute
+              </button>
+            )}
             <button type="button" onClick={setCover} disabled={saving} className={buttonClass("secondary", "sm", "disabled:opacity-40")}>
               Use frame as cover
             </button>
@@ -599,68 +1006,98 @@ export function VideoEditor({
                 </span>
               ))}
             </div>
-            <div ref={trackRef} onPointerDown={onTrackDown} className="relative cursor-crosshair touch-none rounded-xl border border-line bg-sunken" data-testid="timeline">
-              {/* Rows: the picture, then each sound */}
-              <div className="relative h-12" data-row="video">
+            <div ref={trackRef} onPointerDown={onTrackDown} className="relative cursor-pointer touch-none rounded-xl border border-line bg-sunken" data-testid="timeline">
+              {/* Video row, with the cuts */}
+              <div className="relative h-11" data-row="video">
                 {keep.map((r) => (
-                  <div key={r.start} className="absolute inset-y-1.5 rounded-md bg-text/15" style={{ left: pct(r.start), width: pct(r.end - r.start) }} />
+                  <div key={r.start} className="pointer-events-none absolute inset-y-1.5 rounded-md bg-text/12" style={{ left: pct(r.start), width: pct(r.end - r.start) }} />
                 ))}
                 <span className="pointer-events-none absolute left-5 top-1/2 z-10 -translate-y-1/2 rounded bg-sunken/80 px-1 text-[11px] font-semibold text-muted">Video</span>
+                {edit.cuts.map((c) => (
+                  <PartBar
+                    key={c.id}
+                    part={c}
+                    duration={duration}
+                    at={at}
+                    picked={picked?.kind === "cut" && picked.id === c.id}
+                    label="Cut"
+                    className="border-[#dc2626] bg-[#dc2626]/80 text-white"
+                    onPick={() => setPicked({ kind: "cut", id: c.id })}
+                    onChange={(range) => movePart("cuts", c.id, range)}
+                    onDone={commit}
+                  >
+                    {icons.cut}
+                    Cut
+                  </PartBar>
+                ))}
               </div>
+              {/* Hide and annotations */}
+              <div className="relative border-t border-line" style={{ height: Math.max(1, overlayLanes.length) * 32 + 4 }} data-row="overlays">
+                {!overlayLanes.length && <span className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 text-[11px] text-muted">Hide and notes show here</span>}
+                {overlayLanes.map((lane, i) =>
+                  lane.map((o) => (
+                    <div key={o.id} className="absolute inset-x-0" style={{ top: 2 + i * 32, height: 32 }}>
+                      <PartBar
+                        part={o}
+                        duration={duration}
+                        at={at}
+                        picked={picked?.kind === "overlay" && picked.id === o.id}
+                        label={OVERLAY_LABELS[o.type]}
+                        className={o.type === "blur" ? "border-line-strong bg-surface text-text" : o.type === "highlight" ? "border-[#eab308] bg-[#fde047] text-black" : "border-black/10 text-white"}
+                        tint={o.type === "box" || o.type === "arrow" || o.type === "text" ? o.color : undefined}
+                        onPick={() => {
+                          setPicked({ kind: "overlay", id: o.id });
+                          if (time < o.start || time >= o.end) seek(o.start);
+                        }}
+                        onChange={(range) => movePart("overlays", o.id, range)}
+                        onDone={commit}
+                      >
+                        {icons[o.type]}
+                        {o.type === "text" ? o.text.split("\n")[0] : OVERLAY_LABELS[o.type]}
+                      </PartBar>
+                    </div>
+                  )),
+                )}
+              </div>
+              {/* Sound rows, with mutes */}
               {sound.map((row) => (
                 <div key={row.name} className="relative h-11 border-t border-line" data-row={row.name} data-testid={`sound-${row.name}`}>
                   {row.peaks.length > 0 && <Waveform peaks={row.peaks} />}
-                  {/* Muted parts of this row */}
-                  {mutes
-                    .filter((m) => m.track === "all" || m.track === row.name)
-                    .map((m) => (
-                      <div key={`${m.track}${m.start}`} className="absolute inset-y-0 border-x border-line-strong bg-sunken" style={{ left: pct(m.start), width: pct(m.end - m.start) }} title="Muted">
-                        <span className="absolute inset-x-0 top-1/2 h-px bg-line-strong" />
-                        <button
-                          type="button"
-                          title="Unmute"
-                          aria-label="Unmute this part"
-                          onPointerDown={(e) => e.stopPropagation()}
-                          onClick={() => change((e) => ({ ...e, mutes: e.mutes.filter((x) => !(x.track === m.track && x.start === m.start)) }))}
-                          className="absolute left-1/2 top-1/2 z-20 grid size-6 -translate-1/2 place-items-center rounded-full border border-line bg-surface text-muted shadow-sm hover:text-text"
-                        >
-                          {icons.mute}
-                        </button>
-                      </div>
-                    ))}
                   <span className="pointer-events-none absolute left-5 top-1 z-10 rounded bg-sunken/80 px-1 text-[11px] font-semibold text-muted">
                     {ROW_LABELS[row.name] ?? "Sound"}
                     {!row.done && <span className="font-normal"> · reading…</span>}
                   </span>
+                  {edit.mutes
+                    .filter((m) => m.track === "all" || m.track === row.name)
+                    .map((m) => (
+                      <PartBar
+                        key={m.id}
+                        part={m}
+                        duration={duration}
+                        at={at}
+                        picked={picked?.kind === "mute" && picked.id === m.id}
+                        label={MUTE_LABELS[m.track] ?? "Mute"}
+                        className="border-line-strong bg-surface/95 text-muted"
+                        onPick={() => setPicked({ kind: "mute", id: m.id })}
+                        onChange={(range) => movePart("mutes", m.id, range)}
+                        onDone={commit}
+                      >
+                        {icons.mute}
+                        Muted
+                      </PartBar>
+                    ))}
                 </div>
               ))}
-              {/* What goes */}
-              {removed.map((r) => (
+              {/* What goes (trimmed ends and cuts), across every row */}
+              {removed.map((r, i) => (
                 <div
-                  key={`x${r.start}`}
-                  className="pointer-events-none absolute inset-y-0 z-10 bg-[repeating-linear-gradient(135deg,rgba(220,38,38,.18)_0_6px,transparent_6px_12px)]"
+                  key={`x${i}`}
+                  className="pointer-events-none absolute inset-y-0 z-10 bg-[repeating-linear-gradient(135deg,rgba(220,38,38,.16)_0_6px,transparent_6px_12px)]"
                   style={{ left: pct(r.start), width: pct(r.end - r.start) }}
                 />
               ))}
-              {/* Cuts in the middle can be put back */}
-              {edit.cuts.map((c) => (
-                <button
-                  key={`r${c.start}`}
-                  type="button"
-                  title="Put this part back"
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={() => change((e) => ({ ...e, cuts: e.cuts.filter((x) => x !== c) }))}
-                  className="absolute top-1 z-20 grid size-5 -translate-x-1/2 place-items-center rounded-full bg-[#dc2626] text-[11px] leading-none text-white shadow"
-                  style={{ left: pct((c.start + c.end) / 2) }}
-                >
-                  ↺
-                </button>
-              ))}
-              {selection && (
-                <div className="pointer-events-none absolute inset-y-0 z-10 border-x-2 border-brand bg-brand/20" style={{ left: pct(selection.start), width: pct(selection.end - selection.start) }} />
-              )}
               {edit.cover !== null && (
-                <div className="absolute top-[38px] z-10 size-2.5 -translate-x-1/2 rotate-45 bg-brand" style={{ left: pct(edit.cover) }} title="Cover frame" />
+                <div className="pointer-events-none absolute top-[34px] z-20 size-2.5 -translate-x-1/2 rotate-45 bg-brand" style={{ left: pct(edit.cover) }} title="Cover frame" />
               )}
               {/* Trim handles */}
               {(["start", "end"] as const).map((side) => (
@@ -670,43 +1107,100 @@ export function VideoEditor({
                   aria-label={side === "start" ? "Start of the video" : "End of the video"}
                   aria-valuenow={Math.round(edit.trim[side] * 10) / 10}
                   data-testid={`trim-${side}`}
-                  onPointerDown={(e) => onHandleDown(e, side)}
-                  className={`absolute inset-y-0 z-20 grid w-3.5 cursor-ew-resize place-items-center bg-[#f59e0b] ${side === "start" ? "rounded-l-xl" : "-translate-x-full rounded-r-xl"}`}
+                  onPointerDown={(e) => onTrimDown(e, side)}
+                  className={`absolute inset-y-0 z-30 grid w-3.5 cursor-ew-resize place-items-center bg-[#f59e0b] ${side === "start" ? "rounded-l-xl" : "-translate-x-full rounded-r-xl"}`}
                   style={{ left: pct(edit.trim[side]) }}
                 >
                   <span className="h-6 w-0.5 rounded bg-black/40" />
                 </div>
               ))}
               {/* Playhead */}
-              <div className="pointer-events-none absolute -inset-y-2 z-30 w-0.5 -translate-x-1/2 bg-text" style={{ left: pct(time) }}>
-                <span onPointerDown={onPlayheadDown} className="pointer-events-auto absolute -top-1.5 left-1/2 size-3.5 -translate-x-1/2 cursor-grab rounded-full border-2 border-surface bg-text" />
+              <div className="pointer-events-none absolute -inset-y-2 z-40 w-0.5 -translate-x-1/2 bg-text" style={{ left: pct(time) }}>
+                <span className="absolute -top-1.5 left-1/2 size-3.5 -translate-x-1/2 rounded-full border-2 border-surface bg-text" />
               </div>
             </div>
           </div>
         </div>
 
-        {/* Side panel */}
-        <aside className="hidden w-72 shrink-0 space-y-4 overflow-y-auto border-l border-line p-4 lg:block">
-          <div>
-            <p className="text-sm font-semibold">Length</p>
-            <p className="mt-1 font-mono text-2xl tabular-nums">{clock(newLength, false)}</p>
-            <p className="text-sm text-muted">{videoChanged ? `was ${clock(duration, false)}, ${clock(duration - newLength, false)} removed` : "Nothing removed yet"}</p>
-          </div>
-          <div>
-            <p className="text-sm font-semibold">Cover</p>
-            {/* eslint-disable-next-line @next/next/no-img-element -- a frame from the video, or its saved cover */}
-            <img src={coverImage ?? poster} alt="" className="mt-2 aspect-video w-full rounded-lg bg-sunken object-cover" />
-            <p className="mt-2 text-sm text-muted">{edit.cover !== null ? `From ${clock(edit.cover)}.` : "Pause on a frame and press “Use frame as cover”."}</p>
-          </div>
-          <div className="text-sm text-muted">
-            <p className="font-semibold text-text">How to edit</p>
-            <ul className="mt-1.5 list-disc space-y-1 pl-4">
-              <li>Drag the yellow handles to trim the start and end.</li>
-              <li>Drag across the timeline to select a part, then Cut (Delete) or Mute (M).</li>
-              <li>{stems ? "Select on the Voice or Tab & system sound row to mute only that sound." : "Muting keeps the picture and silences the sound."}</li>
-              <li>↺ puts a cut back; the mute button on a row unmutes.</li>
-            </ul>
-          </div>
+        {/* Side panel: what's picked, or the summary */}
+        <aside className="hidden w-72 shrink-0 space-y-5 overflow-y-auto border-l border-line p-4 lg:block">
+          {pickedOverlay ? (
+            <div className="space-y-3">
+              <p className="text-sm font-semibold">{pickedOverlay.type === "blur" ? "Hide box" : OVERLAY_LABELS[pickedOverlay.type]}</p>
+              <p className="text-sm text-muted">
+                Shows {clock(pickedOverlay.start)} – {clock(pickedOverlay.end)}. Drag its bar on the timeline to change when; drag it on the video to move it.
+              </p>
+              {pickedOverlay.type === "text" && (
+                <>
+                  <textarea
+                    value={pickedOverlay.text}
+                    autoFocus
+                    rows={2}
+                    onChange={(e) => {
+                      const text = e.target.value;
+                      live((x) => ({ ...x, overlays: x.overlays.map((o) => (o.id === pickedOverlay.id ? ({ ...o, text } as Overlay) : o)) }));
+                    }}
+                    onBlur={commit}
+                    aria-label="Text"
+                    className="w-full rounded-lg border border-line bg-canvas px-3 py-2 text-sm outline-none focus:border-text"
+                  />
+                  <label className="block text-sm text-muted">
+                    Size
+                    <input
+                      type="range"
+                      min={0.02}
+                      max={0.2}
+                      step={0.005}
+                      value={pickedOverlay.size}
+                      onChange={(e) => {
+                        const size = Number(e.target.value);
+                        live((x) => ({ ...x, overlays: x.overlays.map((o) => (o.id === pickedOverlay.id ? ({ ...o, size } as Overlay) : o)) }));
+                      }}
+                      onPointerUp={commit}
+                      className="mt-1 w-full"
+                    />
+                  </label>
+                </>
+              )}
+              {pickedOverlay.type === "highlight" && <p className="text-sm text-muted">Highlights are always yellow: <span className="inline-block size-3 rounded-sm align-middle" style={{ background: HIGHLIGHT }} /></p>}
+              <button type="button" onClick={removePicked} className={buttonClass("secondary", "sm", "text-[#dc2626]")}>
+                Delete
+              </button>
+            </div>
+          ) : pickedPart ? (
+            <div className="space-y-3">
+              <p className="text-sm font-semibold">{picked?.kind === "cut" ? "Cut" : (MUTE_LABELS[(pickedPart as MutePart).track] ?? "Mute")}</p>
+              <p className="text-sm text-muted">
+                {clock(pickedPart.start)} – {clock(pickedPart.end)} ({clock(pickedPart.end - pickedPart.start)}). Drag its sides on the timeline to make it longer or shorter, or its middle to move it.
+              </p>
+              <button type="button" onClick={removePicked} className={buttonClass("secondary", "sm", "text-[#dc2626]")}>
+                {picked?.kind === "cut" ? "Put this part back" : "Unmute"}
+              </button>
+            </div>
+          ) : (
+            <>
+              <div>
+                <p className="text-sm font-semibold">Length</p>
+                <p className="mt-1 font-mono text-2xl tabular-nums">{clock(newLength, false)}</p>
+                <p className="text-sm text-muted">{videoChanged ? `was ${clock(duration, false)}, ${clock(duration - newLength, false)} removed` : "Nothing removed yet"}</p>
+              </div>
+              <div>
+                <p className="text-sm font-semibold">Cover</p>
+                {/* eslint-disable-next-line @next/next/no-img-element -- a frame from the video, or its saved cover */}
+                <img src={coverImage ?? poster} alt="" className="mt-2 aspect-video w-full rounded-lg bg-sunken object-cover" onError={(e) => (e.currentTarget.style.visibility = "hidden")} />
+                <p className="mt-2 text-sm text-muted">{edit.cover !== null ? `From ${clock(edit.cover)}.` : "Pause on a frame and press “Use frame as cover”."}</p>
+              </div>
+              <div className="text-sm text-muted">
+                <p className="font-semibold text-text">How to edit</p>
+                <ul className="mt-1.5 list-disc space-y-1 pl-4">
+                  <li>Drag the yellow handles to trim the start and end.</li>
+                  <li>Cut and Mute add 3 seconds at the playhead. Drag their sides to change them; Delete removes them.</li>
+                  <li>Hide blurs part of the screen. Arrow, Box, Highlight and Text add notes. Each shows for a part of the timeline.</li>
+                  <li>Press and drag on the timeline to move through the video.</li>
+                </ul>
+              </div>
+            </>
+          )}
           {trackMutes && <p className="rounded-lg bg-sunken p-3 text-sm text-muted">The preview plays the original sound. Muted voice or tab sound is applied when you save.</p>}
           {locked && (
             <div className="rounded-lg border border-line p-3 text-sm">
@@ -818,4 +1312,11 @@ export function VideoEditor({
       </Dialog>
     </div>
   );
+}
+
+let measurer: CanvasRenderingContext2D | null = null;
+
+/** Whether an overlay shows at `t` (the picked one is also drawn outside its time, faded). */
+function t0(o: Part, t: number) {
+  return t >= o.start && t < o.end;
 }
