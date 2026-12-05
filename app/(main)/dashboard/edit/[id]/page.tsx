@@ -48,6 +48,15 @@ export default async function EditPage({ params }: { params: Promise<{ id: strin
   const names = videoFileNames(meta.thumbnail);
   // Read through media.showthrough.com: every version has its own file names, so caching is safe.
   const mediaBase = `${MEDIA_URL}/${ws.space}/videos/${id}`;
+  // New recordings also keep the voice and the tab/system sound apart (tracks.json).
+  const stems = await fetch(`${mediaBase}/tracks.json`, { cache: "no-store", signal: AbortSignal.timeout(4000) })
+    .then(async (r) => (r.ok ? ((await r.json()) as { file?: unknown; tracks?: unknown }) : null))
+    .then((t) =>
+      t && typeof t.file === "string" && /^[A-Za-z0-9._-]{1,100}$/.test(t.file) && Array.isArray(t.tracks) && t.tracks.every((x) => typeof x === "string")
+        ? { file: t.file, tracks: t.tracks as string[] }
+        : null,
+    )
+    .catch(() => null);
   return (
     <VideoEditor
       id={id}
@@ -59,6 +68,7 @@ export default async function EditPage({ params }: { params: Promise<{ id: strin
       poster={`${mediaBase}/${names.thumb}`}
       fileBase={mediaBase}
       shareUrl={`/v/${ws.space}/${id}`}
+      stems={stems}
     />
   );
 }

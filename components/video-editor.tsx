@@ -5,7 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { openUpgrade } from "@/components/upgrade";
 import { buttonClass } from "@/components/ui";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import type { EditGrant, EditMeta, EditStep, Range } from "@/lib/edit-video";
+import type { EditGrant, EditMeta, EditStep, Range, Stems } from "@/lib/edit-video";
+import type { Peaks } from "@/lib/waveform";
 
 // The video editor (paid plan): trim the start and end, cut parts out of the middle, and pick
 // the cover. Nothing changes until Save, which offers "Save as a new video" or "Replace the
@@ -13,6 +14,45 @@ import type { EditGrant, EditMeta, EditStep, Range } from "@/lib/edit-video";
 // lib/edit-video.ts.
 
 const MIN_GAP = 0.1; // the shortest piece that can stay or go, in seconds
+const BUCKETS = 1200; // slices of the sound rows
+
+const SOUND_LABELS: Record<string, string> = { voice: "Voice", sound: "Tab & system sound" };
+
+/** One sound row: the loudest moment of each slice, drawn as bars from the middle. */
+function Waveform({ peaks }: { peaks: Float32Array }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const draw = () => {
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
+      const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
+      canvas.width = w;
+      canvas.height = h;
+      const g = canvas.getContext("2d")!;
+      g.clearRect(0, 0, w, h);
+      g.fillStyle = getComputedStyle(canvas).color;
+      // Quiet sound still shows: levels are scaled to the loudest moment, gently.
+      let max = 0.02;
+      for (const v of peaks) if (v > max) max = v;
+      const bar = Math.max(1, Math.floor(dpr));
+      for (let x = 0; x < w; x += bar + (dpr > 1 ? 1 : 0)) {
+        const from = Math.floor((x / w) * peaks.length);
+        const to = Math.max(from + 1, Math.floor(((x + bar) / w) * peaks.length));
+        let v = 0;
+        for (let i = from; i < to && i < peaks.length; i++) v = Math.max(v, peaks[i]);
+        const height = Math.max(1, Math.sqrt(v / max) * h * 0.9);
+        g.fillRect(x, (h - height) / 2, bar, height);
+      }
+    };
+    draw();
+    const observer = new ResizeObserver(draw);
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, [peaks]);
+  return <canvas ref={ref} className="absolute inset-0 size-full text-text/45" aria-hidden />;
+}
 
 function clock(seconds: number, precise = true) {
   const s = Math.max(0, seconds);
@@ -72,6 +112,7 @@ export function VideoEditor({
   poster,
   fileBase,
   shareUrl,
+  stems = null,
 }: {
   id: string;
   locked: boolean;
@@ -82,6 +123,8 @@ export function VideoEditor({
   poster: string;
   fileBase: string;
   shareUrl: string;
+  /** New recordings: the voice and the tab/system sound, each on its own. */
+  stems?: Stems | null;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
@@ -94,6 +137,30 @@ export function VideoEditor({
   const [coverImage, setCoverImage] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: "editing" });
   const abortRef = useRef<AbortController | null>(null);
+  // Sound rows: placeholders until the levels are read.
+  const [sound, setSound] = useState<Peaks[]>(() =>
+    (stems ? stems.tracks : ["mixed"]).map((name) => ({ name, peaks: new Float32Array(0), done: false })),
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    (async () => {
+      const { loadPeaks } = await import("@/lib/waveform");
+      await loadPeaks({
+        url: stems ? `${fileBase}/${stems.file}` : src,
+        all: Boolean(stems),
+        names: stems ? stems.tracks : ["mixed"],
+        duration: savedDuration,
+        buckets: BUCKETS,
+        signal: controller.signal,
+        onUpdate: (rows) => !controller.signal.aborted && setSound(rows),
+      });
+    })().catch((err) => {
+      console.warn("Could not read the sound levels", err);
+      setSound((rows) => rows.map((r) => ({ ...r, done: true })));
+    });
+    return () => controller.abort();
+  }, [stems, fileBase, src, savedDuration]);
 
   const keep = useMemo(() => keptRanges(edit.trim, edit.cuts), [edit]);
   const newLength = keep.reduce((sum, r) => sum + r.end - r.start, 0);
@@ -345,6 +412,7 @@ export function VideoEditor({
         keep,
         duration,
         thumbAt: edit.cover,
+        stems,
         signal: controller.signal,
         report: (step, progress) => {
           shown = Math.max(shown, progress);
@@ -454,12 +522,24 @@ export function VideoEditor({
             <div
               ref={trackRef}
               onPointerDown={onTrackDown}
-              className="relative h-16 cursor-crosshair touch-none rounded-xl border border-line bg-sunken"
+              className="relative cursor-crosshair touch-none rounded-xl border border-line bg-sunken"
               data-testid="timeline"
             >
-              {/* What stays */}
-              {keep.map((r) => (
-                <div key={r.start} className="absolute inset-y-2 rounded-md bg-text/15" style={{ left: pct(r.start), width: pct(r.end - r.start) }} />
+              {/* Rows: the picture, then each sound */}
+              <div className="relative h-12">
+                {keep.map((r) => (
+                  <div key={r.start} className="absolute inset-y-1.5 rounded-md bg-text/15" style={{ left: pct(r.start), width: pct(r.end - r.start) }} />
+                ))}
+                <span className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 rounded bg-sunken/80 px-1 text-[11px] font-semibold text-muted">Video</span>
+              </div>
+              {sound.map((row) => (
+                <div key={row.name} className="relative h-11 border-t border-line" data-testid={`sound-${row.name}`}>
+                  {row.peaks.length > 0 && <Waveform peaks={row.peaks} />}
+                  <span className="pointer-events-none absolute left-5 top-1 z-10 rounded bg-sunken/80 px-1 text-[11px] font-semibold text-muted">
+                    {SOUND_LABELS[row.name] ?? "Sound"}
+                    {!row.done && <span className="font-normal"> · reading…</span>}
+                  </span>
+                </div>
               ))}
               {/* What goes */}
               {removed.map((r) => (
@@ -490,7 +570,7 @@ export function VideoEditor({
                 />
               )}
               {edit.cover !== null && (
-                <div className="absolute -bottom-1.5 size-3 -translate-x-1/2 rotate-45 bg-brand" style={{ left: pct(edit.cover) }} title="Cover frame" />
+                <div className="absolute top-[38px] size-2.5 -translate-x-1/2 rotate-45 bg-brand" style={{ left: pct(edit.cover) }} title="Cover frame" />
               )}
               {/* Trim handles */}
               {(["start", "end"] as const).map((side) => (

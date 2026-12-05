@@ -117,7 +117,7 @@ export async function deleteVideo(ws: Workspace, id: string): Promise<void> {
   const names = videoFileNames((JSON.parse(metaText ?? "{}") as { thumbnail?: string | null }).thumbnail);
   const master = await readText(ws, id, names.master);
   const playlists = master ? playlistFiles(master).filter((n) => n.endsWith(".m3u8")) : [];
-  const media = new Set<string>(["meta.json", "cta.json", "thumb.jpg", "thumb-small.jpg", "shot.png", names.thumb, names.thumbSmall]);
+  const media = new Set<string>(["meta.json", "cta.json", "thumb.jpg", "thumb-small.jpg", "shot.png", "tracks.json", "stems.webm", names.thumb, names.thumbSmall]);
   if (names.master !== "master.m3u8") media.add(names.master);
   for (const playlist of playlists) {
     const text = await readText(ws, id, playlist);

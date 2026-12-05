@@ -32,6 +32,30 @@ export type EditMeta = {
 
 export type EditStep = "reading" | "encoding" | "uploading" | "finishing";
 
+/** Separate sound tracks next to the video (new extension recordings): see tracks.json. */
+export type Stems = { file: string; tracks: string[] };
+
+/** Drops the sound in cut parts and moves what's after them up (Mediabunny's audio `process`). */
+function cutAudio(keep: Range[]) {
+  return (sample: import("mediabunny").AudioSample) => {
+    const start = sample.timestamp;
+    const end = start + sample.duration;
+    const pieces: import("mediabunny").AudioSample[] = [];
+    for (const r of keep) {
+      const from = Math.max(start, r.start);
+      const to = Math.min(end, r.end);
+      if (to <= from) continue;
+      const first = Math.round((from - start) * sample.sampleRate);
+      const last = Math.min(sample.numberOfFrames, Math.round((to - start) * sample.sampleRate));
+      if (last <= first) continue;
+      const piece = first === 0 && last === sample.numberOfFrames ? sample : sample.trim(first, last);
+      piece.setTimestamp(mapTime(keep, from + 1e-6) ?? 0);
+      pieces.push(piece);
+    }
+    return pieces.length ? pieces : null;
+  };
+}
+
 /** Joins and sorts ranges, dropping anything shorter than a frame. */
 export function normalize(ranges: Range[], duration: number): Range[] {
   const sorted = ranges
@@ -141,6 +165,7 @@ export async function saveEdit({
   keep: rawKeep,
   duration,
   thumbAt,
+  stems = null,
   signal,
   report,
 }: {
@@ -152,6 +177,7 @@ export async function saveEdit({
   keep: Range[];
   duration: number;
   thumbAt: number | null;
+  stems?: Stems | null;
   signal: AbortSignal;
   report: (step: EditStep, progress: number) => void;
 }): Promise<string> {
@@ -235,23 +261,7 @@ export async function saveEdit({
             ? {
                 codec: soundCodec,
                 bitrate: 128_000,
-                process: (sample) => {
-                  const start = sample.timestamp;
-                  const end = start + sample.duration;
-                  const pieces: import("mediabunny").AudioSample[] = [];
-                  for (const r of keep) {
-                    const from = Math.max(start, r.start);
-                    const to = Math.min(end, r.end);
-                    if (to <= from) continue;
-                    const first = Math.round((from - start) * sample.sampleRate);
-                    const last = Math.min(sample.numberOfFrames, Math.round((to - start) * sample.sampleRate));
-                    if (last <= first) continue;
-                    const piece = first === 0 && last === sample.numberOfFrames ? sample : sample.trim(first, last);
-                    piece.setTimestamp(mapTime(keep, from + 1e-6) ?? 0);
-                    pieces.push(piece);
-                  }
-                  return pieces.length ? pieces : null;
-                },
+                process: cutAudio(keep),
               }
             : {},
       });
@@ -287,6 +297,33 @@ export async function saveEdit({
     if (signal.aborted) throw new Cancelled();
 
     report("finishing", 0.98);
+    // The separate sound tracks get the same cuts. If that fails, the edited video simply has
+    // only its mixed sound (tracks.json is left out).
+    let stemsFile: string | null = null;
+    if (stems && (reencode || repackage)) {
+      try {
+        const stemInput = new mb.Input({ source: new mb.UrlSource(`${fileBase}/${stems.file}`), formats: mb.ALL_FORMATS });
+        const target = new mb.BufferTarget();
+        const stemOutput = new mb.Output({ format: new mb.WebMOutputFormat(), target });
+        const stemConversion = await mb.Conversion.init({
+          input: stemInput,
+          output: stemOutput,
+          tracks: "all",
+          showWarnings: false,
+          audio: reencode ? { codec: "opus", bitrate: 48_000, process: cutAudio(keep) } : {},
+        });
+        if (!stemConversion.isValid) throw new Error("can't convert the sound tracks");
+        await stemConversion.execute();
+        stemInput.dispose();
+        if (!target.buffer) throw new Error("no sound tracks");
+        stemsFile = renamed("stems.webm");
+        await uploader.put(stemsFile, new Uint8Array(target.buffer), "audio/webm", IMMUTABLE);
+        await uploader.put("tracks.json", JSON.stringify({ version: 1, file: stemsFile, tracks: stems.tracks }), "application/json", "no-cache");
+      } catch (err) {
+        console.warn("Could not keep the separate sound tracks", err);
+        stemsFile = null;
+      }
+    }
     if (thumbs) {
       await uploader.put(names.thumb, thumbs.large, "image/jpeg", IMMUTABLE);
       await uploader.put(names.thumbSmall, thumbs.small, "image/jpeg", IMMUTABLE);
@@ -329,6 +366,11 @@ export async function saveEdit({
       if (oldNames.master !== "master.m3u8") gone.add(oldNames.master);
       // With only a new cover, the new playlist still uses the old pieces.
       if (fresh) for (const name of old.files) gone.add(name);
+      // Old separate sound tracks: replaced, or no longer matching the video.
+      if (fresh && stems && stems.file !== stemsFile) {
+        gone.add(stems.file);
+        if (!stemsFile) gone.add("tracks.json");
+      }
       await uploader.remove([...gone].filter((name) => !keepNames.has(name)));
     }
     return grant.shareUrl;
