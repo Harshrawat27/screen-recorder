@@ -141,7 +141,7 @@ const icons = {
 };
 
 /** One sound row: the loudest moment of each slice, drawn as bars from the middle. */
-function Waveform({ peaks }: { peaks: Float32Array }) {
+function Waveform({ peaks, from: viewFrom = 0, to: viewTo = 1 }: { peaks: Float32Array; from?: number; to?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current;
@@ -158,9 +158,12 @@ function Waveform({ peaks }: { peaks: Float32Array }) {
       let max = 0.02;
       for (const v of peaks) if (v > max) max = v;
       const bar = Math.max(1, Math.floor(dpr));
+      // Only the part of the video the timeline shows (zoomed in: a slice of it).
+      const first = viewFrom * peaks.length;
+      const span = (viewTo - viewFrom) * peaks.length;
       for (let x = 0; x < w; x += bar + (dpr > 1 ? 1 : 0)) {
-        const from = Math.floor((x / w) * peaks.length);
-        const to = Math.max(from + 1, Math.floor(((x + bar) / w) * peaks.length));
+        const from = Math.floor(first + (x / w) * span);
+        const to = Math.max(from + 1, Math.floor(first + ((x + bar) / w) * span));
         let v = 0;
         for (let i = from; i < to && i < peaks.length; i++) v = Math.max(v, peaks[i]);
         const height = Math.max(1, Math.sqrt(v / max) * h * 0.9);
@@ -171,7 +174,7 @@ function Waveform({ peaks }: { peaks: Float32Array }) {
     const observer = new ResizeObserver(draw);
     observer.observe(canvas);
     return () => observer.disconnect();
-  }, [peaks]);
+  }, [peaks, viewFrom, viewTo]);
   return <canvas ref={ref} className="pointer-events-none absolute inset-0 size-full text-text/45" aria-hidden />;
 }
 
@@ -183,6 +186,8 @@ function PartBar({
   part,
   duration,
   at,
+  pct,
+  len,
   picked,
   className,
   tint,
@@ -195,6 +200,10 @@ function PartBar({
   part: Part;
   duration: number;
   at: (clientX: number) => number;
+  /** Where a moment sits on the (possibly zoomed) timeline, as a CSS left. */
+  pct: (t: number) => string;
+  /** A length of time as a CSS width on the same timeline. */
+  len: (t: number) => string;
   picked: boolean;
   className: string;
   /** A background colour (an annotation's own colour). */
@@ -205,7 +214,6 @@ function PartBar({
   onChange: (range: Range) => void;
   onDone: () => void;
 }) {
-  const pct = (t: number) => `${(t / duration) * 100}%`;
   function drag(e: React.PointerEvent, mode: "start" | "end" | "move") {
     e.stopPropagation();
     if (e.button !== 0) return;
@@ -243,7 +251,7 @@ function PartBar({
       className={`absolute inset-y-1 z-20 flex cursor-grab items-center overflow-hidden rounded-md border text-[11px] font-semibold active:cursor-grabbing ${className} ${picked ? "ring-2 ring-text ring-offset-1 ring-offset-sunken" : ""}`}
       style={{
         left: pct(part.start),
-        width: pct(part.end - part.start),
+        width: len(part.end - part.start),
         ...(tint ? { background: tint, color: ["#ffffff", "#f59e0b"].includes(tint.toLowerCase()) ? "#111" : "#fff" } : {}),
       }}
     >
@@ -284,8 +292,11 @@ export function VideoEditor({
   const stageRef = useRef<HTMLDivElement>(null);
   const previewRef = useRef<HTMLCanvasElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const followRef = useRef<((t: number) => void) | null>(null);
   const nextId = useRef(1);
   const [duration, setDuration] = useState(savedDuration);
+  const [view, setView] = useState<Range>({ start: 0, end: savedDuration });
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [edit, setEdit] = useState<Edit>({ trim: { start: 0, end: savedDuration }, cuts: [], mutes: [], overlays: [], cover: null });
@@ -314,7 +325,8 @@ export function VideoEditor({
         all: Boolean(stems),
         names: soundRows,
         duration: savedDuration,
-        buckets: BUCKETS,
+        // Enough slices to stay sharp when the timeline is zoomed in (100 a second, up to 200,000).
+        buckets: Math.round(Math.min(200_000, Math.max(BUCKETS, savedDuration * 100))),
         signal: controller.signal,
         onUpdate: (rows) => !controller.signal.aborted && setSound(rows),
       });
@@ -429,6 +441,7 @@ export function VideoEditor({
           }
         }
       }
+      if (!video.paused) followRef.current?.(video.currentTime);
       const silent = edit.mutes.some((m) => m.track === "all" && t >= m.start && t < m.end);
       if (video.muted !== silent) video.muted = silent;
       setTime(video.currentTime);
@@ -707,14 +720,90 @@ export function VideoEditor({
   }, [saving, changed, phase.kind]);
 
   // ---- The timeline ---------------------------------------------------------------------------
+  // Zoom: the timeline shows `view` (a window of the video, in seconds); the bar under it scrolls
+  // and stretches that window, like Premiere's.
+  const span = view.end - view.start;
   const at = useCallback(
     (clientX: number) => {
       const rect = trackRef.current!.getBoundingClientRect();
-      return Math.max(0, Math.min(duration, ((clientX - rect.left) / rect.width) * duration));
+      return Math.max(0, Math.min(duration, view.start + ((clientX - rect.left) / rect.width) * (view.end - view.start)));
+    },
+    [duration, view],
+  );
+  const pct = (t: number) => `${((t - view.start) / span) * 100}%`;
+  const len = (t: number) => `${(t / span) * 100}%`;
+  const minSpan = Math.min(duration, Math.max(1, duration / 400));
+  /** Shows [start, start + length], kept inside the video. */
+  const setWindow = useCallback(
+    (start: number, length: number) => {
+      const l = Math.max(Math.min(duration, Math.max(1, duration / 400)), Math.min(duration, length));
+      const s0 = Math.max(0, Math.min(duration - l, start));
+      setView({ start: s0, end: s0 + l });
     },
     [duration],
   );
-  const pct = (t: number) => `${(t / duration) * 100}%`;
+  /** Zooms by `factor` (below 1 zooms in) around the moment `around`. */
+  const zoom = useCallback(
+    (factor: number, around: number) => {
+      const length = (view.end - view.start) * factor;
+      const share = (around - view.start) / (view.end - view.start);
+      setWindow(around - share * length, length);
+    },
+    [view, setWindow],
+  );
+  // Ctrl/Cmd + wheel (or a trackpad pinch) zooms where the pointer is; a sideways wheel or
+  // Shift + wheel scrolls.
+  useEffect(() => {
+    const el = trackRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        zoom(Math.exp(e.deltaY * 0.01), at(e.clientX));
+      } else if (span < duration && (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey)) {
+        e.preventDefault();
+        const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+        setWindow(view.start + (delta / el.clientWidth) * span, span);
+      }
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [zoom, at, span, duration, view.start, setWindow]);
+  // While playing, the timeline follows the playhead (called from the playback loop).
+  useEffect(() => {
+    followRef.current = (t: number) => {
+      if (span >= duration) return;
+      if (t > view.end - span * 0.02 || t < view.start) setWindow(t - span * 0.1, span);
+    };
+  }, [span, duration, view, setWindow]);
+
+  /** The bar under the timeline: drag it to scroll, drag its ends to zoom, click beside it to jump. */
+  function onScrollerDown(e: React.PointerEvent, mode: "start" | "end" | "move" | "track") {
+    e.stopPropagation();
+    if (e.button !== 0) return;
+    const el = e.currentTarget as HTMLElement;
+    const bar = scrollerRef.current!.getBoundingClientRect();
+    const toTime = (x: number) => ((x - bar.left) / bar.width) * duration;
+    const begin = view;
+    const grab = toTime(e.clientX);
+    if (mode === "track") {
+      setWindow(grab - span / 2, span);
+      return;
+    }
+    el.setPointerCapture(e.pointerId);
+    const move = (ev: PointerEvent) => {
+      const t = Math.max(0, Math.min(duration, toTime(ev.clientX)));
+      if (mode === "move") setWindow(begin.start + (t - grab), begin.end - begin.start);
+      else if (mode === "start") setView({ start: Math.max(0, Math.min(t, begin.end - minSpan)), end: begin.end });
+      else setView({ start: begin.start, end: Math.min(duration, Math.max(t, begin.start + minSpan)) });
+    };
+    const up = () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+  }
 
   /** Pressing and moving on the timeline moves the playhead (scrubbing). */
   function onTrackDown(e: React.PointerEvent) {
@@ -762,11 +851,11 @@ export function VideoEditor({
     });
 
   const ticks = useMemo(() => {
-    const step = [1, 2, 5, 10, 15, 30, 60, 120, 300].find((s) => duration / s <= 12) ?? 600;
+    const step = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600].find((s) => span / s <= 12) ?? 1200;
     const out: number[] = [];
-    for (let t = 0; t <= duration + 0.001; t += step) out.push(t);
+    for (let t = Math.ceil(view.start / step) * step; t <= view.end + 0.001; t += step) out.push(Math.round(t * 1000) / 1000);
     return out;
-  }, [duration]);
+  }, [span, view.start, view.end]);
   const overlayLanes = useMemo(() => lanes(edit.overlays), [edit.overlays]);
 
   // ---- Saving ---------------------------------------------------------------------------------
@@ -918,6 +1007,7 @@ export function VideoEditor({
                 const d = e.currentTarget.duration;
                 if (Number.isFinite(d) && d > 0 && Math.abs(d - duration) > 0.2) {
                   setDuration(d);
+                  setView({ start: 0, end: d });
                   setEdit((cur) => (cur.trim.end >= duration - 0.05 ? { ...cur, trim: { ...cur.trim, end: d } } : cur));
                 }
               }}
@@ -1011,18 +1101,18 @@ export function VideoEditor({
 
           {/* Timeline */}
           <div className="shrink-0 select-none px-3 pb-4 sm:px-5">
-            <div className="relative h-5 text-[11px] text-muted">
+            <div className="relative h-5 overflow-x-clip text-[11px] text-muted">
               {ticks.map((t) => (
                 <span key={t} className="absolute -translate-x-1/2 tabular-nums" style={{ left: pct(t) }}>
-                  {clock(t, false)}
+                  {span < 20 && t % 1 ? clock(t) : clock(t, false)}
                 </span>
               ))}
             </div>
-            <div ref={trackRef} onPointerDown={onTrackDown} className="relative cursor-pointer touch-none rounded-xl border border-line bg-sunken" data-testid="timeline">
+            <div ref={trackRef} onPointerDown={onTrackDown} className="relative cursor-pointer touch-none overflow-x-clip rounded-xl border border-line bg-sunken" data-testid="timeline">
               {/* Video row, with the cuts */}
               <div className="relative h-11" data-row="video">
                 {keep.map((r) => (
-                  <div key={r.start} className="pointer-events-none absolute inset-y-1.5 rounded-md bg-text/12" style={{ left: pct(r.start), width: pct(r.end - r.start) }} />
+                  <div key={r.start} className="pointer-events-none absolute inset-y-1.5 rounded-md bg-text/12" style={{ left: pct(r.start), width: len(r.end - r.start) }} />
                 ))}
                 <span className="pointer-events-none absolute left-5 top-1/2 z-10 -translate-y-1/2 rounded bg-sunken/80 px-1 text-[11px] font-semibold text-muted">Video</span>
                 {edit.cuts.map((c) => (
@@ -1030,6 +1120,8 @@ export function VideoEditor({
                     key={c.id}
                     part={c}
                     duration={duration}
+                    pct={pct}
+                    len={len}
                     at={at}
                     picked={picked?.kind === "cut" && picked.id === c.id}
                     label="Cut"
@@ -1052,6 +1144,8 @@ export function VideoEditor({
                       <PartBar
                         part={o}
                         duration={duration}
+                        pct={pct}
+                        len={len}
                         at={at}
                         picked={picked?.kind === "overlay" && picked.id === o.id}
                         label={OVERLAY_LABELS[o.type]}
@@ -1074,7 +1168,7 @@ export function VideoEditor({
               {/* Sound rows, with mutes */}
               {sound.map((row) => (
                 <div key={row.name} className="relative h-11 border-t border-line" data-row={row.name} data-testid={`sound-${row.name}`}>
-                  {row.peaks.length > 0 && <Waveform peaks={row.peaks} />}
+                  {row.peaks.length > 0 && <Waveform peaks={row.peaks} from={view.start / duration} to={view.end / duration} />}
                   <span className="pointer-events-none absolute left-5 top-1 z-10 rounded bg-sunken/80 px-1 text-[11px] font-semibold text-muted">
                     {ROW_LABELS[row.name] ?? "Sound"}
                     {!row.done && <span className="font-normal"> · reading…</span>}
@@ -1086,6 +1180,8 @@ export function VideoEditor({
                         key={m.id}
                         part={m}
                         duration={duration}
+                        pct={pct}
+                        len={len}
                         at={at}
                         picked={picked?.kind === "mute" && picked.id === m.id}
                         label={MUTE_LABELS[m.track] ?? "Mute"}
@@ -1105,7 +1201,7 @@ export function VideoEditor({
                 <div
                   key={`x${i}`}
                   className="pointer-events-none absolute inset-y-0 z-10 bg-[repeating-linear-gradient(135deg,rgba(220,38,38,.16)_0_6px,transparent_6px_12px)]"
-                  style={{ left: pct(r.start), width: pct(r.end - r.start) }}
+                  style={{ left: pct(r.start), width: len(r.end - r.start) }}
                 />
               ))}
               {edit.cover !== null && (
@@ -1130,6 +1226,30 @@ export function VideoEditor({
               <div className="pointer-events-none absolute -inset-y-2 z-40 w-0.5 -translate-x-1/2 bg-text" style={{ left: pct(time) }}>
                 <span className="absolute -top-1.5 left-1/2 size-3.5 -translate-x-1/2 rounded-full border-2 border-surface bg-text" />
               </div>
+            </div>
+            {/* Zoom: the scroll bar (drag it, or stretch its ends) and buttons */}
+            <div className="mt-2.5 flex items-center gap-2">
+              <button type="button" onClick={() => zoom(1.5, time)} disabled={span >= duration} aria-label="Zoom out" title="Zoom out" className="grid size-7 shrink-0 place-items-center rounded-md text-muted hover:bg-sunken hover:text-text disabled:opacity-30">
+                <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden>
+                  <path d="M5 12h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                </svg>
+              </button>
+              <div ref={scrollerRef} onPointerDown={(e) => onScrollerDown(e, "track")} onDoubleClick={() => setView({ start: 0, end: duration })} className="relative h-3.5 flex-1 cursor-pointer rounded-full bg-sunken" data-testid="scroller">
+                <div
+                  onPointerDown={(e) => onScrollerDown(e, "move")}
+                  className="absolute inset-y-0 cursor-grab rounded-full bg-line-strong active:cursor-grabbing"
+                  style={{ left: `${(view.start / duration) * 100}%`, width: `${(span / duration) * 100}%`, minWidth: 28 }}
+                  title="Drag to scroll. Drag the ends to zoom. Double-click to see all."
+                >
+                  <span onPointerDown={(e) => onScrollerDown(e, "start")} className="absolute inset-y-0 left-0 w-3 cursor-ew-resize rounded-l-full bg-text/40" data-testid="scroller-start" />
+                  <span onPointerDown={(e) => onScrollerDown(e, "end")} className="absolute inset-y-0 right-0 w-3 cursor-ew-resize rounded-r-full bg-text/40" data-testid="scroller-end" />
+                </div>
+              </div>
+              <button type="button" onClick={() => zoom(1 / 1.5, time)} disabled={span <= minSpan + 0.001} aria-label="Zoom in" title="Zoom in (Ctrl or ⌘ + scroll)" className="grid size-7 shrink-0 place-items-center rounded-md text-muted hover:bg-sunken hover:text-text disabled:opacity-30">
+                <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden>
+                  <path d="M5 12h14M12 5v14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                </svg>
+              </button>
             </div>
           </div>
         </div>
