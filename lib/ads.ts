@@ -16,3 +16,8 @@ export type AdsConversion = keyof typeof ADS_LABELS;
 
 /** A signup counts as new for this long after the account was created. */
 export const NEW_ACCOUNT_MS = 30 * 60 * 1000;
+
+/** Whether an account was created in the last few minutes (for the one-time "Sign-up" conversion). */
+export function isNewAccount(createdAt: Date | string) {
+  return Date.now() - new Date(createdAt).getTime() < NEW_ACCOUNT_MS;
+}

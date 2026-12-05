@@ -11,7 +11,8 @@ export async function GET(request: Request) {
   const to = (path: string) =>
     NextResponse.redirect(new URL(path, request.url));
   const session = await getSession();
-  if (!session) return to("/login?next=/start");
-  if (!(await getTeamContext(session.user)).workspace) return to("/dashboard");
+  if (!session) return to("/login?next=/onboarding");
+  // Setup picks up at the step still missing (Cloudflare, then the extension).
+  if (!(await getTeamContext(session.user)).workspace) return to("/onboarding");
   return to("/extension/connect");
 }

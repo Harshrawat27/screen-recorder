@@ -18,6 +18,8 @@ import { ownerFeatures } from '@/lib/plan';
 import { VideoUploads } from '@/components/video-upload';
 import { markSeen } from '@/lib/last-seen';
 import { after } from 'next/server';
+import { redirect } from 'next/navigation';
+import { readyForDashboard } from '@/lib/onboarding';
 
 // The dashboard frame. The sidebar is exactly the height of the window and stays put;
 // only the page content on the right scrolls.
@@ -33,6 +35,8 @@ export default async function DashboardLayout({
     getAccess(user),
     getTeamContext(user),
   ]);
+  // Not ready to record yet (no Cloudflare, or no extension): the full-page setup first.
+  if (!(await readyForDashboard(team))) redirect('/onboarding');
   const member = team.role === 'member';
   // Everyone has their own (free or paid) space, plus any teams they're on.
   const choices = await teamChoices(user, true);

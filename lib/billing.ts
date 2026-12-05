@@ -142,7 +142,7 @@ export async function createCheckout(user: { id: string; email: string; name: st
       body: JSON.stringify({
         product_cart: [{ product_id: productId, quantity: 1 }],
         customer: { email: user.email, name: user.name || user.email },
-        return_url: `${origin}/dashboard?checkout=done`,
+        return_url: `${origin}/onboarding?checkout=done`,
         cancel_url: `${origin}/pricing`,
         metadata: { user_id: user.id, tier: tier.id },
         ...(codes.length ? { discount_codes: codes } : {}),

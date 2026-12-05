@@ -57,7 +57,7 @@ export function CallbackStatus() {
           if (res.status === 401) return fail("Your Showthrough session ended. Sign in, then connect Cloudflare again.");
           if (!res.ok) return fail(data.error ?? "Setup failed.", data.detail);
           setState({ kind: "done", accountName: data.accountName ?? null });
-          window.setTimeout(() => router.replace("/dashboard"), 1200);
+          window.setTimeout(() => router.replace("/onboarding"), 1200);
         })
         .catch(() => fail("We lost the connection while setting up. Try again."))
         .finally(() => window.clearInterval(ticker));
@@ -112,8 +112,8 @@ export function CallbackStatus() {
         <button type="button" onClick={() => startCloudflareConnect()} className={buttonClass("primary", "md")}>
           Connect again
         </button>
-        <Link href="/dashboard" className={buttonClass("secondary", "md")}>
-          Back to dashboard
+        <Link href="/onboarding" className={buttonClass("secondary", "md")}>
+          Back to setup
         </Link>
       </div>
     </div>

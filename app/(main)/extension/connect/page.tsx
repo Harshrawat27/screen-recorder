@@ -11,9 +11,12 @@ import { requireSession } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Connect the extension", robots: { index: false } };
 
-export default async function ExtensionConnectPage({ searchParams }: { searchParams: Promise<{ after?: string }> }) {
+export default async function ExtensionConnectPage({ searchParams }: { searchParams: Promise<{ after?: string; from?: string }> }) {
   // Straight after joining a team: connect quietly, then carry on to the dashboard.
-  const afterJoin = (await searchParams).after === "join";
+  const params = await searchParams;
+  const afterJoin = params.after === "join";
+  // The last onboarding step: "Connected", then the dashboard.
+  const onboarding = params.from === "onboarding";
   const { user } = await requireSession();
   const team = await getTeamContext(user);
   const workspace = team.workspace;
@@ -52,6 +55,7 @@ export default async function ExtensionConnectPage({ searchParams }: { searchPar
           ) : workspace ? (
             <ExtensionHandoff
               afterJoin={afterJoin}
+              onboarding={onboarding}
               config={{
                 version: 1,
                 email: user.email,
