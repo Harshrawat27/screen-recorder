@@ -27,7 +27,7 @@ let nextKey = 0;
 const row = (b: Cta = { label: "", url: "" }): Row => ({ ...b, key: nextKey++ });
 
 /** The owner's "Edit" button on the share page. The editor is paid: on the free plan it offers the upgrade. */
-function EditButton({ id, locked }: { id: string; locked: boolean }) {
+function EditButton({ space, id, locked }: { space: string; id: string; locked: boolean }) {
   const icon = (
     <svg viewBox="0 0 24 24" fill="none" aria-hidden className="size-4">
       <circle cx="6" cy="7" r="2.5" stroke="currentColor" strokeWidth="1.7" />
@@ -43,7 +43,7 @@ function EditButton({ id, locked }: { id: string; locked: boolean }) {
       </button>
     );
   return (
-    <Link href={`/dashboard/edit/${id}`} className={buttonClass("secondary", "sm")}>
+    <Link href={`/editor/${space}/${id}`} className={buttonClass("secondary", "sm")}>
       {icon}
       Edit
     </Link>
@@ -198,7 +198,7 @@ export function CtaOwnerTools({
           </>
         )}
       </button>
-      {image ? <ImageDownloadButton image={image} locked={downloadLocked} /> : <EditButton id={id} locked={editLocked} />}
+      {image ? <ImageDownloadButton image={image} locked={downloadLocked} /> : <EditButton space={space} id={id} locked={editLocked} />}
       {!image && (
         <>
           <button type="button" onClick={() => setEmbed(true)} className={buttonClass("secondary", "sm")}>

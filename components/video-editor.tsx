@@ -5,18 +5,53 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { openUpgrade } from "@/components/upgrade";
 import { buttonClass } from "@/components/ui";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import type { EditGrant, EditMeta, EditStep, Range, Stems } from "@/lib/edit-video";
+import type { EditGrant, EditMeta, EditStep, Mute, Range, Stems } from "@/lib/edit-video";
 import type { Peaks } from "@/lib/waveform";
 
-// The video editor (paid plan): trim the start and end, cut parts out of the middle, and pick
-// the cover. Nothing changes until Save, which offers "Save as a new video" or "Replace the
-// original" (with a second warning: the original can't be recovered). The saving itself is
-// lib/edit-video.ts.
+// The video editor (paid plan), on its own full-screen page (/editor/<space>/<id>): trim the
+// start and end, cut parts out, mute parts of the sound, and pick the cover. Nothing changes until
+// Save, which offers "Save as a new video" or "Replace the original" (with a second warning: the
+// original can't be recovered). The saving itself is lib/edit-video.ts.
 
-const MIN_GAP = 0.1; // the shortest piece that can stay or go, in seconds
+const MIN_GAP = 0.1; // the shortest piece that can stay, go or be muted, in seconds
 const BUCKETS = 1200; // slices of the sound rows
 
-const SOUND_LABELS: Record<string, string> = { voice: "Voice", sound: "Tab & system sound" };
+/** Rows of the timeline. "mixed" is the video's own sound (recordings without separate tracks). */
+const ROW_LABELS: Record<string, string> = { video: "Video", mixed: "Sound", voice: "Voice", sound: "Tab & system sound" };
+const MUTE_LABELS: Record<string, string> = { all: "Mute sound", voice: "Mute voice", sound: "Mute tab sound" };
+
+function clock(seconds: number, precise = true) {
+  const s = Math.max(0, seconds);
+  const m = Math.floor(s / 60);
+  const rest = s - m * 60;
+  return precise ? `${m}:${rest.toFixed(1).padStart(4, "0")}` : `${m}:${String(Math.floor(rest)).padStart(2, "0")}`;
+}
+
+/** The parts that stay: between the trims, minus the cuts. */
+function keptRanges(trim: Range, cuts: Range[]): Range[] {
+  const out: Range[] = [];
+  let at = trim.start;
+  for (const cut of [...cuts].sort((a, b) => a.start - b.start)) {
+    if (cut.end <= at || cut.start >= trim.end) continue;
+    if (cut.start > at) out.push({ start: at, end: Math.min(cut.start, trim.end) });
+    at = Math.max(at, cut.end);
+  }
+  if (at < trim.end) out.push({ start: at, end: trim.end });
+  return out.filter((r) => r.end - r.start > 0.04);
+}
+
+/** Adds a range to a list, merging it with any it touches. */
+function addRange<T extends Range>(list: T[], item: T, same: (a: T) => boolean = () => true): T[] {
+  const others = list.filter((x) => !same(x));
+  const all = [...list.filter(same), item].sort((a, b) => a.start - b.start);
+  const out: T[] = [];
+  for (const c of all) {
+    const last = out.at(-1);
+    if (last && c.start <= last.end + 0.01) last.end = Math.max(last.end, c.end);
+    else out.push({ ...c });
+  }
+  return [...others, ...out];
+}
 
 /** One sound row: the loudest moment of each slice, drawn as bars from the middle. */
 function Waveform({ peaks }: { peaks: Float32Array }) {
@@ -54,39 +89,8 @@ function Waveform({ peaks }: { peaks: Float32Array }) {
   return <canvas ref={ref} className="absolute inset-0 size-full text-text/45" aria-hidden />;
 }
 
-function clock(seconds: number, precise = true) {
-  const s = Math.max(0, seconds);
-  const m = Math.floor(s / 60);
-  const rest = s - m * 60;
-  return precise ? `${m}:${rest.toFixed(1).padStart(4, "0")}` : `${m}:${String(Math.floor(rest)).padStart(2, "0")}`;
-}
-
-/** The parts that stay: between the trims, minus the cuts. */
-function keptRanges(trim: Range, cuts: Range[]): Range[] {
-  const out: Range[] = [];
-  let at = trim.start;
-  for (const cut of [...cuts].sort((a, b) => a.start - b.start)) {
-    if (cut.end <= at || cut.start >= trim.end) continue;
-    if (cut.start > at) out.push({ start: at, end: Math.min(cut.start, trim.end) });
-    at = Math.max(at, cut.end);
-  }
-  if (at < trim.end) out.push({ start: at, end: trim.end });
-  return out.filter((r) => r.end - r.start > 0.04);
-}
-
-/** Adds a cut, merging it with any it touches. */
-function addCut(cuts: Range[], cut: Range): Range[] {
-  const all = [...cuts, cut].sort((a, b) => a.start - b.start);
-  const out: Range[] = [];
-  for (const c of all) {
-    const last = out.at(-1);
-    if (last && c.start <= last.end + 0.01) last.end = Math.max(last.end, c.end);
-    else out.push({ ...c });
-  }
-  return out;
-}
-
-type Edit = { trim: Range; cuts: Range[]; cover: number | null };
+type Edit = { trim: Range; cuts: Range[]; mutes: Mute[]; cover: number | null };
+type Selection = Range & { row: string };
 type Phase =
   | { kind: "editing" }
   | { kind: "choose" }
@@ -102,8 +106,35 @@ const STEP_TEXT: Record<EditStep, string> = {
   finishing: "Finishing…",
 };
 
+const icons = {
+  cut: (
+    <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden>
+      <circle cx="6" cy="7" r="2.5" stroke="currentColor" strokeWidth="1.7" />
+      <circle cx="6" cy="17" r="2.5" stroke="currentColor" strokeWidth="1.7" />
+      <path d="M8.2 8.4 19 17M8.2 15.6 19 7" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+    </svg>
+  ),
+  mute: (
+    <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden>
+      <path d="M4 9.5h3l4-3.5v12l-4-3.5H4z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+      <path d="m15.5 9.5 5 5m0-5-5 5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+    </svg>
+  ),
+  expand: (
+    <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden>
+      <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ),
+  shrink: (
+    <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden>
+      <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ),
+};
+
 export function VideoEditor({
   id,
+  space,
   locked,
   title,
   duration: savedDuration,
@@ -115,6 +146,7 @@ export function VideoEditor({
   stems = null,
 }: {
   id: string;
+  space: string;
   locked: boolean;
   title: string;
   duration: number;
@@ -131,16 +163,16 @@ export function VideoEditor({
   const [duration, setDuration] = useState(savedDuration);
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [edit, setEdit] = useState<Edit>({ trim: { start: 0, end: savedDuration }, cuts: [], cover: null });
+  const [edit, setEdit] = useState<Edit>({ trim: { start: 0, end: savedDuration }, cuts: [], mutes: [], cover: null });
   const [history, setHistory] = useState<Edit[]>([]);
-  const [selection, setSelection] = useState<Range | null>(null);
+  const [selection, setSelection] = useState<Selection | null>(null);
   const [coverImage, setCoverImage] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: "editing" });
+  const [fullscreen, setFullscreen] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
+  const soundRows = useMemo(() => (stems ? stems.tracks : ["mixed"]), [stems]);
   // Sound rows: placeholders until the levels are read.
-  const [sound, setSound] = useState<Peaks[]>(() =>
-    (stems ? stems.tracks : ["mixed"]).map((name) => ({ name, peaks: new Float32Array(0), done: false })),
-  );
+  const [sound, setSound] = useState<Peaks[]>(() => soundRows.map((name) => ({ name, peaks: new Float32Array(0), done: false })));
 
   useEffect(() => {
     const controller = new AbortController();
@@ -149,7 +181,7 @@ export function VideoEditor({
       await loadPeaks({
         url: stems ? `${fileBase}/${stems.file}` : src,
         all: Boolean(stems),
-        names: stems ? stems.tracks : ["mixed"],
+        names: soundRows,
         duration: savedDuration,
         buckets: BUCKETS,
         signal: controller.signal,
@@ -160,13 +192,15 @@ export function VideoEditor({
       setSound((rows) => rows.map((r) => ({ ...r, done: true })));
     });
     return () => controller.abort();
-  }, [stems, fileBase, src, savedDuration]);
+  }, [stems, fileBase, src, savedDuration, soundRows]);
 
   const keep = useMemo(() => keptRanges(edit.trim, edit.cuts), [edit]);
   const newLength = keep.reduce((sum, r) => sum + r.end - r.start, 0);
   const videoChanged = !(keep.length === 1 && keep[0].start <= 0.05 && keep[0].end >= duration - 0.05);
-  const changed = videoChanged || edit.cover !== null;
+  const mutes = useMemo(() => edit.mutes.filter((m) => keep.some((r) => m.end > r.start && m.start < r.end)), [edit.mutes, keep]);
+  const changed = videoChanged || mutes.length > 0 || edit.cover !== null;
   const saving = phase.kind === "saving";
+  const trackMutes = mutes.some((m) => m.track !== "all");
 
   const change = useCallback((next: (e: Edit) => Edit) => {
     setEdit((current) => {
@@ -205,7 +239,8 @@ export function VideoEditor({
     };
   }, [src]);
 
-  // While playing, removed parts are skipped, so the preview is what the saved video will be.
+  // While playing, removed parts are skipped and fully muted parts are silent, so the preview is
+  // what the saved video will be. (Muting only the voice or the tab sound shows once saved.)
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
@@ -223,19 +258,24 @@ export function VideoEditor({
           }
         }
       }
+      const silent = mutes.some((m) => m.track === "all" && t >= m.start && t < m.end);
+      if (video.muted !== silent) video.muted = silent;
       setTime(video.currentTime);
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [keep]);
+  }, [keep, mutes]);
 
-  const seek = useCallback((t: number) => {
-    const video = videoRef.current;
-    if (!video) return;
-    video.currentTime = Math.max(0, Math.min(duration, t));
-    setTime(video.currentTime);
-  }, [duration]);
+  const seek = useCallback(
+    (t: number) => {
+      const video = videoRef.current;
+      if (!video) return;
+      video.currentTime = Math.max(0, Math.min(duration, t));
+      setTime(video.currentTime);
+    },
+    [duration],
+  );
 
   const toggle = useCallback(() => {
     const video = videoRef.current;
@@ -248,14 +288,31 @@ export function VideoEditor({
     } else video.pause();
   }, [keep]);
 
+  /** The part of the selection inside the trims, or null if too short. */
+  const selected = useCallback(() => {
+    if (!selection) return null;
+    const range = { start: Math.max(edit.trim.start, selection.start), end: Math.min(edit.trim.end, selection.end) };
+    return range.end - range.start < MIN_GAP ? null : range;
+  }, [selection, edit.trim]);
+
   const cutSelection = useCallback(() => {
-    if (!selection) return;
-    const cut = { start: Math.max(edit.trim.start, selection.start), end: Math.min(edit.trim.end, selection.end) };
-    if (cut.end - cut.start < MIN_GAP) return;
-    if (keptRanges(edit.trim, addCut(edit.cuts, cut)).length === 0) return;
-    change((e) => ({ ...e, cuts: addCut(e.cuts, cut) }));
+    const cut = selected();
+    if (!cut) return;
+    if (keptRanges(edit.trim, addRange(edit.cuts, cut)).length === 0) return;
+    change((e) => ({ ...e, cuts: addRange(e.cuts, cut) }));
     setSelection(null);
-  }, [selection, edit, change]);
+  }, [selected, edit, change]);
+
+  // Muting: the whole sound from the video row (or a recording without separate tracks), one
+  // track from its own row.
+  const muteTrack = selection && selection.row !== "video" && selection.row !== "mixed" ? selection.row : "all";
+  const muteSelection = useCallback(() => {
+    const range = selected();
+    if (!range) return;
+    const mute = { ...range, track: muteTrack };
+    change((e) => ({ ...e, mutes: addRange(e.mutes, mute, (m) => m.track === mute.track) }));
+    setSelection(null);
+  }, [selected, muteTrack, change]);
 
   const setCover = useCallback(() => {
     const video = videoRef.current;
@@ -273,7 +330,18 @@ export function VideoEditor({
     change((e) => ({ ...e, cover: t }));
   }, [change]);
 
-  // Keyboard: Space plays, arrows step, Delete cuts the selection, Cmd/Ctrl+Z undoes.
+  // Full screen: the whole editor, not just the video.
+  useEffect(() => {
+    const update = () => setFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", update);
+    return () => document.removeEventListener("fullscreenchange", update);
+  }, []);
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void document.documentElement.requestFullscreen?.().catch(() => {});
+  };
+
+  // Keyboard: Space plays, arrows step, Delete cuts, M mutes, Cmd/Ctrl+Z undoes.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (phase.kind !== "editing") return;
@@ -290,6 +358,9 @@ export function VideoEditor({
       } else if ((e.key === "Delete" || e.key === "Backspace") && selection) {
         e.preventDefault();
         cutSelection();
+      } else if (e.key.toLowerCase() === "m" && selection && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault();
+        muteSelection();
       } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
         e.preventDefault();
         undo();
@@ -297,9 +368,9 @@ export function VideoEditor({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [phase.kind, toggle, seek, selection, cutSelection, undo]);
+  }, [phase.kind, toggle, seek, selection, cutSelection, muteSelection, undo]);
 
-  // Leaving while saving would stop it halfway.
+  // Leaving with unsaved changes, or while saving, asks first.
   useEffect(() => {
     if (!saving && !(changed && phase.kind !== "done")) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -316,6 +387,7 @@ export function VideoEditor({
 
   function onTrackDown(e: React.PointerEvent) {
     if (e.button !== 0) return;
+    const row = (e.target as HTMLElement).closest<HTMLElement>("[data-row]")?.dataset.row ?? "video";
     const start = at(e.clientX);
     const startX = e.clientX;
     let dragging = false;
@@ -325,7 +397,7 @@ export function VideoEditor({
       if (!dragging && Math.abs(ev.clientX - startX) < 4) return;
       dragging = true;
       const t = at(ev.clientX);
-      setSelection({ start: Math.min(start, t), end: Math.max(start, t) });
+      setSelection({ start: Math.min(start, t), end: Math.max(start, t), row });
     };
     const up = (ev: PointerEvent) => {
       el.removeEventListener("pointermove", move);
@@ -380,7 +452,7 @@ export function VideoEditor({
   }
 
   const ticks = useMemo(() => {
-    const step = [1, 2, 5, 10, 15, 30, 60, 120, 300].find((s) => duration / s <= 10) ?? 600;
+    const step = [1, 2, 5, 10, 15, 30, 60, 120, 300].find((s) => duration / s <= 12) ?? 600;
     const out: number[] = [];
     for (let t = 0; t <= duration + 0.001; t += step) out.push(t);
     return out;
@@ -396,7 +468,7 @@ export function VideoEditor({
       const res = await fetch(`/api/videos/${id}/edit`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ mode }),
+        body: JSON.stringify({ mode, space }),
       });
       const data = (await res.json().catch(() => ({}))) as Partial<EditGrant> & { error?: string; plan?: boolean };
       if (data.plan) return setPhase({ kind: "editing" }); // the upgrade popup opens by itself
@@ -410,6 +482,7 @@ export function VideoEditor({
         fileBase,
         meta,
         keep,
+        mutes,
         duration,
         thumbAt: edit.cover,
         stems,
@@ -434,19 +507,24 @@ export function VideoEditor({
     ...edit.cuts.filter((c) => c.end > edit.trim.start && c.start < edit.trim.end),
     ...(edit.trim.end < duration - 0.01 ? [{ start: edit.trim.end, end: duration }] : []),
   ];
+  const canAct = Boolean(selected()) && !saving;
 
   return (
-    <main className="px-5 py-6 sm:px-10 sm:py-8">
-      <div className="flex flex-wrap items-center gap-3">
-        <Link href="/dashboard" className="text-sm text-muted hover:text-text">
+    <div className="flex h-dvh flex-col overflow-hidden bg-canvas text-text">
+      {/* Top bar */}
+      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line px-3 sm:px-5">
+        <Link href="/dashboard" className="shrink-0 text-sm text-muted hover:text-text">
           ← Library
         </Link>
+        <span className="h-5 w-px bg-line" />
         <div className="min-w-0 flex-1">
-          <h1 className="truncate font-serif text-2xl">Edit video</h1>
-          <p className="truncate text-sm text-muted">{title}</p>
+          <p className="truncate text-sm font-semibold">{title}</p>
         </div>
         <button type="button" onClick={undo} disabled={!history.length || saving} className={buttonClass("ghost", "sm", "disabled:opacity-40")}>
           Undo
+        </button>
+        <button type="button" onClick={toggleFullscreen} aria-label={fullscreen ? "Exit full screen" : "Full screen"} title={fullscreen ? "Exit full screen" : "Full screen"} className={buttonClass("ghost", "sm", "w-9 px-0 [&_svg]:size-[18px]")}>
+          {fullscreen ? icons.shrink : icons.expand}
         </button>
         <button
           type="button"
@@ -456,11 +534,12 @@ export function VideoEditor({
         >
           Save
         </button>
-      </div>
+      </header>
 
-      <div className="mt-5 grid gap-6 xl:grid-cols-[minmax(0,1fr)_260px]">
-        <div className="min-w-0">
-          <div className="overflow-hidden rounded-panel border border-line bg-black">
+      <div className="flex min-h-0 flex-1">
+        <div className="flex min-w-0 flex-1 flex-col">
+          {/* The video, as big as the window allows */}
+          <div className="relative min-h-[180px] flex-1 bg-[#0b0b0c]">
             <video
               ref={videoRef}
               poster={poster}
@@ -476,12 +555,13 @@ export function VideoEditor({
                   setEdit((cur) => (cur.trim.end >= duration - 0.05 ? { ...cur, trim: { ...cur.trim, end: d } } : cur));
                 }
               }}
-              className="mx-auto block aspect-video max-h-[60vh] w-full cursor-pointer object-contain"
+              className="absolute inset-0 m-auto size-full cursor-pointer object-contain p-3 sm:p-5"
             />
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center gap-3">
-            <button type="button" onClick={toggle} aria-label={playing ? "Pause" : "Play"} className={buttonClass("secondary", "sm", "w-11 px-0")}>
+          {/* Controls */}
+          <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-line px-3 py-2.5 sm:px-5">
+            <button type="button" onClick={toggle} aria-label={playing ? "Pause" : "Play"} className={buttonClass("secondary", "sm", "w-10 px-0")}>
               {playing ? (
                 <svg viewBox="0 0 24 24" className="size-4" fill="currentColor" aria-hidden>
                   <rect x="6" y="5" width="4" height="14" rx="1" />
@@ -497,21 +577,21 @@ export function VideoEditor({
               {clock(time)} <span className="text-muted">/ {clock(duration)}</span>
             </span>
             <span className="flex-1" />
-            <button type="button" onClick={cutSelection} disabled={!selection || saving} className={buttonClass("secondary", "sm", "disabled:opacity-40")}>
-              <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden>
-                <circle cx="6" cy="7" r="2.5" stroke="currentColor" strokeWidth="1.7" />
-                <circle cx="6" cy="17" r="2.5" stroke="currentColor" strokeWidth="1.7" />
-                <path d="M8.2 8.4 19 17M8.2 15.6 19 7" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-              </svg>
-              Cut selection
+            <button type="button" onClick={cutSelection} disabled={!canAct} className={buttonClass("secondary", "sm", "disabled:opacity-40")}>
+              {icons.cut}
+              Cut
+            </button>
+            <button type="button" onClick={muteSelection} disabled={!canAct} className={buttonClass("secondary", "sm", "disabled:opacity-40")}>
+              {icons.mute}
+              {MUTE_LABELS[muteTrack] ?? "Mute"}
             </button>
             <button type="button" onClick={setCover} disabled={saving} className={buttonClass("secondary", "sm", "disabled:opacity-40")}>
-              Use this frame as cover
+              Use frame as cover
             </button>
           </div>
 
           {/* Timeline */}
-          <div className="mt-5 select-none">
+          <div className="shrink-0 select-none px-3 pb-4 sm:px-5">
             <div className="relative h-5 text-[11px] text-muted">
               {ticks.map((t) => (
                 <span key={t} className="absolute -translate-x-1/2 tabular-nums" style={{ left: pct(t) }}>
@@ -519,24 +599,37 @@ export function VideoEditor({
                 </span>
               ))}
             </div>
-            <div
-              ref={trackRef}
-              onPointerDown={onTrackDown}
-              className="relative cursor-crosshair touch-none rounded-xl border border-line bg-sunken"
-              data-testid="timeline"
-            >
+            <div ref={trackRef} onPointerDown={onTrackDown} className="relative cursor-crosshair touch-none rounded-xl border border-line bg-sunken" data-testid="timeline">
               {/* Rows: the picture, then each sound */}
-              <div className="relative h-12">
+              <div className="relative h-12" data-row="video">
                 {keep.map((r) => (
                   <div key={r.start} className="absolute inset-y-1.5 rounded-md bg-text/15" style={{ left: pct(r.start), width: pct(r.end - r.start) }} />
                 ))}
-                <span className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 rounded bg-sunken/80 px-1 text-[11px] font-semibold text-muted">Video</span>
+                <span className="pointer-events-none absolute left-5 top-1/2 z-10 -translate-y-1/2 rounded bg-sunken/80 px-1 text-[11px] font-semibold text-muted">Video</span>
               </div>
               {sound.map((row) => (
-                <div key={row.name} className="relative h-11 border-t border-line" data-testid={`sound-${row.name}`}>
+                <div key={row.name} className="relative h-11 border-t border-line" data-row={row.name} data-testid={`sound-${row.name}`}>
                   {row.peaks.length > 0 && <Waveform peaks={row.peaks} />}
+                  {/* Muted parts of this row */}
+                  {mutes
+                    .filter((m) => m.track === "all" || m.track === row.name)
+                    .map((m) => (
+                      <div key={`${m.track}${m.start}`} className="absolute inset-y-0 border-x border-line-strong bg-sunken" style={{ left: pct(m.start), width: pct(m.end - m.start) }} title="Muted">
+                        <span className="absolute inset-x-0 top-1/2 h-px bg-line-strong" />
+                        <button
+                          type="button"
+                          title="Unmute"
+                          aria-label="Unmute this part"
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={() => change((e) => ({ ...e, mutes: e.mutes.filter((x) => !(x.track === m.track && x.start === m.start)) }))}
+                          className="absolute left-1/2 top-1/2 z-20 grid size-6 -translate-1/2 place-items-center rounded-full border border-line bg-surface text-muted shadow-sm hover:text-text"
+                        >
+                          {icons.mute}
+                        </button>
+                      </div>
+                    ))}
                   <span className="pointer-events-none absolute left-5 top-1 z-10 rounded bg-sunken/80 px-1 text-[11px] font-semibold text-muted">
-                    {SOUND_LABELS[row.name] ?? "Sound"}
+                    {ROW_LABELS[row.name] ?? "Sound"}
                     {!row.done && <span className="font-normal"> · reading…</span>}
                   </span>
                 </div>
@@ -545,7 +638,7 @@ export function VideoEditor({
               {removed.map((r) => (
                 <div
                   key={`x${r.start}`}
-                  className="absolute inset-y-0 bg-[repeating-linear-gradient(135deg,rgba(220,38,38,.18)_0_6px,transparent_6px_12px)]"
+                  className="pointer-events-none absolute inset-y-0 z-10 bg-[repeating-linear-gradient(135deg,rgba(220,38,38,.18)_0_6px,transparent_6px_12px)]"
                   style={{ left: pct(r.start), width: pct(r.end - r.start) }}
                 />
               ))}
@@ -557,20 +650,17 @@ export function VideoEditor({
                   title="Put this part back"
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={() => change((e) => ({ ...e, cuts: e.cuts.filter((x) => x !== c) }))}
-                  className="absolute top-1 z-10 grid size-5 -translate-x-1/2 place-items-center rounded-full bg-[#dc2626] text-[11px] leading-none text-white shadow"
+                  className="absolute top-1 z-20 grid size-5 -translate-x-1/2 place-items-center rounded-full bg-[#dc2626] text-[11px] leading-none text-white shadow"
                   style={{ left: pct((c.start + c.end) / 2) }}
                 >
                   ↺
                 </button>
               ))}
               {selection && (
-                <div
-                  className="absolute inset-y-0 border-x-2 border-brand bg-brand/20"
-                  style={{ left: pct(selection.start), width: pct(selection.end - selection.start) }}
-                />
+                <div className="pointer-events-none absolute inset-y-0 z-10 border-x-2 border-brand bg-brand/20" style={{ left: pct(selection.start), width: pct(selection.end - selection.start) }} />
               )}
               {edit.cover !== null && (
-                <div className="absolute top-[38px] size-2.5 -translate-x-1/2 rotate-45 bg-brand" style={{ left: pct(edit.cover) }} title="Cover frame" />
+                <div className="absolute top-[38px] z-10 size-2.5 -translate-x-1/2 rotate-45 bg-brand" style={{ left: pct(edit.cover) }} title="Cover frame" />
               )}
               {/* Trim handles */}
               {(["start", "end"] as const).map((side) => (
@@ -581,7 +671,7 @@ export function VideoEditor({
                   aria-valuenow={Math.round(edit.trim[side] * 10) / 10}
                   data-testid={`trim-${side}`}
                   onPointerDown={(e) => onHandleDown(e, side)}
-                  className={`absolute inset-y-0 z-20 w-3.5 cursor-ew-resize bg-[#f59e0b] ${side === "start" ? "rounded-l-xl" : "-translate-x-full rounded-r-xl"} grid place-items-center`}
+                  className={`absolute inset-y-0 z-20 grid w-3.5 cursor-ew-resize place-items-center bg-[#f59e0b] ${side === "start" ? "rounded-l-xl" : "-translate-x-full rounded-r-xl"}`}
                   style={{ left: pct(edit.trim[side]) }}
                 >
                   <span className="h-6 w-0.5 rounded bg-black/40" />
@@ -589,34 +679,37 @@ export function VideoEditor({
               ))}
               {/* Playhead */}
               <div className="pointer-events-none absolute -inset-y-2 z-30 w-0.5 -translate-x-1/2 bg-text" style={{ left: pct(time) }}>
-                <span
-                  onPointerDown={onPlayheadDown}
-                  className="pointer-events-auto absolute -top-1.5 left-1/2 size-3.5 -translate-x-1/2 cursor-grab rounded-full border-2 border-surface bg-text"
-                />
+                <span onPointerDown={onPlayheadDown} className="pointer-events-auto absolute -top-1.5 left-1/2 size-3.5 -translate-x-1/2 cursor-grab rounded-full border-2 border-surface bg-text" />
               </div>
             </div>
-            <p className="mt-3 text-sm text-muted">
-              Drag the yellow handles to trim the start and end. Drag across the timeline to select a part, then press <b className="font-semibold text-text">Cut selection</b> (or Delete). Click <span aria-hidden>↺</span> to put a cut back.
-            </p>
           </div>
         </div>
 
-        <aside className="space-y-4">
-          <div className="rounded-card border border-line bg-surface p-4">
+        {/* Side panel */}
+        <aside className="hidden w-72 shrink-0 space-y-4 overflow-y-auto border-l border-line p-4 lg:block">
+          <div>
             <p className="text-sm font-semibold">Length</p>
             <p className="mt-1 font-mono text-2xl tabular-nums">{clock(newLength, false)}</p>
             <p className="text-sm text-muted">{videoChanged ? `was ${clock(duration, false)}, ${clock(duration - newLength, false)} removed` : "Nothing removed yet"}</p>
           </div>
-          <div className="rounded-card border border-line bg-surface p-4">
+          <div>
             <p className="text-sm font-semibold">Cover</p>
             {/* eslint-disable-next-line @next/next/no-img-element -- a frame from the video, or its saved cover */}
             <img src={coverImage ?? poster} alt="" className="mt-2 aspect-video w-full rounded-lg bg-sunken object-cover" />
-            <p className="mt-2 text-sm text-muted">
-              {edit.cover !== null ? `From ${clock(edit.cover)}.` : "Pause on a frame and press “Use this frame as cover”."}
-            </p>
+            <p className="mt-2 text-sm text-muted">{edit.cover !== null ? `From ${clock(edit.cover)}.` : "Pause on a frame and press “Use frame as cover”."}</p>
           </div>
+          <div className="text-sm text-muted">
+            <p className="font-semibold text-text">How to edit</p>
+            <ul className="mt-1.5 list-disc space-y-1 pl-4">
+              <li>Drag the yellow handles to trim the start and end.</li>
+              <li>Drag across the timeline to select a part, then Cut (Delete) or Mute (M).</li>
+              <li>{stems ? "Select on the Voice or Tab & system sound row to mute only that sound." : "Muting keeps the picture and silences the sound."}</li>
+              <li>↺ puts a cut back; the mute button on a row unmutes.</li>
+            </ul>
+          </div>
+          {trackMutes && <p className="rounded-lg bg-sunken p-3 text-sm text-muted">The preview plays the original sound. Muted voice or tab sound is applied when you save.</p>}
           {locked && (
-            <div className="rounded-card border border-line bg-surface p-4 text-sm">
+            <div className="rounded-lg border border-line p-3 text-sm">
               <p className="font-semibold">Saving edits is on the paid plan</p>
               <p className="mt-1 text-muted">Try the tools here; saving offers the upgrade.</p>
             </div>
@@ -723,6 +816,6 @@ export function VideoEditor({
           )}
         </DialogContent>
       </Dialog>
-    </main>
+    </div>
   );
 }

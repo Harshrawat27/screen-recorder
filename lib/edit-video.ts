@@ -35,25 +35,116 @@ export type EditStep = "reading" | "encoding" | "uploading" | "finishing";
 /** Separate sound tracks next to the video (new extension recordings): see tracks.json. */
 export type Stems = { file: string; tracks: string[] };
 
-/** Drops the sound in cut parts and moves what's after them up (Mediabunny's audio `process`). */
-function cutAudio(keep: Range[]) {
-  return (sample: import("mediabunny").AudioSample) => {
-    const start = sample.timestamp;
-    const end = start + sample.duration;
-    const pieces: import("mediabunny").AudioSample[] = [];
-    for (const r of keep) {
-      const from = Math.max(start, r.start);
-      const to = Math.min(end, r.end);
-      if (to <= from) continue;
-      const first = Math.round((from - start) * sample.sampleRate);
-      const last = Math.min(sample.numberOfFrames, Math.round((to - start) * sample.sampleRate));
-      if (last <= first) continue;
-      const piece = first === 0 && last === sample.numberOfFrames ? sample : sample.trim(first, last);
-      piece.setTimestamp(mapTime(keep, from + 1e-6) ?? 0);
-      pieces.push(piece);
-    }
+/** A part of the sound to silence, in the original's seconds: all of it, or one separate track. */
+export type Mute = Range & { track: string };
+
+type Mb = typeof import("mediabunny");
+type AudioSample = import("mediabunny").AudioSample;
+
+/** The same sound with `ranges` (in seconds) silenced. Returns the sample itself when nothing is. */
+function silence(mb: Mb, sample: AudioSample, ranges: Range[]): AudioSample {
+  const start = sample.timestamp;
+  const rate = sample.sampleRate;
+  const frames = sample.numberOfFrames;
+  const hits = ranges.filter((r) => r.end > start && r.start < start + frames / rate);
+  if (!hits.length) return sample;
+  const channels = sample.numberOfChannels;
+  const data = new Float32Array(frames * channels);
+  for (let c = 0; c < channels; c++) sample.copyTo(data.subarray(c * frames, (c + 1) * frames), { planeIndex: c, format: "f32-planar" });
+  for (const r of hits) {
+    const from = Math.max(0, Math.round((r.start - start) * rate));
+    const to = Math.min(frames, Math.round((r.end - start) * rate));
+    for (let c = 0; c < channels; c++) data.fill(0, c * frames + from, c * frames + to);
+  }
+  return new mb.AudioSample({ data, format: "f32-planar", numberOfChannels: channels, sampleRate: rate, timestamp: start });
+}
+
+/** Drops the sound in cut parts and moves what's after them up. */
+function cutSample(keep: Range[], sample: AudioSample): AudioSample[] {
+  const start = sample.timestamp;
+  const end = start + sample.duration;
+  const pieces: AudioSample[] = [];
+  for (const r of keep) {
+    const from = Math.max(start, r.start);
+    const to = Math.min(end, r.end);
+    if (to <= from) continue;
+    const first = Math.round((from - start) * sample.sampleRate);
+    const last = Math.min(sample.numberOfFrames, Math.round((to - start) * sample.sampleRate));
+    if (last <= first) continue;
+    const piece = first === 0 && last === sample.numberOfFrames ? sample : sample.trim(first, last);
+    piece.setTimestamp(mapTime(keep, from + 1e-6) ?? 0);
+    pieces.push(piece);
+  }
+  return pieces;
+}
+
+/** Mediabunny's audio `process`: silences the muted parts, then cuts. */
+function editAudio(mb: Mb, keep: Range[], muted: Range[]) {
+  return (sample: AudioSample) => {
+    const pieces = cutSample(keep, silence(mb, sample, muted));
     return pieces.length ? pieces : null;
   };
+}
+
+/**
+ * The video's sound made again from its separate tracks (voice and tab/system sound), each with
+ * its own muted parts, then cut. Fed to `target` in 0.1-second blocks, so long videos never sit
+ * in memory whole. The original mix was a plain sum of the two, so this sounds the same.
+ */
+async function remix(mb: Mb, url: string, names: string[], mutesFor: (name: string) => Range[], keep: Range[], target: import("mediabunny").AudioSampleSource) {
+  const RATE = 48_000;
+  const BLOCK = 4_800;
+  const input = new mb.Input({ source: new mb.UrlSource(url), formats: mb.ALL_FORMATS });
+  try {
+    const tracks = await input.getAudioTracks();
+    const states = tracks.map((track, i) => ({
+      it: new mb.AudioSampleSink(track).samples()[Symbol.asyncIterator](),
+      pending: [] as { at: number; data: Float32Array }[],
+      done: false,
+      muted: mutesFor(names[i] ?? ""),
+    }));
+    const reach = (st: (typeof states)[number]) => st.pending.reduce((max, p) => Math.max(max, p.at + p.data.length), -Infinity);
+    for (let k = 0; ; k++) {
+      const from = k * BLOCK;
+      const to = from + BLOCK;
+      for (const st of states) {
+        while (!st.done && reach(st) < to) {
+          const next = await st.it.next();
+          if (next.done) {
+            st.done = true;
+            break;
+          }
+          const sample = next.value;
+          const data = new Float32Array(sample.numberOfFrames);
+          sample.copyTo(data, { planeIndex: 0, format: "f32-planar" });
+          st.pending.push({ at: Math.round(Math.max(0, sample.timestamp) * RATE), data });
+          sample.close();
+        }
+      }
+      if (states.every((st) => st.done && !st.pending.length)) break;
+      const block = new Float32Array(BLOCK);
+      for (const st of states) {
+        const part = new Float32Array(BLOCK);
+        for (const p of st.pending) {
+          const a = Math.max(from, p.at);
+          const b = Math.min(to, p.at + p.data.length);
+          for (let j = a; j < b; j++) part[j - from] = p.data[j - p.at];
+        }
+        for (const r of st.muted) part.fill(0, Math.max(0, Math.round(r.start * RATE) - from), Math.max(0, Math.min(BLOCK, Math.round(r.end * RATE) - from)));
+        for (let j = 0; j < BLOCK; j++) block[j] += part[j];
+        st.pending = st.pending.filter((p) => p.at + p.data.length > to);
+      }
+      for (let j = 0; j < BLOCK; j++) block[j] = Math.max(-1, Math.min(1, block[j]));
+      const sample = new mb.AudioSample({ data: block, format: "f32-planar", numberOfChannels: 1, sampleRate: RATE, timestamp: from / RATE });
+      for (const piece of cutSample(keep, sample)) {
+        await target.add(piece);
+        if (piece !== sample) piece.close();
+      }
+      sample.close();
+    }
+  } finally {
+    input.dispose();
+  }
 }
 
 /** Joins and sorts ranges, dropping anything shorter than a frame. */
@@ -165,6 +256,7 @@ export async function saveEdit({
   keep: rawKeep,
   duration,
   thumbAt,
+  mutes = [],
   stems = null,
   signal,
   report,
@@ -177,6 +269,8 @@ export async function saveEdit({
   keep: Range[];
   duration: number;
   thumbAt: number | null;
+  /** Parts of the sound to silence; track "all", or a separate track's name. */
+  mutes?: Mute[];
   stems?: Stems | null;
   signal: AbortSignal;
   report: (step: EditStep, progress: number) => void;
@@ -206,13 +300,20 @@ export async function saveEdit({
     const coverAt = thumbAt ?? keep[0].start + Math.min(1, (keep[0].end - keep[0].start) / 2);
     const thumbs = await thumbnails(mb, video, coverAt).catch(() => null);
 
-    // Only the cover changed, on the same video: the pieces stay as they are.
+    // What has to be made again: the picture only when something was cut (otherwise it's copied
+    // as it is), the sound when something was cut or muted. With only a new cover, nothing.
+    const allMuted: Range[] = mutes.filter((m) => m.track === "all");
+    const mutesFor = (name: string): Range[] => mutes.filter((m) => m.track === "all" || m.track === name);
+    // Muting only the voice or only the tab sound: the sound is mixed again from the two.
+    const remixing = Boolean(stems && audio && mutes.some((m) => m.track !== "all"));
     const reencode = !whole;
-    const repackage = whole && mode === "new";
+    const newSound = reencode || mutes.length > 0;
+    const repackage = !reencode && (mode === "new" || mutes.length > 0);
     const playlists = new Map<string, string>();
 
     if (reencode || repackage) {
       if (reencode && !(await video.canDecode())) throw new Error("This browser can't read this video. Try Chrome on a computer.");
+      if (newSound && audio && !remixing && !(await audio.canDecode())) throw new Error("This browser can't read this video's sound. Try Chrome on a computer.");
       const soundCodec = audio ? ((await mb.canEncodeAudio("aac")) ? "aac" : "opus") : null;
       const output = new mb.Output({
         format: new mb.HlsOutputFormat({ segmentFormat: new mb.CmafOutputFormat(), targetDuration: 2 }),
@@ -237,10 +338,12 @@ export async function saveEdit({
       });
 
       // Cut parts are dropped and everything after them moves up, sound and picture alike.
+      const remixed = remixing && soundCodec ? new mb.AudioSampleSource({ codec: soundCodec, bitrate: 128_000 }) : null;
       const conversion = await mb.Conversion.init({
         input,
         output,
         showWarnings: false,
+        composable: Boolean(remixed),
         video: reencode
           ? {
               codec: "avc",
@@ -256,15 +359,13 @@ export async function saveEdit({
               },
             }
           : {},
-        audio:
-          reencode && soundCodec
-            ? {
-                codec: soundCodec,
-                bitrate: 128_000,
-                process: cutAudio(keep),
-              }
+        audio: remixed
+          ? { discard: true }
+          : newSound && soundCodec
+            ? { codec: soundCodec, bitrate: 128_000, process: editAudio(mb, keep, allMuted) }
             : {},
       });
+      if (remixed) output.addAudioTrack(remixed);
       const lost = conversion.discardedTracks.filter((d) => d.reason !== "discarded_by_user");
       if (!conversion.isValid || lost.some((d) => d.track.isVideoTrack())) throw new Error("This browser can't edit this video. Try Chrome on a computer.");
       if (lost.some((d) => d.track.isAudioTrack())) throw new Error("This browser can't edit this video's sound. Try Chrome on a computer.");
@@ -283,7 +384,18 @@ export async function saveEdit({
       };
       const ticker = setInterval(update, 500);
       try {
-        await conversion.execute();
+        if (remixed && stems) {
+          // Composable: the output is ours to start and finish; the picture and the remixed sound
+          // are fed side by side.
+          await output.start();
+          await Promise.all([
+            conversion.execute(),
+            remix(mb, `${fileBase}/${stems.file}`, stems.tracks, mutesFor, keep, remixed).then(() => remixed.close()),
+          ]);
+          await output.finalize();
+        } else {
+          await conversion.execute();
+        }
         encoded = 1;
         await uploader.idle();
       } finally {
@@ -301,6 +413,7 @@ export async function saveEdit({
     // only its mixed sound (tracks.json is left out).
     let stemsFile: string | null = null;
     if (stems && (reencode || repackage)) {
+      // Each track keeps its own muted parts (and the ones on the whole sound).
       try {
         const stemInput = new mb.Input({ source: new mb.UrlSource(`${fileBase}/${stems.file}`), formats: mb.ALL_FORMATS });
         const target = new mb.BufferTarget();
@@ -310,7 +423,7 @@ export async function saveEdit({
           output: stemOutput,
           tracks: "all",
           showWarnings: false,
-          audio: reencode ? { codec: "opus", bitrate: 48_000, process: cutAudio(keep) } : {},
+          audio: newSound ? (track) => ({ codec: "opus", bitrate: 48_000, process: editAudio(mb, keep, mutesFor(stems.tracks[track.number - 1] ?? "")) }) : {},
         });
         if (!stemConversion.isValid) throw new Error("can't convert the sound tracks");
         await stemConversion.execute();

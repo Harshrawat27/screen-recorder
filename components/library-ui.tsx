@@ -484,7 +484,7 @@ function VideoMenu({
                   onClick={() =>
                     video.editLocked
                       ? openUpgrade('editor')
-                      : router.push(`/dashboard/edit/${video.id}`)
+                      : router.push(`/editor/${embedSpace}/${video.id}`)
                   }
                 >
                   Edit video
