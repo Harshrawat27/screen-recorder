@@ -62,7 +62,7 @@ export default async function FolderPage({ params }: { params: Promise<{ id: str
         scope={folder.id}
         space={workspace.space}
         watchLater={later?.filter((i) => i.space === workspace.space).map((i) => i.videoId)}
-        videos={toLibraryVideos(visibleTo(library.videos, workspace, user.id), workspace, user.id, true, features.screenshotDownload)}
+        videos={toLibraryVideos(visibleTo(library.videos, workspace, user.id), workspace, user.id, true, features.screenshotDownload, features.editor)}
         team={people.length > 1 ? { people: people.map(({ id, name, email }) => ({ id, name, email })), ownerId: team.ownerId } : null}
       />
     </main>

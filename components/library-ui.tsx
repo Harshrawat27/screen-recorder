@@ -65,6 +65,8 @@ export type LibraryVideo = {
   image?: string | null;
   /** Downloading a screenshot is paid: on the free plan the menu item offers the upgrade. */
   downloadLocked?: boolean;
+  /** The editor is paid: on the free plan "Edit video" offers the upgrade. */
+  editLocked?: boolean;
 };
 
 /** Someone in the team, for "Who can see this". */
@@ -410,6 +412,7 @@ function VideoMenu({
     useContext(Actions);
   // Teammates' videos can be watched, saved and downloaded, but only changed by whoever made them.
   const manage = video.canManage !== false;
+  const router = useRouter();
   const download = useVideoDownload();
   const copy = () =>
     navigator.clipboard?.writeText(
@@ -475,6 +478,18 @@ function VideoMenu({
           )}
           {manage && (
             <>
+              {!video.image && (
+                <DropdownMenuItem
+                  disabled={!video.ready}
+                  onClick={() =>
+                    video.editLocked
+                      ? openUpgrade('editor')
+                      : router.push(`/dashboard/edit/${video.id}`)
+                  }
+                >
+                  Edit video
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem onClick={() => setDialog('rename')}>
                 Rename
               </DropdownMenuItem>

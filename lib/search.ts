@@ -1,3 +1,4 @@
+import { videoFileNames } from "@/lib/video-files-names";
 import { listVideos } from "@/lib/cloudflare";
 import { MEDIA_URL } from "@/lib/config";
 import type { Workspace } from "@/lib/db";
@@ -34,7 +35,7 @@ async function allVideos(ws: Workspace): Promise<SearchVideo[]> {
     id: v.id,
     title: v.title || "Untitled recording",
     href: `/v/${ws.space}/${v.id}`,
-    thumb: `${MEDIA_URL}/${ws.space}/videos/${v.id}/thumb-small.jpg`,
+    thumb: `${MEDIA_URL}/${ws.space}/videos/${v.id}/${videoFileNames(v.thumbnail).thumbSmall}`,
     createdAt: v.createdAt,
     durationSec: v.durationSec,
   }));
@@ -70,7 +71,7 @@ async function searchInD1(ws: Workspace, query: string, limit: number, viewerId?
   const res = await fetch(url, { headers: { authorization: `Bearer ${ws.upload_key}` }, cache: "no-store", signal: AbortSignal.timeout(6000) });
   if (!res.ok) throw new Error(`Search failed (${res.status})`);
   const data = (await res.json()) as {
-    videos: ({ id: string; title: string | null; createdAt: number | null; durationSec: number | null } & TeamVideo)[];
+    videos: ({ id: string; title: string | null; createdAt: number | null; durationSec: number | null; thumbnail?: string | null } & TeamVideo)[];
     folders?: { id: string; name: string; videos: number }[];
   };
   return {
@@ -83,7 +84,7 @@ async function searchInD1(ws: Workspace, query: string, limit: number, viewerId?
         id: v.id,
         title: v.title || "Untitled recording",
         href: `/v/${ws.space}/${v.id}`,
-        thumb: `${MEDIA_URL}/${ws.space}/videos/${v.id}/thumb-small.jpg`,
+        thumb: `${MEDIA_URL}/${ws.space}/videos/${v.id}/${videoFileNames(v.thumbnail).thumbSmall}`,
         createdAt: v.createdAt,
         durationSec: v.durationSec,
       })),

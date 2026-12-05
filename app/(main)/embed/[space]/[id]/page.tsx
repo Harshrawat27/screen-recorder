@@ -5,6 +5,7 @@ import { MEDIA_URL } from "@/lib/config";
 import { getWorkspaceBySpace } from "@/lib/db";
 import { showsBadge } from "@/lib/plan";
 import { SHOT_FILE, isScreenshot } from "@/lib/screenshots";
+import { videoFileNames } from "@/lib/video-files-names";
 
 // The page inside an embed (<iframe>) on another website: just the player. Built once and kept for
 // five minutes, so a busy embed costs almost nothing to serve. Framing is allowed for this path
@@ -25,7 +26,7 @@ type Meta = { title?: string | null; thumbnail?: string | null; kind?: string | 
 
 async function readMeta(base: string): Promise<Meta | null> {
   try {
-    const res = await fetch(`${base}/meta.json`, { next: { revalidate: 300 }, signal: AbortSignal.timeout(2500) });
+    const res = await fetch(`${base}/meta.json`, { cache: "no-store", signal: AbortSignal.timeout(2500) });
     return res.ok ? ((await res.json()) as Meta) : null;
   } catch {
     return null;
@@ -55,7 +56,7 @@ export default async function EmbedPage({ params }: Params) {
   }
   return (
     <main className="h-dvh overflow-hidden bg-black">
-      <EmbedPlayer space={space} id={id} src={`${base}/master.m3u8`} poster={`${base}/thumb.jpg`} badge={await showsBadge(ws.owner_id)} />
+      <EmbedPlayer space={space} id={id} src={`${base}/${videoFileNames(meta?.thumbnail).master}`} poster={`${base}/${videoFileNames(meta?.thumbnail).thumb}`} badge={await showsBadge(ws.owner_id)} />
     </main>
   );
 }

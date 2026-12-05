@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Roadmap",
   alternates: { canonical: "/roadmap" },
-  description: `What ${site.name} has shipped since launch and what's coming next: a Mac app for 4K product demos, AI titles and chapters, a video editor and more.`,
+  description: `What ${site.name} has shipped since launch and what's coming next: a Mac app for 4K product demos, AI titles and chapters, and more.`,
 };
 
 const big: { title: string; body: string; points: string[]; icon: React.ReactNode; featured?: boolean }[] = [
@@ -51,28 +51,15 @@ const big: { title: string; body: string; points: string[]; icon: React.ReactNod
       </svg>
     ),
   },
-  {
-    title: "Video editor",
-    body: "Fix a recording without starting over. Trim the start and end, cut out a mistake in the middle, and the share link updates in place.",
-    points: [
-      "Trim the beginning and end",
-      "Cut out parts in the middle",
-      "Edits happen in your browser, no re-upload",
-      "Undo anytime: the original recording is kept",
-    ],
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" className="size-5" aria-hidden>
-        <circle cx="6.5" cy="7" r="2.5" stroke="currentColor" strokeWidth="1.7" />
-        <circle cx="6.5" cy="17" r="2.5" stroke="currentColor" strokeWidth="1.7" />
-        <path d="M8.6 8.4L20 16M8.6 15.6L20 8" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-      </svg>
-    ),
-  },
 ];
 
 // Done since launch. Shown faded at the top so the page reads as a timeline without
 // pulling attention from what's next.
 const shipped: { title: string; body: string; href?: string; link?: string }[] = [
+  {
+    title: "Video editor",
+    body: "Trim the start and end, cut out mistakes in the middle and pick the cover. Save it as a new video, or replace the original and keep the same link.",
+  },
   {
     title: "Screenshots with notes",
     body: "Take a screenshot of the page or an area, add arrows, boxes, text and blur, and share it as a link. Free.",
@@ -92,6 +79,7 @@ const shipped: { title: string; body: string; href?: string; link?: string }[] =
 ];
 
 const more: { title: string; body: string }[] = [
+  { title: "Full-page screenshots", body: "Capture a whole scrolling page in one picture, not just what's on screen." },
   { title: "Private links", body: "Password-protected videos, encrypted so only people with the link or password can watch." },
   { title: "Import from Loom", body: "Bring your whole Loom library over in one click." },
   { title: "Your own domain", body: "Share links on videos.yourcompany.com." },

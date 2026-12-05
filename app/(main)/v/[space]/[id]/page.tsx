@@ -9,6 +9,7 @@ import { ownerFeatures, showsBadge } from "@/lib/plan";
 import { getSession } from "@/lib/session";
 import { managesVideo } from "@/lib/video-files";
 import { SHOT_FILE, isScreenshot } from "@/lib/screenshots";
+import { videoFileNames } from "@/lib/video-files-names";
 
 const SPACE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const ID = /^[a-z0-9]{8,64}$/;
@@ -17,7 +18,8 @@ type Meta = { title?: string | null; thumbnail?: string | null; createdAt?: numb
 
 async function readMeta(base: string): Promise<Meta | null> {
   try {
-    const res = await fetch(`${base}/meta.json`, { next: { revalidate: 60 }, signal: AbortSignal.timeout(2500) });
+    // Not cached: a video replaced in the editor has new file names, and the old ones are gone.
+    const res = await fetch(`${base}/meta.json`, { cache: "no-store", signal: AbortSignal.timeout(2500) });
     return res.ok ? ((await res.json()) as Meta) : null;
   } catch {
     return null;
@@ -34,7 +36,7 @@ export async function generateMetadata({ params }: PageProps<"/v/[space]/[id]">)
   const shot = isScreenshot(meta);
   const title = meta?.title || (shot ? "Screenshot" : "Screen recording");
   // Screenshots: the 16:9 thumbnail, which suits link previews better than the full picture.
-  const image = shot ? `${base}/thumb.jpg` : meta?.thumbnail ? `${base}/${meta.thumbnail}` : undefined;
+  const image = meta?.thumbnail ? `${base}/${shot ? "thumb.jpg" : meta.thumbnail}` : undefined;
   const description = shot
     ? "A screenshot shared with Showthrough. Opens in your browser, no account needed."
     : "A screen recording shared with Showthrough. Opens in your browser, no account needed.";
@@ -65,6 +67,7 @@ export default async function SharedVideoPage({ params, searchParams }: PageProp
   const [features, badge] = ws ? await Promise.all([ownerFeatures(ws.owner_id), showsBadge(ws.owner_id)]) : [null, true];
   // On the free plan only the sender sees the comments panel (locked: using it offers the upgrade).
   const shot = isScreenshot(meta);
+  const files = videoFileNames(meta?.thumbnail);
   const ownerOnFree = Boolean(ws && features && !features.comments && (await managesVideo(ws, id, (await getSession())?.user.id)));
 
   return (
@@ -73,9 +76,9 @@ export default async function SharedVideoPage({ params, searchParams }: PageProp
       <VideoSocial
         space={space}
         id={id}
-        src={`${base}/master.m3u8`}
+        src={`${base}/${files.master}`}
         metaUrl={`${base}/meta.json`}
-        poster={`${base}/thumb.jpg`}
+        poster={`${base}/${files.thumb}`}
         finishing={finishing}
         title={meta?.title || null}
         createdAt={typeof meta?.createdAt === "number" ? meta.createdAt : null}

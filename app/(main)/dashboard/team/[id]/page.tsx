@@ -67,7 +67,7 @@ export default async function TeamMemberPage({ params }: { params: Promise<{ id:
           scope={null}
           space={ws.space}
           watchLater={later?.filter((i) => i.space === ws.space).map((i) => i.videoId)}
-          videos={toLibraryVideos(videos, ws, user.id, true, features.screenshotDownload)}
+          videos={toLibraryVideos(videos, ws, user.id, true, features.screenshotDownload, features.editor)}
           team={{ people: people.map(({ id: pid, name, email }) => ({ id: pid, name, email })), ownerId: team.ownerId }}
         />
       ) : (

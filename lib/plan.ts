@@ -29,6 +29,7 @@ export const PAID_FEATURES = {
   hideBadge: { label: "Hiding “Recorded with Showthrough”", since: 0 },
   // Needs nothing new in the Worker: uploaded files are stored exactly like a recording.
   upload: { label: "Uploading your own videos", since: 0 },
+  editor: { label: "Trimming and cutting videos", since: 0 },
   // Taking, marking up and sharing screenshots is free; saving the image file is paid.
   screenshotDownload: { label: "Downloading screenshots", since: 0 },
 } as const;

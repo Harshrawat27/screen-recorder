@@ -1,3 +1,4 @@
+import { videoFileNames } from "@/lib/video-files-names";
 import { MEDIA_URL } from "@/lib/config";
 import type { Workspace } from "@/lib/db";
 
@@ -63,15 +64,15 @@ export async function resolveVideos(items: PersonalItem[]): Promise<SavedVideo[]
     items.map(async (item) => {
       const base = `${MEDIA_URL}/${item.space}/videos/${item.videoId}`;
       try {
-        const res = await fetch(`${base}/meta.json`, { next: { revalidate: 60 }, signal: AbortSignal.timeout(5000) });
+        const res = await fetch(`${base}/meta.json`, { next: { revalidate: 10 }, signal: AbortSignal.timeout(5000) });
         if (!res.ok) return null;
-        const meta = (await res.json()) as { title?: string; durationSec?: number };
+        const meta = (await res.json()) as { title?: string; durationSec?: number; thumbnail?: string | null };
         return {
           space: item.space,
           id: item.videoId,
           title: meta.title || "Untitled recording",
           href: `/v/${item.space}/${item.videoId}`,
-          thumb: `${base}/thumb-small.jpg`,
+          thumb: `${base}/${videoFileNames(meta.thumbnail).thumbSmall}`,
           length: duration(meta.durationSec),
           at: item.at,
         };

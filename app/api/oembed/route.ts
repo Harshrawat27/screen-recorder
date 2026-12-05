@@ -4,6 +4,7 @@ import { getWorkspaceBySpace } from "@/lib/db";
 import { embedUrl } from "@/lib/embed";
 import { site } from "@/lib/site";
 import { SHOT_FILE, isScreenshot } from "@/lib/screenshots";
+import { videoFileNames } from "@/lib/video-files-names";
 
 // oEmbed (https://oembed.com): Notion, Medium, Ghost, WordPress and others ask this when someone
 // pastes a Showthrough link, and show the player instead of a plain link. Share pages point here
@@ -68,7 +69,7 @@ export async function GET(request: Request) {
       title,
       width,
       height,
-      thumbnail_url: `${base}/thumb.jpg`,
+      thumbnail_url: `${base}/${videoFileNames(meta?.thumbnail).thumb}`,
       thumbnail_width: 1280,
       thumbnail_height: 720,
       html: `<iframe src="${embedUrl(space, id)}" width="${width}" height="${height}" title="${esc(title)}" style="border:0;" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>`,

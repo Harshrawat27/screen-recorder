@@ -4,6 +4,7 @@ import { MEDIA_URL } from "@/lib/config";
 import type { Workspace } from "@/lib/db";
 import { canManage, canSee, recorderOf } from "@/lib/team-access";
 import { SHOT_FILE, isScreenshot } from "@/lib/screenshots";
+import { videoFileNames } from "@/lib/video-files-names";
 
 // Turns what the Worker returns into the library's cards. Shared by the library and folder pages.
 
@@ -37,13 +38,14 @@ export function toLibraryVideos(
   viewerId: string = ws.owner_id,
   stats = true,
   downloads = true,
+  editing = true,
 ): LibraryVideo[] {
   return videos.map((video) => ({
     id: video.id,
     title: video.title || "Untitled recording",
     href: `/v/${ws.space}/${video.id}`,
-    thumb: `${MEDIA_URL}/${ws.space}/videos/${video.id}/thumb-small.jpg`,
-    src: `${MEDIA_URL}/${ws.space}/videos/${video.id}/master.m3u8`,
+    thumb: `${MEDIA_URL}/${ws.space}/videos/${video.id}/${videoFileNames(video.thumbnail).thumbSmall}`,
+    src: `${MEDIA_URL}/${ws.space}/videos/${video.id}/${videoFileNames(video.thumbnail).master}`,
     length: duration(video.durationSec),
     when: when(video.createdAt),
     ready: video.ready,
@@ -59,6 +61,7 @@ export function toLibraryVideos(
     sharedWith: video.sharedWith ?? [],
     image: isScreenshot(video) ? `${MEDIA_URL}/${ws.space}/videos/${video.id}/${SHOT_FILE}` : null,
     downloadLocked: !downloads,
+    editLocked: !editing,
   }));
 }
 

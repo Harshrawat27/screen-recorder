@@ -30,8 +30,8 @@ const titleOf = (name: string) =>
 
 /** Pieces waiting to upload, at most: converting pauses above this, so a long file never fills memory. */
 const MAX_PENDING_BYTES = 64 * 1024 * 1024;
-const IMMUTABLE = "public, max-age=31536000, immutable";
-const PLAYLIST_TYPE = "application/vnd.apple.mpegurl";
+export const IMMUTABLE = "public, max-age=31536000, immutable";
+export const PLAYLIST_TYPE = "application/vnd.apple.mpegurl";
 
 export class Cancelled extends Error {
   constructor() {
@@ -49,7 +49,7 @@ const sleep = (ms: number, signal: AbortSignal) =>
   });
 
 /** Sends one video's files to its Worker: up to three at a time, retrying until they land. */
-class Uploader {
+export class Uploader {
   inFlight = 0;
   pendingBytes = 0;
   producedBytes = 0;
@@ -64,7 +64,7 @@ class Uploader {
   private waiters: (() => void)[] = [];
 
   constructor(
-    private grant: Grant,
+    private grant: Pick<Grant, "id" | "uploadUrl" | "uploadKey">,
     private signal: AbortSignal,
   ) {}
 
@@ -163,6 +163,19 @@ class Uploader {
     while ((this.inFlight || this.queue.length) && !this.failure)
       await this.wait();
     if (this.failure) throw this.failure;
+  }
+
+  /** Deletes files (a replaced video's old pieces), 10 at a time. Failures are skipped. */
+  async remove(paths: string[]) {
+    for (let i = 0; i < paths.length; i += 10)
+      await Promise.all(
+        paths.slice(i, i + 10).map((path) =>
+          fetch(this.url(path), {
+            method: "DELETE",
+            headers: { authorization: `Bearer ${this.grant.uploadKey}` },
+          }).catch(() => {}),
+        ),
+      );
   }
 
   /** Deletes what already reached Cloudflare (after Cancel or a failure). */

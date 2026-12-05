@@ -1,6 +1,7 @@
 import type { VideoSummary } from "@/lib/cloudflare";
 import type { Workspace } from "@/lib/db";
 import { canManage } from "@/lib/team-access";
+import { videoFileNames } from "@/lib/video-files-names";
 
 // Renaming and deleting recordings. Version 3 Workers do both themselves (and keep D1 in
 // step). Older ones are handled through the upload endpoints every Worker has (PUT and
@@ -110,10 +111,14 @@ export async function deleteVideo(ws: Workspace, id: string): Promise<void> {
     if (!res.ok) throw new Error(`Could not delete the video (${res.status})`);
     return;
   }
-  // Work out the file list from the playlists before removing anything.
-  const master = await readText(ws, id, "master.m3u8");
+  // Work out the file list from the playlists before removing anything. A video replaced in the
+  // editor has tagged names (lib/video-files-names.ts), found from its meta.json.
+  const metaText = await readText(ws, id, "meta.json").catch(() => null);
+  const names = videoFileNames((JSON.parse(metaText ?? "{}") as { thumbnail?: string | null }).thumbnail);
+  const master = await readText(ws, id, names.master);
   const playlists = master ? playlistFiles(master).filter((n) => n.endsWith(".m3u8")) : [];
-  const media = new Set<string>(["meta.json", "cta.json", "thumb.jpg", "thumb-small.jpg", "shot.png"]);
+  const media = new Set<string>(["meta.json", "cta.json", "thumb.jpg", "thumb-small.jpg", "shot.png", names.thumb, names.thumbSmall]);
+  if (names.master !== "master.m3u8") media.add(names.master);
   for (const playlist of playlists) {
     const text = await readText(ws, id, playlist);
     if (text) for (const name of playlistFiles(text)) media.add(name);
