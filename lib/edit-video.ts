@@ -8,6 +8,7 @@
 // version under the same id (same link, comments and views) with new file names (see
 // lib/video-files-names.ts), then deletes the old pieces: the original can't be brought back.
 
+import { wholeFileFetch } from "@/lib/whole-file-fetch";
 import { Cancelled, IMMUTABLE, PLAYLIST_TYPE, Uploader } from "@/lib/upload-video";
 import { namesForTag, videoFileNames } from "@/lib/video-files-names";
 import { type Overlay, activeAt, drawOverlay } from "@/lib/video-overlays";
@@ -95,7 +96,7 @@ function editAudio(mb: Mb, keep: Range[], muted: Range[]) {
 async function remix(mb: Mb, url: string, names: string[], mutesFor: (name: string) => Range[], keep: Range[], target: import("mediabunny").AudioSampleSource) {
   const RATE = 48_000;
   const BLOCK = 4_800;
-  const input = new mb.Input({ source: new mb.UrlSource(url), formats: mb.ALL_FORMATS });
+  const input = new mb.Input({ source: new mb.UrlSource(url, { fetchFn: wholeFileFetch() }), formats: mb.ALL_FORMATS });
   try {
     const tracks = await input.getAudioTracks();
     const states = tracks.map((track, i) => ({
@@ -293,7 +294,7 @@ export async function saveEdit({
   const old = mode === "replace" ? await currentFiles(fileBase, oldNames.master, signal) : null;
 
   const mb = await import("mediabunny");
-  const input = new mb.Input({ source: new mb.UrlSource(src), formats: mb.ALL_FORMATS });
+  const input = new mb.Input({ source: new mb.UrlSource(src, { fetchFn: wholeFileFetch() }), formats: mb.ALL_FORMATS });
   const uploader = new Uploader(grant, signal);
   try {
     const video = await input.getPrimaryVideoTrack();
@@ -436,7 +437,7 @@ export async function saveEdit({
     if (stems && (reencode || repackage)) {
       // Each track keeps its own muted parts (and the ones on the whole sound).
       try {
-        const stemInput = new mb.Input({ source: new mb.UrlSource(`${fileBase}/${stems.file}`), formats: mb.ALL_FORMATS });
+        const stemInput = new mb.Input({ source: new mb.UrlSource(`${fileBase}/${stems.file}`, { fetchFn: wholeFileFetch() }), formats: mb.ALL_FORMATS });
         const target = new mb.BufferTarget();
         const stemOutput = new mb.Output({ format: new mb.WebMOutputFormat(), target });
         const stemConversion = await mb.Conversion.init({

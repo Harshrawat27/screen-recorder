@@ -2,6 +2,8 @@
 // (the video's mixed sound, read from the video itself); new ones also have the voice and the
 // tab/system sound in stems.webm (see tracks.json), which is small and quick to read.
 
+import { wholeFileFetch } from "@/lib/whole-file-fetch";
+
 export type Peaks = { name: string; peaks: Float32Array; done: boolean };
 
 /**
@@ -27,7 +29,7 @@ export async function loadPeaks({
   onUpdate: (rows: Peaks[]) => void;
 }) {
   const mb = await import("mediabunny");
-  const input = new mb.Input({ source: new mb.UrlSource(url), formats: mb.ALL_FORMATS });
+  const input = new mb.Input({ source: new mb.UrlSource(url, { fetchFn: wholeFileFetch() }), formats: mb.ALL_FORMATS });
   try {
     const tracks = all ? await input.getAudioTracks() : [await input.getPrimaryAudioTrack()].filter((t) => t !== null);
     const rows: Peaks[] = tracks.map((_, i) => ({ name: names[i] ?? `Sound ${i + 1}`, peaks: new Float32Array(buckets), done: false }));

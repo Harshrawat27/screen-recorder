@@ -1,5 +1,6 @@
 "use client";
 
+import { wholeFileFetch } from "@/lib/whole-file-fetch";
 import { createContext, useCallback, useContext, useRef, useState } from "react";
 
 // Download a recording as one MP4 file. Recordings are stored as streaming chunks (HLS), so the
@@ -51,7 +52,7 @@ export function VideoDownloads({ children }: { children: React.ReactNode }) {
       setJob({ title: name, progress: 0, error: null, done: false });
       try {
         const mb = await import("mediabunny");
-        const input = new mb.Input({ source: new mb.UrlSource(src), formats: mb.ALL_FORMATS });
+        const input = new mb.Input({ source: new mb.UrlSource(src, { fetchFn: wholeFileFetch() }), formats: mb.ALL_FORMATS });
         const target = writable ? new mb.StreamTarget(writable as WritableStream<import("mediabunny").StreamTargetChunk>, { chunked: true }) : new mb.BufferTarget();
         const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: writable ? false : "in-memory" }), target });
         const conversion = await mb.Conversion.init({ input, output });
