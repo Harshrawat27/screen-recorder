@@ -53,29 +53,51 @@ const big: { title: string; body: string; points: string[]; icon: React.ReactNod
   },
 ];
 
-// Done since launch. Shown faded at the top so the page reads as a timeline without
-// pulling attention from what's next.
-const shipped: { title: string; body: string; href?: string; link?: string }[] = [
+// Done since launch, newest week first. Shown faded at the top so the page reads as a timeline
+// without pulling attention from what's next.
+type ShippedItem = { title: string; body: string; href?: string; link?: string };
+const shipped: { week: string; items: ShippedItem[] }[] = [
   {
-    title: "Video editor",
-    body: "Trim the start and end, cut out mistakes in the middle and pick the cover. Save it as a new video, or replace the original and keep the same link.",
+    week: "Week 3",
+    items: [
+      {
+        title: "Video editor",
+        body: "Trim the start and end, cut out mistakes, mute parts of the sound, blur anything private, and add arrows, boxes, highlights and text. Zoom into the timeline for precise edits. Save it as a new video, or replace the original and keep the same link.",
+      },
+      {
+        title: "Voice and tab sound, kept apart",
+        body: "New recordings keep your voice and the tab or system sound as separate tracks, so you can mute just one of them in the editor.",
+      },
+      {
+        title: "Screenshots with notes",
+        body: "Take a screenshot of the page or an area, add arrows, boxes, text and blur, and share it as a link. Free.",
+      },
+      {
+        title: "Upload your videos",
+        body: "Drop an MP4, MOV or WebM into your dashboard and share it with a link, just like a recording. It goes straight to your own Cloudflare.",
+      },
+    ],
   },
   {
-    title: "Screenshots with notes",
-    body: "Take a screenshot of the page or an area, add arrows, boxes, text and blur, and share it as a link. Free.",
+    week: "Week 2",
+    items: [
+      { title: "Free plan", body: "Record and share with no video or time limit, free. Paying once adds comments, teams, the editor and more." },
+      { title: "In German, French and Japanese", body: "The website and the Chrome extension now speak four languages." },
+    ],
   },
   {
-    title: "Upload your videos",
-    body: "Drop an MP4, MOV or WebM into your dashboard and share it with a link, just like a recording. It goes straight to your own Cloudflare.",
+    week: "Week 1",
+    items: [
+      {
+        title: "Team members",
+        body: "Invite people by email into one shared library, each with their own key. Be on several teams and pick where each video goes.",
+        href: "/guide/team",
+        link: "Team guide",
+      },
+      { title: "Download as MP4", body: "Save any of your recordings as a regular video file." },
+      { title: "Who can watch", body: "Choose who can see each video, right from the video page." },
+    ],
   },
-  {
-    title: "Team members",
-    body: "Invite people by email into one shared library, each with their own key. Be on several teams and pick where each video goes.",
-    href: "/guide/team",
-    link: "Team guide",
-  },
-  { title: "Download as MP4", body: "Save any of your recordings as a regular video file." },
-  { title: "Who can watch", body: "Choose who can see each video, right from the video page." },
 ];
 
 const more: { title: string; body: string }[] = [
@@ -114,22 +136,31 @@ export default async function RoadmapPage() {
                 Shipped since launch
               </h2>
               <span className="h-px flex-1 bg-line" />
-              <span className="text-muted">Week 1</span>
             </div>
             <ol className="relative mt-2 ml-3 border-l border-line-strong">
-              {shipped.map((item) => (
-                <li key={item.title} className="relative py-3 pl-7">
-                  <span className="absolute -left-[5px] top-[19px] size-[9px] rounded-full bg-text" aria-hidden />
-                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-                    <h3 className="font-sans text-[15px] font-semibold">{item.title}</h3>
-                    <span className="rounded-full border border-line px-2 py-px text-[11px] font-semibold text-muted">Shipped</span>
-                    {item.href && (
-                      <Link href={item.href} className="text-[13px] text-muted underline underline-offset-2 hover:text-text">
-                        {item.link}
-                      </Link>
-                    )}
-                  </div>
-                  <p className="mt-1 text-[14px] leading-relaxed text-muted">{item.body}</p>
+              {shipped.map((group) => (
+                <li key={group.week}>
+                  <p className="relative pt-4 pb-1 pl-7 text-xs font-semibold uppercase tracking-wide text-muted">
+                    <span className="absolute -left-[3px] top-[22px] size-[5px] rounded-full bg-line-strong" aria-hidden />
+                    {group.week}
+                  </p>
+                  <ol>
+                    {group.items.map((item) => (
+                      <li key={item.title} className="relative py-3 pl-7">
+                        <span className="absolute -left-[5px] top-[19px] size-[9px] rounded-full bg-text" aria-hidden />
+                        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                          <h3 className="font-sans text-[15px] font-semibold">{item.title}</h3>
+                          <span className="rounded-full border border-line px-2 py-px text-[11px] font-semibold text-muted">Shipped</span>
+                          {item.href && (
+                            <Link href={item.href} className="text-[13px] text-muted underline underline-offset-2 hover:text-text">
+                              {item.link}
+                            </Link>
+                          )}
+                        </div>
+                        <p className="mt-1 text-[14px] leading-relaxed text-muted">{item.body}</p>
+                      </li>
+                    ))}
+                  </ol>
                 </li>
               ))}
             </ol>
