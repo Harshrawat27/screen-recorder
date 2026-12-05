@@ -7,7 +7,7 @@ import { buttonClass } from "@/components/ui";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { EditGrant, EditMeta, EditStep, Range, Stems } from "@/lib/edit-video";
-import { type Overlay, type OverlayType, type Rect, HIGHLIGHT, OVERLAY_COLORS, activeAt, boundsOf, drawOverlay, hits, moved, pixels } from "@/lib/video-overlays";
+import { type Overlay, type OverlayType, type Rect, OVERLAY_COLORS, activeAt, boundsOf, drawOverlay, hits, moved, pixels } from "@/lib/video-overlays";
 import type { Peaks } from "@/lib/waveform";
 
 // The video editor (paid plan), on its own full-screen page (/editor/<space>/<id>).
@@ -295,6 +295,7 @@ export function VideoEditor({
   const [color, setColor] = useState(OVERLAY_COLORS[0]);
   const [notice, setNotice] = useState<string | null>(null);
   const [coverImage, setCoverImage] = useState<string | null>(null);
+  const [posterBroken, setPosterBroken] = useState(false);
   const [phase, setPhase] = useState<Phase>({ kind: "editing" });
   const [fullscreen, setFullscreen] = useState(false);
   // Where the picture sits on the stage, in CSS pixels.
@@ -842,6 +843,36 @@ export function VideoEditor({
     }
   }
 
+  const toolButtons = (shape: "row" | "grid") =>
+    (["blur", "arrow", "box", "highlight", "text"] as const).map((t) => (
+      <button
+        key={t}
+        type="button"
+        onClick={() => setTool((cur) => (cur === t ? null : t))}
+        aria-pressed={tool === t}
+        title={t === "text" ? "Click on the video" : "Drag on the video"}
+        className={`${shape === "grid" ? "flex h-14 flex-col justify-center gap-1 text-xs" : "inline-flex h-8 gap-1.5 px-2.5 text-sm"} items-center rounded-lg font-semibold transition-colors ${
+          tool === t ? "bg-text text-canvas" : shape === "grid" ? "border border-line text-text hover:bg-sunken" : "text-muted hover:bg-sunken hover:text-text"
+        }`}
+      >
+        {icons[t]}
+        {OVERLAY_LABELS[t]}
+      </button>
+    ));
+  const colourButtons = OVERLAY_COLORS.map((c) => (
+    <button
+      key={c}
+      type="button"
+      aria-label={`Colour ${c}`}
+      onClick={() => {
+        setColor(c);
+        if (pickedOverlay && pickedOverlay.type !== "blur" && pickedOverlay.type !== "highlight") updateOverlay({ color: c } as Partial<Overlay>);
+      }}
+      className={`size-5 rounded-full border-2 border-surface ${color === c ? "ring-2 ring-text" : "ring-1 ring-line"}`}
+      style={{ background: c }}
+    />
+  ));
+
   const blurs = frame ? shown.filter((o): o is Extract<Overlay, { type: "blur" }> => o.type === "blur") : [];
 
   return (
@@ -866,35 +897,11 @@ export function VideoEditor({
 
       <div className="flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 flex-col">
-          {/* Drawing tools */}
-          <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-line px-3 py-2 sm:px-5">
-            {(["blur", "arrow", "box", "highlight", "text"] as const).map((t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => setTool((cur) => (cur === t ? null : t))}
-                aria-pressed={tool === t}
-                className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold transition-colors ${tool === t ? "bg-text text-canvas" : "text-muted hover:bg-sunken hover:text-text"}`}
-              >
-                {icons[t]}
-                {OVERLAY_LABELS[t]}
-              </button>
-            ))}
+          {/* Tools above the video on small screens; in the side panel on large ones */}
+          <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-line px-3 py-2 lg:hidden">
+            {toolButtons("row")}
             <span className="mx-2 h-5 w-px bg-line" />
-            {OVERLAY_COLORS.map((c) => (
-              <button
-                key={c}
-                type="button"
-                aria-label={`Colour ${c}`}
-                onClick={() => {
-                  setColor(c);
-                  if (pickedOverlay && pickedOverlay.type !== "blur" && pickedOverlay.type !== "highlight") updateOverlay({ color: c } as Partial<Overlay>);
-                }}
-                className={`size-5 rounded-full border-2 border-surface ${color === c ? "ring-2 ring-text" : "ring-1 ring-line"}`}
-                style={{ background: c }}
-              />
-            ))}
-            {tool && <span className="ml-3 text-sm text-muted">{tool === "text" ? "Click on the video to add text." : "Drag on the video to draw."}</span>}
+            {colourButtons}
           </div>
 
           {/* The picture, as big as the window allows */}
@@ -947,6 +954,11 @@ export function VideoEditor({
                 style={{ left: h.x, top: h.y, cursor: h.cursor }}
               />
             ))}
+            {tool && !notice && (
+              <div className="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-full bg-black/70 px-3 py-1 text-xs font-semibold text-white">
+                {tool === "text" ? "Click to add text" : "Drag to draw"}
+              </div>
+            )}
             {notice && <div className="absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-full bg-text px-4 py-1.5 text-sm font-semibold text-canvas shadow">{notice}</div>}
           </div>
 
@@ -992,7 +1004,7 @@ export function VideoEditor({
                 Mute
               </button>
             )}
-            <button type="button" onClick={setCover} disabled={saving} className={buttonClass("secondary", "sm", "disabled:opacity-40")}>
+            <button type="button" onClick={setCover} disabled={saving} className={buttonClass("secondary", "sm", "disabled:opacity-40 lg:hidden")}>
               Use frame as cover
             </button>
           </div>
@@ -1122,15 +1134,29 @@ export function VideoEditor({
           </div>
         </div>
 
-        {/* Side panel: what's picked, or the summary */}
-        <aside className="hidden w-72 shrink-0 space-y-5 overflow-y-auto border-l border-line p-4 lg:block">
-          {pickedOverlay ? (
-            <div className="space-y-3">
-              <p className="text-sm font-semibold">{pickedOverlay.type === "blur" ? "Hide box" : OVERLAY_LABELS[pickedOverlay.type]}</p>
-              <p className="text-sm text-muted">
-                Shows {clock(pickedOverlay.start)} – {clock(pickedOverlay.end)}. Drag its bar on the timeline to change when; drag it on the video to move it.
-              </p>
-              {pickedOverlay.type === "text" && (
+        {/* Side panel: tools, what's picked, length and cover */}
+        <aside className="hidden w-64 shrink-0 flex-col gap-5 overflow-y-auto border-l border-line p-4 lg:flex">
+          <section>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Add</p>
+            <div className="grid grid-cols-3 gap-1.5">{toolButtons("grid")}</div>
+            <div className="mt-3 flex flex-wrap gap-2">{colourButtons}</div>
+          </section>
+
+          {(pickedOverlay || pickedPart) && (
+            <section className="space-y-3 border-t border-line pt-4">
+              <div className="flex items-baseline justify-between gap-2">
+                <p className="text-sm font-semibold">
+                  {pickedOverlay
+                    ? OVERLAY_LABELS[pickedOverlay.type]
+                    : picked?.kind === "cut"
+                      ? "Cut"
+                      : (MUTE_LABELS[(pickedPart as MutePart).track] ?? "Mute")}
+                </p>
+                <p className="font-mono text-xs tabular-nums text-muted">
+                  {clock((pickedOverlay ?? pickedPart)!.start)} – {clock((pickedOverlay ?? pickedPart)!.end)}
+                </p>
+              </div>
+              {pickedOverlay?.type === "text" && (
                 <>
                   <textarea
                     value={pickedOverlay.text}
@@ -1144,70 +1170,61 @@ export function VideoEditor({
                     aria-label="Text"
                     className="w-full rounded-lg border border-line bg-canvas px-3 py-2 text-sm outline-none focus:border-text"
                   />
-                  <label className="block text-sm text-muted">
-                    Size
-                    <input
-                      type="range"
-                      min={0.02}
-                      max={0.2}
-                      step={0.005}
-                      value={pickedOverlay.size}
-                      onChange={(e) => {
-                        const size = Number(e.target.value);
-                        live((x) => ({ ...x, overlays: x.overlays.map((o) => (o.id === pickedOverlay.id ? ({ ...o, size } as Overlay) : o)) }));
-                      }}
-                      onPointerUp={commit}
-                      className="mt-1 w-full"
-                    />
-                  </label>
+                  <input
+                    type="range"
+                    min={0.02}
+                    max={0.2}
+                    step={0.005}
+                    value={pickedOverlay.size}
+                    aria-label="Text size"
+                    onChange={(e) => {
+                      const size = Number(e.target.value);
+                      live((x) => ({ ...x, overlays: x.overlays.map((o) => (o.id === pickedOverlay.id ? ({ ...o, size } as Overlay) : o)) }));
+                    }}
+                    onPointerUp={commit}
+                    className="w-full accent-[var(--text)]"
+                  />
                 </>
               )}
-              {pickedOverlay.type === "highlight" && <p className="text-sm text-muted">Highlights are always yellow: <span className="inline-block size-3 rounded-sm align-middle" style={{ background: HIGHLIGHT }} /></p>}
-              <button type="button" onClick={removePicked} className={buttonClass("secondary", "sm", "text-[#dc2626]")}>
-                Delete
+              <button type="button" onClick={removePicked} className={buttonClass("secondary", "sm", "w-full text-[#dc2626]")}>
+                {pickedOverlay ? "Delete" : picked?.kind === "cut" ? "Put back" : "Unmute"}
               </button>
-            </div>
-          ) : pickedPart ? (
-            <div className="space-y-3">
-              <p className="text-sm font-semibold">{picked?.kind === "cut" ? "Cut" : (MUTE_LABELS[(pickedPart as MutePart).track] ?? "Mute")}</p>
-              <p className="text-sm text-muted">
-                {clock(pickedPart.start)} – {clock(pickedPart.end)} ({clock(pickedPart.end - pickedPart.start)}). Drag its sides on the timeline to make it longer or shorter, or its middle to move it.
+            </section>
+          )}
+
+          <section className="mt-auto space-y-3 border-t border-line pt-4">
+            <div className="flex items-baseline justify-between">
+              <p className="text-sm font-semibold">Length</p>
+              <p className="font-mono text-sm tabular-nums">
+                {videoChanged && <span className="mr-1.5 text-muted line-through">{clock(duration, false)}</span>}
+                {clock(newLength, false)}
               </p>
-              <button type="button" onClick={removePicked} className={buttonClass("secondary", "sm", "text-[#dc2626]")}>
-                {picked?.kind === "cut" ? "Put this part back" : "Unmute"}
+            </div>
+            <div>
+              <p className="mb-2 text-sm font-semibold">Cover</p>
+              <div className="aspect-video w-full overflow-hidden rounded-lg bg-sunken">
+                {(coverImage || !posterBroken) && (
+                  // eslint-disable-next-line @next/next/no-img-element -- a frame from the video, or its saved cover
+                  <img src={coverImage ?? poster} alt="" className="size-full object-cover"
+                    onError={() => setPosterBroken(true)}
+                    ref={(el) => {
+                      // A failed load can happen before the page is interactive.
+                      if (el && !coverImage && el.complete && !el.naturalWidth) setPosterBroken(true);
+                    }}
+                  />
+                )}
+              </div>
+              <button type="button" onClick={setCover} disabled={saving} className={buttonClass("secondary", "sm", "mt-2 w-full disabled:opacity-40")}>
+                Use this frame
               </button>
             </div>
-          ) : (
-            <>
-              <div>
-                <p className="text-sm font-semibold">Length</p>
-                <p className="mt-1 font-mono text-2xl tabular-nums">{clock(newLength, false)}</p>
-                <p className="text-sm text-muted">{videoChanged ? `was ${clock(duration, false)}, ${clock(duration - newLength, false)} removed` : "Nothing removed yet"}</p>
-              </div>
-              <div>
-                <p className="text-sm font-semibold">Cover</p>
-                {/* eslint-disable-next-line @next/next/no-img-element -- a frame from the video, or its saved cover */}
-                <img src={coverImage ?? poster} alt="" className="mt-2 aspect-video w-full rounded-lg bg-sunken object-cover" onError={(e) => (e.currentTarget.style.visibility = "hidden")} />
-                <p className="mt-2 text-sm text-muted">{edit.cover !== null ? `From ${clock(edit.cover)}.` : "Pause on a frame and press “Use frame as cover”."}</p>
-              </div>
-              <div className="text-sm text-muted">
-                <p className="font-semibold text-text">How to edit</p>
-                <ul className="mt-1.5 list-disc space-y-1 pl-4">
-                  <li>Drag the yellow handles to trim the start and end.</li>
-                  <li>Cut and Mute add 3 seconds at the playhead. Drag their sides to change them; Delete removes them.</li>
-                  <li>Hide blurs part of the screen. Arrow, Box, Highlight and Text add notes. Each shows for a part of the timeline.</li>
-                  <li>Press and drag on the timeline to move through the video.</li>
-                </ul>
-              </div>
-            </>
-          )}
-          {trackMutes && <p className="rounded-lg bg-sunken p-3 text-sm text-muted">The preview plays the original sound. Muted voice or tab sound is applied when you save.</p>}
-          {locked && (
-            <div className="rounded-lg border border-line p-3 text-sm">
-              <p className="font-semibold">Saving edits is on the paid plan</p>
-              <p className="mt-1 text-muted">Try the tools here; saving offers the upgrade.</p>
-            </div>
-          )}
+            {trackMutes && <p className="text-xs text-muted">Muted voice or tab sound plays once saved.</p>}
+            {locked && (
+              <button type="button" onClick={() => openUpgrade("editor")} className={buttonClass("secondary", "sm", "w-full")}>
+                Saving is on the paid plan
+              </button>
+            )}
+          </section>
         </aside>
       </div>
 
