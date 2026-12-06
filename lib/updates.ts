@@ -10,6 +10,7 @@ export const WORKER_RELEASES: Record<number, string> = {
   5: "Recent and Watch later: find videos you watched or saved for later.",
   6: "Use your photo instead of your camera when recording.",
   7: "Team members: invite your team to record into your library, each with their own account. Live notifications: see who watched, commented on or reacted to your videos, the moment it happens.",
+  8: "Replies: answer any comment on your videos, in threads.",
 };
 
 /**
@@ -17,7 +18,7 @@ export const WORKER_RELEASES: Record<number, string> = {
  * for it). "free": something every account gets (fixes, recording). "required": the site needs it,
  * so everyone is asked. For now free accounts never see the box; this is here so that can be built.
  */
-export const RELEASE_FOR: Record<number, "paid" | "free" | "required"> = { 2: "paid", 3: "paid", 4: "paid", 5: "paid", 6: "paid", 7: "paid" };
+export const RELEASE_FOR: Record<number, "paid" | "free" | "required"> = { 2: "paid", 3: "paid", 4: "paid", 5: "paid", 6: "paid", 7: "paid", 8: "paid" };
 
 /** Whether this account's purchase includes a given Worker version. */
 export function includesVersion(access: Access, version = WORKER_VERSION) {

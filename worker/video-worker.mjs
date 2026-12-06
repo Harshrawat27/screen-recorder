@@ -61,7 +61,7 @@
 // endpoints are only called by the Showthrough website, which checks who is signed in and
 // passes their name along. Viewers never talk to these endpoints directly.
 
-const VERSION = 7;
+const VERSION = 8;
 const VIDEO_ID = /^[a-z0-9]{8,64}$/;
 const EMOJIS = ["👍", "❤️", "😂", "🎉", "😮", "🔥"];
 const FILE = /^videos\/[a-z0-9]{8,64}\/[A-Za-z0-9._-]{1,100}$/;
@@ -192,6 +192,9 @@ function ensureSchema(env) {
     .then(() => env.DB.prepare("alter table videos add column visibility text").run().catch(() => {}))
     .then(() => env.DB.prepare("alter table videos add column shared_with text").run().catch(() => {}))
     .then(() => env.DB.prepare("create index if not exists videos_folder on videos (folder_id)").run())
+    // Version 8: replies. A reply points at the comment it sits under (always a top-level one).
+    .then(() => env.DB.prepare("alter table comments add column parent_id text").run().catch(() => {}))
+    .then(() => env.DB.prepare("create index if not exists comments_parent on comments (parent_id)").run())
     // Version 7: "first view" notifications are only for videos recorded from now on.
     .then(() => env.DB.prepare("insert or ignore into settings (key, value) values ('notify_since', ?)").bind(String(Date.now())).run())
     .then(() =>
@@ -219,6 +222,7 @@ function commentRow(row) {
     body: row.body,
     atSec: row.at_sec,
     createdAt: row.created_at,
+    parentId: row.parent_id ?? null,
   };
 }
 
@@ -241,6 +245,15 @@ async function addComment(env, videoId, input) {
   const user = input.user ?? {};
   if (!body || !user.id) return null;
   await ensureSchema(env);
+  // A reply (version 8). Replying to a reply puts it under the same top-level comment, and
+  // whoever wrote the comment being answered hears about it.
+  let parent = null;
+  if (input.parentId) {
+    parent = await env.DB.prepare("select id, user_id, parent_id from comments where id = ? and video_id = ?")
+      .bind(clean(input.parentId, 64), videoId)
+      .first();
+    if (!parent) return "no_parent";
+  }
   const row = {
     id: crypto.randomUUID(),
     video_id: videoId,
@@ -248,21 +261,30 @@ async function addComment(env, videoId, input) {
     user_name: clean(user.name, 100) || "Someone",
     user_image: user.image ? clean(user.image, 500) : null,
     body,
-    at_sec: seconds(input.atSec),
+    at_sec: parent ? null : seconds(input.atSec),
     created_at: Date.now(),
+    parent_id: parent ? parent.parent_id || parent.id : null,
   };
   await env.DB.prepare(
-    "insert into comments (id, video_id, user_id, user_name, user_image, body, at_sec, created_at) values (?, ?, ?, ?, ?, ?, ?, ?)",
+    "insert into comments (id, video_id, user_id, user_name, user_image, body, at_sec, created_at, parent_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
   )
-    .bind(row.id, row.video_id, row.user_id, row.user_name, row.user_image, row.body, row.at_sec, row.created_at)
+    .bind(row.id, row.video_id, row.user_id, row.user_name, row.user_image, row.body, row.at_sec, row.created_at, row.parent_id)
     .run();
-  await notify(env, videoId, input.ownerId, {
-    kind: "comment",
+  const note = {
     refId: row.id,
     actor: { id: row.user_id, name: row.user_name, image: row.user_image },
     body: row.body.slice(0, 280),
     atSec: row.at_sec,
-  }).catch((err) => console.error("Could not save notification", err));
+  };
+  const told = await notify(env, videoId, input.ownerId, { ...note, kind: "comment" }).catch((err) => {
+    console.error("Could not save notification", err);
+    return null;
+  });
+  if (parent && parent.user_id !== told) {
+    await notify(env, videoId, input.ownerId, { ...note, kind: "reply" }, parent.user_id).catch((err) =>
+      console.error("Could not save notification", err),
+    );
+  }
   return commentRow(row);
 }
 
@@ -272,7 +294,10 @@ async function deleteComment(env, videoId, commentId, input) {
   if (!row) return "not_found";
   // The video owner can delete any comment; anyone else only their own.
   if (!input.isOwner && row.user_id !== input.userId) return "forbidden";
+  // Deleting a comment takes its replies (and their notifications) with it.
   await env.DB.batch([
+    env.DB.prepare("delete from notifications where ref_id in (select id from comments where parent_id = ?)").bind(commentId),
+    env.DB.prepare("delete from comments where parent_id = ?").bind(commentId),
     env.DB.prepare("delete from comments where id = ?").bind(commentId),
     env.DB.prepare("delete from notifications where ref_id = ?").bind(commentId),
   ]);
@@ -304,10 +329,11 @@ const REACTION_QUIET_MS = 10 * 60 * 1000; // the same person's same emoji on a v
  * account owner (whose id the website passes as ownerId). Nobody is notified about their own
  * comments and reactions.
  */
-async function notify(env, videoId, ownerId, note) {
+async function notify(env, videoId, ownerId, note, to = null) {
   const video = await env.DB.prepare("select recorded_by, title from videos where id = ?").bind(videoId).first();
-  const recipient = video?.recorded_by || (USER_ID.test(String(ownerId || "")) ? ownerId : "");
-  if (!recipient || recipient === note.actor.id) return;
+  // `to`: someone else to tell (version 8: whoever wrote the comment being replied to).
+  const recipient = to || video?.recorded_by || (USER_ID.test(String(ownerId || "")) ? ownerId : "");
+  if (!recipient || recipient === note.actor.id) return recipient || null;
   const now = Date.now();
   // A teammate's "watched" is sent once per video, and "first view" once ever.
   if (note.kind === "watched" || note.kind === "first_view") {
@@ -365,6 +391,7 @@ async function notify(env, videoId, ownerId, note) {
       read: false,
     },
   }).catch((err) => console.error("Could not push notification", err));
+  return recipient;
 }
 
 // ---- Live notifications (version 7) --------------------------------------------------------
@@ -1070,6 +1097,7 @@ async function handleSocial(request, env, path) {
   if (parts.length === 1 && method === "GET") return json(await social(env, videoId));
   if (parts[1] === "comments" && parts.length === 2 && method === "POST") {
     const comment = await addComment(env, videoId, input);
+    if (comment === "no_parent") return json({ error: "no_parent" }, 404);
     return comment ? json({ comment }) : json({ error: "empty" }, 400);
   }
   if (parts[1] === "comments" && parts.length === 3 && method === "DELETE") {

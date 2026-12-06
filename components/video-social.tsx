@@ -34,6 +34,8 @@ type Comment = {
   body: string;
   atSec: number | null;
   createdAt: number;
+  /** A reply: the top-level comment it sits under. */
+  parentId?: string | null;
   mine: boolean;
   canDelete: boolean;
 };
@@ -46,6 +48,8 @@ type Social =
       enabled: true;
       /** The sender is on the free plan: they see the panel, and using it offers the upgrade. */
       locked?: boolean;
+      /** The sender's backend can keep replies (version 8). */
+      replies?: boolean;
       isOwner: boolean;
       me: Me | null;
       views: number;
@@ -55,7 +59,7 @@ type Social =
     }
   | { enabled: false; reason: string; isOwner?: boolean; me?: Me | null };
 type Pending =
-  | { type: "comment"; body: string; atSec: number | null }
+  | { type: "comment"; body: string; atSec: number | null; parentId?: string | null }
   | { type: "react"; emoji: string; atSec: number | null };
 
 const REFRESH_MS = 20_000;
@@ -94,7 +98,7 @@ function ago(ms: number) {
 const plural = (n: number, word: string) =>
   `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
 
-function Face({ name, image }: { name: string; image: string | null }) {
+function Face({ name, image, small = false }: { name: string; image: string | null; small?: boolean }) {
   if (image) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
@@ -102,17 +106,31 @@ function Face({ name, image }: { name: string; image: string | null }) {
         src={image}
         alt=""
         referrerPolicy="no-referrer"
-        className="size-8 shrink-0 rounded-full object-cover"
+        className={`${small ? "size-6" : "size-8"} shrink-0 rounded-full object-cover`}
       />
     );
   }
   return (
     <span
       aria-hidden
-      className="grid size-8 shrink-0 place-items-center rounded-full bg-sunken text-[13px] font-bold"
+      className={`grid ${small ? "size-6 text-[11px]" : "size-8 text-[13px]"} shrink-0 place-items-center rounded-full bg-sunken font-bold`}
     >
       {name.trim().charAt(0).toUpperCase() || "?"}
     </span>
+  );
+}
+
+/** A comment's text. A reply that starts with "@Name" shows the name highlighted. */
+function CommentBody({ text, names }: { text: string; names: string[] }) {
+  const name = text.startsWith("@")
+    ? names.filter((n) => text.startsWith(`@${n}`)).sort((a, b) => b.length - a.length)[0]
+    : undefined;
+  if (!name) return <>{text}</>;
+  return (
+    <>
+      <span className="font-semibold text-brand-ink">@{name}</span>
+      {text.slice(name.length + 1)}
+    </>
   );
 }
 
@@ -223,6 +241,12 @@ export function VideoSocial({
   }, [draft]);
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState("");
+  // Replies: which threads are open, and the reply being written (under `thread`, answering `to`).
+  const [open, setOpen] = useState<Set<string>>(() => new Set());
+  const [reply, setReply] = useState<{ thread: string; to: string; text: string } | null>(null);
+  const [replyPosting, setReplyPosting] = useState(false);
+  const [replyError, setReplyError] = useState("");
+  const openThread = (thread: string) => setOpen((o) => (o.has(thread) ? o : new Set(o).add(thread)));
   const [signInOpen, setSignInOpen] = useState(false);
   const [burst, setBurst] = useState<{ emoji: string; key: number } | null>(
     null,
@@ -231,12 +255,24 @@ export function VideoSocial({
   // The comment list scrolls on its own; after posting, bring the new comment into view.
   const listRef = useRef<HTMLOListElement | null>(null);
   const scrollToComment = useRef<string | null>(null);
+  // A comment to bring into view and flash, once it's on screen (a reply may be in a closed thread).
+  const flashComment = useRef<string | null>(null);
   useEffect(() => {
+    if (!listRef.current) return;
     const id = scrollToComment.current;
-    if (!id || !listRef.current) return;
-    scrollToComment.current = null;
-    const el = listRef.current.querySelector<HTMLElement>(`[data-comment="${CSS.escape(id)}"]`);
-    el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    if (id) {
+      scrollToComment.current = null;
+      const el = listRef.current.querySelector<HTMLElement>(`[data-comment="${CSS.escape(id)}"]`);
+      el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+    const flash = flashComment.current;
+    const target = flash ? listRef.current.querySelector<HTMLElement>(`[data-comment="${CSS.escape(flash)}"]`) : null;
+    if (target) {
+      flashComment.current = null;
+      target.scrollIntoView({ block: "center", behavior: "smooth" });
+      target.classList.add("comment-flash");
+      window.setTimeout(() => target.classList.remove("comment-flash"), 2600);
+    }
   });
   const resumed = useRef(false);
 
@@ -264,17 +300,20 @@ export function VideoSocial({
     };
   }, [load]);
 
-  // Opened from a notification (?c=<comment id>): bring that comment into view and flash it once.
+  // Opened from a notification (?c=<comment id>): bring that comment into view and flash it once,
+  // opening its thread first if it's a reply.
   const linked = useRef(false);
   useEffect(() => {
-    if (linked.current || !social?.enabled || !listRef.current) return;
+    if (linked.current || !social?.enabled) return;
     linked.current = true;
     const id = new URLSearchParams(window.location.search).get("c");
-    const el = id ? listRef.current.querySelector<HTMLElement>(`[data-comment="${CSS.escape(id)}"]`) : null;
-    if (!el) return;
-    el.scrollIntoView({ block: "center", behavior: "smooth" });
-    el.classList.add("comment-flash");
-    window.setTimeout(() => el.classList.remove("comment-flash"), 2600);
+    const target = id ? social.comments.find((c) => c.id === id) : undefined;
+    if (!target) return;
+    flashComment.current = target.id;
+    const thread = target.parentId;
+    // Deferred, so the thread opens after this render.
+    const timer = window.setTimeout(() => (thread ? openThread(thread) : setOpen((o) => new Set(o))), 0);
+    return () => window.clearTimeout(timer);
   }, [social]);
 
   // A screenshot counts as viewed when the page opens; it has no moments to pin comments to.
@@ -344,7 +383,7 @@ export function VideoSocial({
       headers: { "content-type": "application/json" },
       body: JSON.stringify(
         action.type === "comment"
-          ? { action: "comment", body: action.body, atSec: action.atSec }
+          ? { action: "comment", body: action.body, atSec: action.atSec, parentId: action.parentId ?? null }
           : { action: "react", emoji: action.emoji, atSec: action.atSec },
       ),
     });
@@ -359,6 +398,7 @@ export function VideoSocial({
       setSocial((s) =>
         s && s.enabled ? { ...s, comments: [...s.comments, comment] } : s,
       );
+      if (comment.parentId) openThread(comment.parentId);
       scrollToComment.current = comment.id;
     }
     return true;
@@ -404,7 +444,7 @@ export function VideoSocial({
       if (action.type === "react") react(action.emoji, action.atSec);
       else
         send(action).catch(() =>
-          setError("Your comment didn't post. Try again."),
+          setError(action.parentId ? "Your reply didn't post. Try again." : "Your comment didn't post. Try again."),
         );
     }, 0);
     return () => window.clearTimeout(id);
@@ -472,7 +512,7 @@ export function VideoSocial({
   async function remove(commentId: string) {
     setSocial((s) =>
       s && s.enabled
-        ? { ...s, comments: s.comments.filter((c) => c.id !== commentId) }
+        ? { ...s, comments: s.comments.filter((c) => c.id !== commentId && c.parentId !== commentId) }
         : s,
     );
     await fetch(api, {
@@ -483,10 +523,48 @@ export function VideoSocial({
     load();
   }
 
+  /** Opens the reply box under a thread. Answering a reply starts it with "@Name ". */
+  function startReply(thread: string, to: Comment) {
+    if (social?.enabled && social.locked) return openUpgrade("comments");
+    openThread(thread);
+    setReplyError("");
+    setReply({ thread, to: to.id, text: to.id === thread || to.mine ? "" : `@${to.name} ` });
+  }
+
+  async function submitReply() {
+    if (!reply || replyPosting || !social?.enabled) return;
+    const body = reply.text.trim();
+    if (!body) return;
+    const action: Pending = { type: "comment", body, atSec: null, parentId: reply.to };
+    if (!social.me) {
+      sessionStorage.setItem(pendingKey, JSON.stringify(action));
+      setSignInOpen(true);
+      return;
+    }
+    setReplyPosting(true);
+    setReplyError("");
+    try {
+      if (await send(action)) setReply(null);
+    } catch {
+      setReplyError("Couldn't post your reply. Try again.");
+    } finally {
+      setReplyPosting(false);
+    }
+  }
+
   const enabled = social?.enabled === true ? social : null;
+  // Replies under each top-level comment, oldest first.
+  const repliesOf = new Map<string, Comment[]>();
+  for (const c of enabled?.comments ?? []) {
+    if (!c.parentId) continue;
+    const list = repliesOf.get(c.parentId) ?? [];
+    list.push(c);
+    repliesOf.set(c.parentId, list);
+  }
+  for (const list of repliesOf.values()) list.sort((a, b) => a.createdAt - b.createdAt);
   // Comments in the order they happen in the video; general comments (no time) after.
   const comments = enabled
-    ? [...enabled.comments].sort(
+    ? enabled.comments.filter((c) => !c.parentId).sort(
         (a, b) =>
           (a.atSec ?? Infinity) - (b.atSec ?? Infinity) ||
           a.createdAt - b.createdAt,
@@ -704,40 +782,135 @@ export function VideoSocial({
                 );
               }
               const c = entry.item;
-              return (
-              <li key={c.id} data-comment={c.id} className="group flex gap-3">
-                <Face name={c.name} image={c.image} />
-                <div className="min-w-0 flex-1">
-                  <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
-                    <span className="font-semibold">{c.name}</span>
-                    <span className="text-xs text-faint">
-                      {ago(c.createdAt)}
-                    </span>
-                  </p>
-                  <p className="mt-1 whitespace-pre-wrap break-words text-[15px] leading-relaxed">
-                    {c.atSec !== null && (
-                      <button
-                        type="button"
-                        onClick={() => seek(c.atSec as number)}
-                        className="tabular mr-1.5 rounded-md bg-sunken px-1.5 py-0.5 text-[13px] font-semibold text-text hover:bg-line"
-                        title="Jump to this moment"
-                      >
-                        {clock(c.atSec)}
-                      </button>
-                    )}
-                    {c.body}
-                  </p>
-                  {c.canDelete && (
-                    <button
-                      type="button"
-                      onClick={() => remove(c.id)}
-                      className="mt-1 text-xs font-medium text-faint opacity-0 transition-opacity hover:text-danger focus-visible:opacity-100 group-hover:opacity-100"
-                    >
-                      Delete
-                    </button>
-                  )}
+              const replies = repliesOf.get(c.id) ?? [];
+              const threadOpen = open.has(c.id);
+              const names = [c.name, ...replies.map((r) => r.name)];
+              const row = (item: Comment, isReply: boolean) => (
+                <div key={item.id} data-comment={item.id} className={`group flex ${isReply ? "gap-2.5" : "gap-3"} rounded-lg`}>
+                  <Face name={item.name} image={item.image} small={isReply} />
+                  <div className="min-w-0 flex-1">
+                    <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
+                      <span className="font-semibold">{item.name}</span>
+                      <span className="text-xs text-faint">{ago(item.createdAt)}</span>
+                    </p>
+                    <p className={`mt-1 whitespace-pre-wrap break-words leading-relaxed ${isReply ? "text-[14px]" : "text-[15px]"}`}>
+                      {item.atSec !== null && (
+                        <button
+                          type="button"
+                          onClick={() => seek(item.atSec as number)}
+                          className="tabular mr-1.5 rounded-md bg-sunken px-1.5 py-0.5 text-[13px] font-semibold text-text hover:bg-line"
+                          title="Jump to this moment"
+                        >
+                          {clock(item.atSec)}
+                        </button>
+                      )}
+                      <CommentBody text={item.body} names={names} />
+                    </p>
+                    <div className="mt-1 flex items-center gap-3 text-xs font-medium">
+                      {enabled.replies && (
+                        <button type="button" onClick={() => startReply(c.id, item)} className="text-muted hover:text-text">
+                          Reply
+                        </button>
+                      )}
+                      {item.canDelete && (
+                        <button
+                          type="button"
+                          onClick={() => remove(item.id)}
+                          className="text-faint opacity-0 transition-opacity hover:text-danger focus-visible:opacity-100 group-hover:opacity-100"
+                        >
+                          Delete
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 </div>
-              </li>
+              );
+              return (
+                <li key={c.id}>
+                  {row(c, false)}
+                  {(replies.length > 0 || reply?.thread === c.id) && (
+                    <div className="ml-11 mt-2">
+                      {replies.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setOpen((o) => {
+                              const next = new Set(o);
+                              if (next.has(c.id)) next.delete(c.id);
+                              else next.add(c.id);
+                              return next;
+                            })
+                          }
+                          aria-expanded={threadOpen}
+                          className="-ml-2 inline-flex h-7 items-center gap-1.5 rounded-full px-2 text-[13px] font-semibold text-brand-ink hover:bg-sunken"
+                        >
+                          <svg viewBox="0 0 16 16" aria-hidden className={`size-3.5 transition-transform ${threadOpen ? "rotate-180" : ""}`}>
+                            <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                          {threadOpen ? "Hide replies" : `${replies.length} ${replies.length === 1 ? "reply" : "replies"}`}
+                        </button>
+                      )}
+                      {threadOpen && replies.length > 0 && (
+                        <div className="mt-2 space-y-4">{replies.map((r) => row(r, true))}</div>
+                      )}
+                      {reply?.thread === c.id && (
+                        <form
+                          className={`flex gap-2.5 ${replies.length > 0 ? "mt-3" : ""}`}
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            submitReply();
+                          }}
+                        >
+                          {enabled.me ? <Face name={enabled.me.name} image={enabled.me.image} small /> : <span aria-hidden className="size-6 shrink-0 rounded-full bg-sunken" />}
+                          <div className="min-w-0 flex-1">
+                            <textarea
+                              autoFocus
+                              value={reply.text}
+                              onChange={(e) => setReply({ ...reply, text: e.target.value })}
+                              onFocus={(e) => {
+                                const end = e.target.value.length;
+                                e.target.setSelectionRange(end, end);
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === "Escape") setReply(null);
+                                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                                  e.preventDefault();
+                                  submitReply();
+                                }
+                              }}
+                              rows={2}
+                              maxLength={2000}
+                              placeholder={`Reply to ${(enabled.comments.find((x) => x.id === reply.to) ?? c).name}…`}
+                              aria-label="Write a reply"
+                              className="block w-full resize-none rounded-[12px] border border-line bg-canvas px-3 py-2 text-[14px] outline-none! transition-colors placeholder:text-faint focus:border-text/40"
+                            />
+                            <div className="mt-2 flex items-center justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setReply(null)}
+                                className="inline-flex h-7 items-center rounded-full px-3 text-[13px] font-semibold text-muted hover:bg-sunken hover:text-text"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="submit"
+                                disabled={!reply.text.trim() || replyPosting}
+                                className="btn-primary inline-flex h-7 items-center rounded-full bg-text px-3 text-[13px] font-semibold text-canvas transition-colors hover:bg-text/85 disabled:opacity-40"
+                              >
+                                {replyPosting ? "Replying…" : "Reply"}
+                              </button>
+                            </div>
+                            {replyError && (
+                              <p role="alert" className="mt-1.5 text-sm text-danger">
+                                {replyError}
+                              </p>
+                            )}
+                          </div>
+                        </form>
+                      )}
+                    </div>
+                  )}
+                </li>
               );
             })}
           </ol>

@@ -22,7 +22,19 @@ const VIEW_WINDOW_SECONDS = 30 * 60; // the same browser counts once per half ho
 
 type Params = { params: Promise<{ space: string; id: string }> };
 
-type WorkerComment = { id: string; userId: string; name: string; image: string | null; body: string; atSec: number | null; createdAt: number };
+type WorkerComment = {
+  id: string;
+  userId: string;
+  name: string;
+  image: string | null;
+  body: string;
+  atSec: number | null;
+  createdAt: number;
+  /** Version 8: the top-level comment this one replies to. */
+  parentId?: string | null;
+};
+// Replies arrived with version 8 of the Worker.
+const REPLIES_VERSION = 8;
 type WorkerSocial = { comments: WorkerComment[]; reactions: { emoji: string; userId: string; atSec: number | null }[]; views: number };
 
 async function workerCall<T>(ws: Workspace, path: string, init?: { method?: string; body?: unknown }): Promise<{ ok: boolean; status: number; data: T | null }> {
@@ -78,6 +90,7 @@ async function moments(data: WorkerSocial, meId: string | null) {
 
 /** What a viewer sees. Other people's account ids are never sent to the browser. */
 function shape(data: WorkerSocial, meId: string | null, isOwner: boolean) {
+  const ids = new Set(data.comments.map((c) => c.id));
   const counts: Record<string, number> = Object.fromEntries(EMOJIS.map((e) => [e, 0]));
   const mine = new Set<string>();
   for (const r of data.reactions) {
@@ -93,6 +106,8 @@ function shape(data: WorkerSocial, meId: string | null, isOwner: boolean) {
       body: c.body,
       atSec: c.atSec,
       createdAt: c.createdAt,
+      // A reply whose comment is gone (shouldn't happen: they're deleted together) shows on its own.
+      parentId: c.parentId && ids.has(c.parentId) ? c.parentId : null,
       mine: Boolean(meId && c.userId === meId),
       canDelete: isOwner || Boolean(meId && c.userId === meId),
     })),
@@ -120,6 +135,7 @@ export async function GET(_request: Request, { params }: Params) {
   return NextResponse.json({
     enabled: true,
     locked,
+    replies: ws.worker_version >= REPLIES_VERSION,
     isOwner,
     me,
     ...shape(res.data, me?.id ?? null, isOwner),
@@ -141,6 +157,7 @@ export async function POST(request: Request, { params }: Params) {
     atSec?: number | null;
     emoji?: string;
     commentId?: string;
+    parentId?: string | null;
   };
   const session = await getSession();
 
@@ -186,14 +203,29 @@ export async function POST(request: Request, { params }: Params) {
     const body = String(input.body ?? "").trim();
     if (!body) return NextResponse.json({ error: "empty" }, { status: 400 });
     if (body.length > 2000) return NextResponse.json({ error: "too_long" }, { status: 400 });
+    const parentId = input.parentId ?? null;
+    if (parentId !== null && !/^[0-9a-f-]{36}$/.test(parentId)) return NextResponse.json({ error: "bad_id" }, { status: 400 });
+    // An older Worker would post a reply as a new comment: refuse instead.
+    if (parentId && ws.worker_version < REPLIES_VERSION) return NextResponse.json({ error: "update" }, { status: 409 });
     const res = await workerCall<{ comment: WorkerComment }>(ws, `${id}/comments`, {
       method: "POST",
-      body: { body, atSec: typeof input.atSec === "number" ? input.atSec : null, user: me, ownerId: ws.owner_id },
+      body: { body, atSec: parentId ? null : typeof input.atSec === "number" ? input.atSec : null, parentId, user: me, ownerId: ws.owner_id },
     });
+    if (res.status === 404) return NextResponse.json({ error: "no_parent" }, { status: 404 });
     if (!res.ok || !res.data) return NextResponse.json({ error: "failed" }, { status: 502 });
     const c = res.data.comment;
     return NextResponse.json({
-      comment: { id: c.id, name: c.name, image: c.image, body: c.body, atSec: c.atSec, createdAt: c.createdAt, mine: true, canDelete: true },
+      comment: {
+        id: c.id,
+        name: c.name,
+        image: c.image,
+        body: c.body,
+        atSec: c.atSec,
+        createdAt: c.createdAt,
+        parentId: c.parentId ?? null,
+        mine: true,
+        canDelete: true,
+      },
     });
   }
 

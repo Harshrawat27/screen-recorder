@@ -14,7 +14,7 @@ import { openUpgrade } from '@/components/upgrade';
 
 type Item = {
   id: string;
-  kind: 'comment' | 'reaction' | 'watched' | 'first_view';
+  kind: 'comment' | 'reply' | 'reaction' | 'watched' | 'first_view';
   videoTitle: string | null;
   actor: { name: string; image: string | null };
   body: string | null;
@@ -34,7 +34,7 @@ const MAX_ITEMS = 50;
 // The tabs in the bell. Views covers both "Rahul watched" and "got its first view".
 const TABS = [
   { key: 'all', label: 'All', kinds: null },
-  { key: 'comments', label: 'Comments', kinds: ['comment'] },
+  { key: 'comments', label: 'Comments', kinds: ['comment', 'reply'] },
   { key: 'reactions', label: 'Reactions', kinds: ['reaction'] },
   { key: 'views', label: 'Views', kinds: ['watched', 'first_view'] },
 ] as const;
@@ -326,11 +326,11 @@ export function NotificationBell() {
                         ) : (
                           <p>
                             <span className='font-semibold'>{n.actor.name}</span>{' '}
-                            {n.kind === 'comment' ? 'commented on' : n.kind === 'watched' ? 'watched' : <>reacted {n.emoji} to</>}{' '}
+                            {n.kind === 'comment' ? 'commented on' : n.kind === 'reply' ? 'replied to your comment on' : n.kind === 'watched' ? 'watched' : <>reacted {n.emoji} to</>}{' '}
                             <span className='font-semibold'>{n.videoTitle || 'your video'}</span>
                           </p>
                         )}
-                        {n.kind === 'comment' && n.body && (
+                        {(n.kind === 'comment' || n.kind === 'reply') && n.body && (
                           <p className='mt-1 line-clamp-2 text-muted'>“{n.body}”</p>
                         )}
                         <p className='mt-1 text-xs text-faint'>

@@ -24,7 +24,7 @@ function liveUrl(workerUrl: string, uploadKey: string, userId: string) {
 
 type Item = {
   id: string;
-  kind: "comment" | "reaction";
+  kind: "comment" | "reply" | "reaction" | "watched" | "first_view";
   videoId: string;
   videoTitle: string | null;
   commentId: string | null;
