@@ -69,6 +69,8 @@ export function Player({
   belowVideo,
   bare = false,
   fill = false,
+  captions = null,
+  captionsLanguage = null,
 }: {
   src?: string;
   metaUrl?: string;
@@ -84,6 +86,9 @@ export function Player({
   bare?: boolean;
   /** Fill the whole window edge to edge, with no rounded corners (embeds). */
   fill?: boolean;
+  /** Captions (WebVTT) for the CC button. */
+  captions?: string | null;
+  captionsLanguage?: string | null;
 } = {}) {
   const hash = useSyncExternalStore(subscribeHash, () => window.location.hash, () => null);
   const src = srcProp ?? readSource(hash);
@@ -113,6 +118,40 @@ export function Player({
   }, [metaUrl]);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [status, setStatus] = useState<Status>("loading");
+  // The <video> is swapped for a message while there's a problem; captions go on the new one.
+  const broken = status === "missing" || status === "blocked" || status === "unsupported";
+  // Captions come from the sender's storage, another site: read them here and hand the player a
+  // local copy, so the browser shows them without the video itself needing CORS mode.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !captions) return;
+    let cancelled = false;
+    let objectUrl: string | null = null;
+    let track: HTMLTrackElement | null = null;
+    fetch(captions)
+      .then((res) => (res.ok ? res.text() : Promise.reject(new Error(`HTTP ${res.status}`))))
+      .then((text) => {
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(new Blob([text], { type: "text/vtt" }));
+        track = document.createElement("track");
+        track.kind = "captions";
+        track.src = objectUrl;
+        const lang = captionsLanguage || "en";
+        track.srclang = lang;
+        let label = "Captions";
+        try {
+          label = new Intl.DisplayNames([navigator.language || "en"], { type: "language" }).of(lang) ?? label;
+        } catch {}
+        track.label = label;
+        video.appendChild(track);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      track?.remove();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [captions, captionsLanguage, broken]);
   const [attempt, setAttempt] = useState(0);
   const [copied, setCopied] = useState(false);
 

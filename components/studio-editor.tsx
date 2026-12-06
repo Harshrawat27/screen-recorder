@@ -1,0 +1,1336 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { buttonClass } from "@/components/ui";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { PartBar, Waveform } from "@/components/video-editor";
+import "./studio-editor.css";
+import { type Size, type Sounds, type Step, OUTPUT, decodeSounds, exportMp4, exportToCloud, sizesFor } from "@/lib/studio/export";
+import {
+  type Corner,
+  type Edits,
+  type StudioRecording,
+  type Zoom,
+  autoZooms,
+  buildPaths,
+  defaultEdits,
+  keptLength,
+  keptRanges,
+  loadFromCloud,
+  loadFromExtension,
+  pathAt,
+  readInput,
+  shiftInput,
+} from "@/lib/studio/project";
+import { type Tracked, findCursorOffset, trackCursor } from "@/lib/studio/calibrate";
+import { BACKGROUNDS, drawFrame, screenRect } from "@/lib/studio/render";
+import type { Grant } from "@/lib/upload-video";
+
+// The Studio editor: recordings made in the extension's Studio mode (screen, camera and sound
+// apart, plus the mouse, clicks and typing). Auto zoom, the smooth cursor, the camera's place
+// and the background are set here; the finished video is made in the browser and either
+// downloaded as an MP4 or saved to the person's own Cloudflare.
+
+export type StudioSource = { kind: "local"; id: string; extensionId: string | null } | { kind: "cloud"; base: string; space: string; id: string };
+
+const BUCKETS = 1600; // slices of the sound row
+const NEW_PART = 3;
+const STEP_TEXT: Record<Step, string> = {
+  preparing: "Getting ready…",
+  rendering: "Making your video…",
+  uploading: "Uploading…",
+  sources: "Keeping the originals for later edits…",
+  finishing: "Finishing…",
+};
+
+function clock(seconds: number) {
+  const s = Math.max(0, seconds);
+  const m = Math.floor(s / 60);
+  return `${m}:${(s % 60).toFixed(1).padStart(4, "0")}`;
+}
+
+function Slider({ label, value, min, max, step, onChange, format }: { label: string; value: number; min: number; max: number; step: number; onChange: (v: number) => void; format?: (v: number) => string }) {
+  const share = ((value - min) / (max - min)) * 100;
+  return (
+    <label className="block">
+      <span className="flex items-baseline justify-between">
+        <span className="text-[13px] text-muted">{label}</span>
+        <span className="tabular text-[13px] font-semibold">{format ? format(value) : value}</span>
+      </span>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="studio-range mt-2 w-full"
+        style={{ "--fill": `${share}%` } as React.CSSProperties}
+      />
+    </label>
+  );
+}
+
+function Toggle({ label, on, onChange, disabled }: { label: string; on: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} disabled={disabled} onClick={() => onChange(!on)} className="flex w-full items-center justify-between py-0.5 text-[14px] disabled:opacity-40">
+      <span>{label}</span>
+      <span className={`relative h-[22px] w-[38px] shrink-0 rounded-full transition-colors ${on ? "bg-[#f35733]" : "bg-line-strong"}`}>
+        <span className={`absolute top-[3px] size-4 rounded-full bg-white shadow-sm transition-[left] ${on ? "left-[19px]" : "left-[3px]"}`} />
+      </span>
+    </button>
+  );
+}
+
+/** A row of choices, one picked. */
+function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: React.ReactNode; title?: string }[]; onChange: (v: T) => void; label: string }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="flex gap-1 rounded-[11px] bg-sunken p-1">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          role="radio"
+          aria-checked={value === o.value}
+          title={o.title}
+          onClick={() => onChange(o.value)}
+          className={`flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[8px] text-[13px] font-semibold transition-colors ${
+            value === o.value ? "bg-surface text-text shadow-[0_1px_2px_rgba(0,0,0,.08),0_0_0_1px_rgba(0,0,0,.04)]" : "text-muted hover:text-text"
+          }`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Group({ title, children, aside }: { title: string; children: React.ReactNode; aside?: React.ReactNode }) {
+  return (
+    <section className="space-y-3.5 border-t border-line px-5 py-5 first:border-t-0">
+      <div className="flex items-center justify-between">
+        <h3 className="text-[13px] font-semibold text-muted" style={{ fontFamily: "inherit", letterSpacing: "normal" }}>
+          {title}
+        </h3>
+        {aside}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+const icon = (d: React.ReactNode, size = 20) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    {d}
+  </svg>
+);
+const ICONS = {
+  background: icon(
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="3" />
+      <rect x="7" y="8" width="10" height="8" rx="1.5" />
+    </>,
+  ),
+  zoom: icon(
+    <>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M20 20l-4.2-4.2M11 8.5v5M8.5 11h5" />
+    </>,
+  ),
+  cursor: icon(<path d="M5 3.5l13 6.2-5.6 1.8 3.6 6.6-2.6 1.4-3.6-6.6L5.5 16.9z" />),
+  camera: icon(
+    <>
+      <circle cx="12" cy="9" r="3.6" />
+      <path d="M5 20c1.2-3.4 3.9-5 7-5s5.8 1.6 7 5" />
+    </>,
+  ),
+  sound: icon(<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2" />),
+  play: icon(<path d="M8 5.5v13l10.5-6.5z" fill="currentColor" />, 18),
+  pause: icon(
+    <>
+      <rect x="6.5" y="5" width="3.5" height="14" rx="1" fill="currentColor" />
+      <rect x="14" y="5" width="3.5" height="14" rx="1" fill="currentColor" />
+    </>,
+    18,
+  ),
+  back: icon(<path d="M11 7l-5 5 5 5M18 7l-5 5 5 5" />, 18),
+  forward: icon(<path d="M13 7l5 5-5 5M6 7l5 5-5 5" />, 18),
+  toStart: icon(<path d="M6 6v12M18 6l-8 6 8 6z" />, 18),
+  toEnd: icon(<path d="M18 6v12M6 6l8 6-8 6z" />, 18),
+  cut: icon(
+    <>
+      <circle cx="6" cy="7" r="2.5" />
+      <circle cx="6" cy="17" r="2.5" />
+      <path d="M8.2 8.3L19 17M8.2 15.7L19 7" />
+    </>,
+    18,
+  ),
+  addZoom: icon(
+    <>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M20 20l-4.2-4.2M11 8.5v5M8.5 11h5" />
+    </>,
+    18,
+  ),
+  trash: icon(<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" />, 18),
+  undo: icon(<path d="M9 7L5 11l4 4M5 11h9a5 5 0 0 1 0 10h-2" />, 18),
+  redo: icon(<path d="M15 7l4 4-4 4M19 11h-9a5 5 0 0 0 0 10h2" />, 18),
+  sparkle: icon(<path d="M12 3c.6 4.2 1.8 5.4 6 6-4.2.6-5.4 1.8-6 6-.6-4.2-1.8-5.4-6-6 4.2-.6 5.4-1.8 6-6zM18.5 15.5c.3 1.6.8 2.1 2.5 2.5-1.7.4-2.2.9-2.5 2.5-.3-1.6-.8-2.1-2.5-2.5 1.7-.4 2.2-.9 2.5-2.5z" />, 18),
+  download: icon(<path d="M12 4v11M7 10l5 5 5-5M5 20h14" />, 18),
+  cloud: icon(<path d="M7 18a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.5 1.6A3.8 3.8 0 0 1 17.5 18zM12 11v6M9.5 13.5L12 11l2.5 2.5" />, 18),
+  target: icon(
+    <>
+      <circle cx="12" cy="12" r="7" />
+      <circle cx="12" cy="12" r="2" />
+    </>,
+    16,
+  ),
+  follow: icon(<path d="M5 3.5l13 6.2-5.6 1.8 3.6 6.6-2.6 1.4-3.6-6.6L5.5 16.9z" />, 16),
+};
+type Panel = "background" | "zoom" | "cursor" | "camera" | "sound";
+const PANELS: { key: Panel; label: string }[] = [
+  { key: "background", label: "Frame" },
+  { key: "zoom", label: "Zoom" },
+  { key: "cursor", label: "Cursor" },
+  { key: "camera", label: "Camera" },
+  { key: "sound", label: "Sound" },
+];
+
+/** Steps for the timeline's ruler: about one mark per 90 px. */
+function rulerStep(span: number, width: number) {
+  const want = (span / Math.max(1, width)) * 90;
+  return [0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300].find((s) => s >= want) ?? 600;
+}
+const short = (t: number) => {
+  const s = Math.max(0, t);
+  const m = Math.floor(s / 60);
+  const sec = s % 60;
+  return `${m}:${(Number.isInteger(sec) ? String(sec) : sec.toFixed(1)).padStart(Number.isInteger(sec) ? 2 : 4, "0")}`;
+};
+
+export function StudioEditor({
+  source,
+  watermark,
+  backHref = "/dashboard",
+  initialTitle,
+}: {
+  source: StudioSource;
+  /** Free plan: "Created using Showthrough" on the finished video. */
+  watermark: boolean;
+  backHref?: string;
+  initialTitle?: string;
+}) {
+  const [phase, setPhase] = useState<"loading" | "ready" | "missing" | "noext" | "error">("loading");
+  const [loadError, setLoadError] = useState("");
+  const [recording, setRecording] = useState<StudioRecording | null>(null);
+  const [edits, setEdits] = useState<Edits | null>(null);
+  const [sounds, setSounds] = useState<Sounds | null>(null);
+  const [title, setTitle] = useState(initialTitle ?? "");
+  const [time, setTime] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [picked, setPicked] = useState<{ kind: "zoom" | "cut"; id: number } | null>(null);
+  const [placing, setPlacing] = useState(false);
+  const [panel, setPanel] = useState<Panel>("background");
+  const [job, setJob] = useState<{ kind: "download" | "cloud"; step: Step; progress: number; error?: string; url?: string } | null>(null);
+  const screenRef = useRef<HTMLVideoElement>(null);
+  const cameraRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const audioRef = useRef<{ ctx: AudioContext; nodes: AudioBufferSourceNode[] } | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const nextId = useRef(1000);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  // The part of the recording the timeline shows (zoomed in: a slice of it).
+  const [view, setView] = useState<{ start: number; end: number } | null>(null);
+  // The preview is drawn at the size it's shown, in real pixels (sharp on Retina screens).
+  const [preview, setPreview] = useState({ width: 1280, height: 720, css: 640 });
+  const [size, setSize] = useState<Size | null>(null);
+  const seekState = useRef<{ busy: boolean; next: number | null }>({ busy: false, next: null });
+
+  // ---- Loading ----
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        let rec: StudioRecording | null = null;
+        let saved: Edits | null = null;
+        if (source.kind === "local") rec = await loadFromExtension(source.id, source.extensionId, 8000);
+        else {
+          const cloud = await loadFromCloud(source.base);
+          rec = cloud?.recording ?? null;
+          saved = cloud?.edits ?? null;
+        }
+        if (cancelled) return;
+        if (!rec) return setPhase("missing");
+        const input = readInput(rec.project, rec.events.events ?? []);
+        let start = saved ?? defaultEdits(rec.project, input);
+        if (!saved && source.kind === "local") {
+          try {
+            const kept = localStorage.getItem(`studio-edits:${rec.project.id}`);
+            if (kept) start = JSON.parse(kept) as Edits;
+          } catch {}
+        }
+        setRecording(rec);
+        setEdits(start);
+        setTitle((t) => t || rec.project.title || "Studio recording");
+        setPhase("ready");
+        decodeSounds(rec.files.audio, rec.project.audioTracks ?? [])
+          .then((s) => !cancelled && setSounds(s))
+          .catch(() => !cancelled && setSounds({ voice: null, sound: null, sampleRate: 48000 }));
+      } catch (err) {
+        if (cancelled) return;
+        if ((err as Error).message === "no_extension") setPhase("noext");
+        else {
+          setLoadError((err as Error).message);
+          setPhase("error");
+        }
+      }
+    };
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [source]);
+
+  const rawInput = useMemo(() => (recording ? readInput(recording.project, recording.events.events ?? []) : null), [recording]);
+  // The notes, lined up with the cursor in the picture (see lib/studio/calibrate.ts).
+  const offset = edits?.offset;
+  const input = useMemo(() => (rawInput ? shiftInput(rawInput, offset) : null), [rawInput, offset]);
+  const needsOffset = Boolean(rawInput?.drawCursor && edits && edits.offset === undefined);
+  useEffect(() => {
+    if (!needsOffset || !recording || !rawInput) return;
+    const abort = new AbortController();
+    findCursorOffset(recording, rawInput, abort.signal)
+      .catch(() => null)
+      .then((found) => {
+        if (abort.signal.aborted) return;
+        setEdits((e) => {
+          if (!e) return e;
+          if (!found) return { ...e, offset: null };
+          // Automatic zooms were placed from the notes: they move along.
+          const zooms = e.zooms.map((z) => (z.auto && z.targets ? { ...z, targets: z.targets.map((p) => ({ ...p, x: p.x + found.x, y: p.y + found.y })) } : z));
+          return { ...e, offset: found, zooms };
+        });
+      });
+    return () => abort.abort();
+  }, [needsOffset, recording, rawInput]);
+
+  // Then the cursor is followed frame by frame wherever it moved, so the bigger one never lags
+  // behind the recorded one (see trackCursor). Takes a few seconds, in the background.
+  const [tracked, setTracked] = useState<Tracked | null>(null);
+  const [tracking, setTracking] = useState<number | null>(null);
+  const trackingRef = useRef<Promise<Tracked | null> | null>(null);
+  const offX = offset?.x ?? 0;
+  const offY = offset?.y ?? 0;
+  const lagKnown = offset?.t !== undefined;
+  const readyToTrack = Boolean(rawInput?.drawCursor && edits && edits.offset !== undefined);
+  useEffect(() => {
+    if (!readyToTrack || !recording || !rawInput) return;
+    const abort = new AbortController();
+    const lined = shiftInput(rawInput, { x: offX, y: offY });
+    const job = trackCursor(recording, lined, abort.signal, (share) => !abort.signal.aborted && setTracking(share)).catch(() => null);
+    trackingRef.current = job;
+    job.then((found) => {
+      if (abort.signal.aborted) return;
+      setTracking(null);
+      if (!found) return;
+      setTracked(found);
+      // How late the notes are: saved once, so clicks and zooms line up too.
+      if (!lagKnown && found.lag !== null) setEdits((e) => (e ? { ...e, offset: { x: offX, y: offY, t: found.lag ?? 0 } } : e));
+    });
+    return () => abort.abort();
+    // lagKnown is left out on purpose: saving the lag mustn't start the search again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [readyToTrack, recording, rawInput, offX, offY]);
+  const fixes = tracked?.fixes ?? null;
+  const duration = recording?.project.durationSec ?? 0;
+  const sizes = useMemo(() => sizesFor(recording?.project.height ?? null), [recording]);
+  const paths = useMemo(() => (input && edits ? buildPaths(input, edits, duration, fixes) : null), [input, edits, duration, fixes]);
+  const urls = useMemo(() => {
+    if (!recording) return null;
+    return {
+      screen: URL.createObjectURL(recording.files.screen),
+      camera: recording.files.camera ? URL.createObjectURL(recording.files.camera) : null,
+    };
+  }, [recording]);
+  useEffect(() => () => {
+    if (urls) {
+      URL.revokeObjectURL(urls.screen);
+      if (urls.camera) URL.revokeObjectURL(urls.camera);
+    }
+  }, [urls]);
+
+  // Edits stay in this browser between visits (until it's saved).
+  useEffect(() => {
+    if (!edits || !recording || source.kind !== "local") return;
+    try {
+      localStorage.setItem(`studio-edits:${recording.project.id}`, JSON.stringify(edits));
+    } catch {}
+  }, [edits, recording, source.kind]);
+
+  // Undo and redo: each change is kept, except that a run of quick changes (a drag, a slider)
+  // counts as one.
+  const history = useRef<{ past: Edits[]; future: Edits[]; at: number }>({ past: [], future: [], at: 0 });
+  const [, setHistoryTick] = useState(0);
+  const change = useCallback((fn: (e: Edits) => Edits) => {
+    setEdits((e) => {
+      if (!e) return e;
+      const next = fn(e);
+      if (next === e) return e;
+      const h = history.current;
+      const now = performance.now();
+      if (now - h.at > 600) {
+        h.past.push(e);
+        if (h.past.length > 100) h.past.shift();
+      }
+      h.at = now;
+      h.future = [];
+      return next;
+    });
+    setHistoryTick((n) => n + 1);
+  }, []);
+  const undo = useCallback(() => {
+    const h = history.current;
+    setEdits((e) => {
+      const prev = h.past.pop();
+      if (!e || !prev) return e;
+      h.future.push(e);
+      h.at = 0;
+      return prev;
+    });
+    setHistoryTick((n) => n + 1);
+  }, []);
+  const redo = useCallback(() => {
+    const h = history.current;
+    setEdits((e) => {
+      const next = h.future.pop();
+      if (!e || !next) return e;
+      h.past.push(e);
+      h.at = 0;
+      return next;
+    });
+    setHistoryTick((n) => n + 1);
+  }, []);
+
+  // ---- Drawing the preview ----
+  const draw = useCallback(() => {
+    const canvas = canvasRef.current;
+    const screen = screenRef.current;
+    if (!canvas || !screen || !edits || !input || !paths) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const t = screen.currentTime;
+    const camera = cameraRef.current;
+    drawFrame(
+      ctx,
+      canvas.width,
+      canvas.height,
+      edits,
+      input,
+      {
+        screen: screen.readyState >= 2 ? screen : null,
+        screenW: screen.videoWidth || recording?.project.width || 1920,
+        screenH: screen.videoHeight || recording?.project.height || 1080,
+        camera: camera && camera.readyState >= 2 ? camera : null,
+        cameraW: camera?.videoWidth ?? 0,
+        cameraH: camera?.videoHeight ?? 0,
+        t,
+        view: pathAt(paths, t),
+      },
+      watermark,
+    );
+  }, [edits, input, paths, recording, watermark]);
+
+  useEffect(() => {
+    draw();
+  }, [draw, preview]);
+
+  // The preview's size follows the space it has (16:9), in device pixels, up to the recording's.
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || !recording) return;
+    const fit = () => {
+      const box = stage.getBoundingClientRect();
+      // Room for the play controls under the picture.
+      const cssW = Math.max(160, Math.min(box.width - 48, ((box.height - 48 - 64) * 16) / 9));
+      const dpr = window.devicePixelRatio || 1;
+      const width = Math.round(Math.min(cssW * dpr, Math.max(1280, recording.project.width ?? 1920)));
+      const css = Math.round(cssW);
+      setPreview((p) => (p.width === width && p.css === css ? p : { width, height: Math.round((width * 9) / 16), css }));
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, [recording]);
+
+  // ---- Playback ----
+  const stopSound = useCallback(() => {
+    const a = audioRef.current;
+    if (!a) return;
+    for (const n of a.nodes) {
+      try {
+        n.stop();
+      } catch {}
+    }
+    a.nodes = [];
+  }, []);
+  const startSound = useCallback(
+    (at: number) => {
+      if (!sounds || !edits) return;
+      const a = (audioRef.current ??= { ctx: new AudioContext(), nodes: [] });
+      stopSound();
+      a.ctx.resume().catch(() => {});
+      for (const [name, buffer] of [
+        ["voice", sounds.voice],
+        ["sound", sounds.sound],
+      ] as const) {
+        if (!buffer || !edits.sound[name] || at >= buffer.duration) continue;
+        const node = a.ctx.createBufferSource();
+        node.buffer = buffer;
+        node.connect(a.ctx.destination);
+        node.start(0, at);
+        a.nodes.push(node);
+      }
+    },
+    [sounds, edits, stopSound],
+  );
+
+  // Seeking while dragging: one seek at a time, always to the latest spot, so the picture keeps
+  // up with the mouse.
+  const seek = useCallback(
+    (t: number) => {
+      const screen = screenRef.current;
+      if (!screen) return;
+      const clamped = Math.min(Math.max(0, t), Math.max(0, duration - 0.02));
+      setTime(clamped);
+      const state = seekState.current;
+      const go = (to: number) => {
+        state.busy = true;
+        screen.currentTime = to;
+        if (cameraRef.current) cameraRef.current.currentTime = to;
+      };
+      if (state.busy) state.next = clamped;
+      else go(clamped);
+      const onSeeked = () => {
+        draw();
+        if (state.next !== null) {
+          const to = state.next;
+          state.next = null;
+          go(to);
+        } else {
+          state.busy = false;
+          screen.removeEventListener("seeked", onSeeked);
+        }
+      };
+      if (!state.busy || state.next === null) screen.addEventListener("seeked", onSeeked);
+      if (playing) startSound(clamped);
+    },
+    [duration, playing, startSound, draw],
+  );
+
+  const pause = useCallback(() => {
+    screenRef.current?.pause();
+    cameraRef.current?.pause();
+    stopSound();
+    setPlaying(false);
+  }, [stopSound]);
+
+  const play = useCallback(() => {
+    const screen = screenRef.current;
+    if (!screen || !edits) return;
+    let t = screen.currentTime;
+    if (t >= edits.trim.end - 0.05 || t < edits.trim.start) t = edits.trim.start;
+    screen.currentTime = t;
+    if (cameraRef.current) {
+      cameraRef.current.currentTime = t;
+      cameraRef.current.play().catch(() => {});
+    }
+    screen.play().catch(() => {});
+    startSound(t);
+    setPlaying(true);
+  }, [edits, startSound]);
+
+  // While playing: skip the cuts, stop at the end, keep the camera in step, draw every frame.
+  useEffect(() => {
+    if (!playing) return;
+    let frame = 0;
+    const tick = () => {
+      const screen = screenRef.current;
+      if (screen && edits) {
+        const t = screen.currentTime;
+        const cut = edits.cuts.find((c) => t >= c.start && t < c.end - 0.02);
+        if (cut) {
+          screen.currentTime = cut.end;
+          if (cameraRef.current) cameraRef.current.currentTime = cut.end;
+          startSound(cut.end);
+        } else if (t >= edits.trim.end || screen.ended) {
+          pause();
+        }
+        const camera = cameraRef.current;
+        if (camera && Math.abs(camera.currentTime - t) > 0.12) camera.currentTime = t;
+        setTime(t);
+        draw();
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [playing, edits, draw, pause, startSound]);
+
+  useEffect(() => () => {
+    stopSound();
+    audioRef.current?.ctx.close().catch(() => {});
+  }, [stopSound]);
+
+  // ---- Timeline ----
+  const shown = view ?? { start: 0, end: duration };
+  const span = Math.max(0.5, shown.end - shown.start);
+  const at = useCallback(
+    (clientX: number) => {
+      const el = trackRef.current;
+      if (!el || !duration) return 0;
+      const r = el.getBoundingClientRect();
+      return Math.min(duration, Math.max(0, shown.start + ((clientX - r.left) / r.width) * span));
+    },
+    [duration, shown.start, span],
+  );
+  const pct = (t: number) => `${((t - shown.start) / span) * 100}%`;
+  const len = (t: number) => `${(t / span) * 100}%`;
+  const setWindow = useCallback(
+    (start: number, length: number) => {
+      const l = Math.min(duration, Math.max(Math.min(2, duration), length));
+      const st = Math.min(Math.max(0, start), duration - l);
+      setView(l >= duration - 0.001 ? null : { start: st, end: st + l });
+    },
+    [duration],
+  );
+  // Ctrl/⌘ + wheel (or a pinch) zooms the timeline around the mouse; a sideways scroll moves it.
+  useEffect(() => {
+    const el = trackRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        const r = el.getBoundingClientRect();
+        const around = shown.start + ((e.clientX - r.left) / r.width) * span;
+        const factor = Math.exp(e.deltaY * 0.01);
+        const length = span * factor;
+        setWindow(around - ((around - shown.start) / span) * length, length);
+      } else if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && view) {
+        e.preventDefault();
+        setWindow(shown.start + (e.deltaX / el.clientWidth) * span, span);
+      }
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [shown.start, span, view, setWindow]);
+  // While playing zoomed in, the timeline follows the playhead.
+  useEffect(() => {
+    if (!playing || !view) return;
+    if (time > view.end - span * 0.05 || time < view.start) setWindow(time - span * 0.1, span);
+  }, [time, playing, view, span, setWindow]);
+  // The sound row: the voice and the tab sound together.
+  const peaks = useMemo(() => {
+    if (!sounds || !duration) return null;
+    const out = new Float32Array(BUCKETS);
+    for (const b of [sounds.voice, sounds.sound]) {
+      if (!b) continue;
+      const data = b.getChannelData(0);
+      const per = (duration * b.sampleRate) / BUCKETS;
+      for (let i = 0; i < BUCKETS; i++) {
+        const from = Math.floor(i * per);
+        const to = Math.min(data.length, Math.floor((i + 1) * per));
+        let m = 0;
+        for (let j = from; j < to; j += 8) m = Math.max(m, Math.abs(data[j]));
+        out[i] = Math.max(out[i], m);
+      }
+    }
+    return out;
+  }, [sounds, duration]);
+  function onTrackDown(e: React.PointerEvent) {
+    if (e.button !== 0) return;
+    setPicked(null);
+    const el = e.currentTarget as HTMLElement;
+    el.setPointerCapture(e.pointerId);
+    seek(at(e.clientX));
+    const move = (ev: PointerEvent) => seek(at(ev.clientX));
+    const up = () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+  }
+  function onScrollerDown(e: React.PointerEvent, mode: "track" | "move" | "start" | "end") {
+    e.stopPropagation();
+    if (e.button !== 0 || !scrollerRef.current) return;
+    const el = e.currentTarget as HTMLElement;
+    el.setPointerCapture(e.pointerId);
+    const r = scrollerRef.current.getBoundingClientRect();
+    const timeAt = (x: number) => ((x - r.left) / r.width) * duration;
+    const begin = { start: shown.start, end: shown.end, grab: timeAt(e.clientX) };
+    if (mode === "track") setWindow(begin.grab - span / 2, span);
+    const move = (ev: PointerEvent) => {
+      const t = timeAt(ev.clientX);
+      if (mode === "move" || mode === "track") setWindow(begin.start + (t - begin.grab), span);
+      else if (mode === "start") setWindow(Math.min(t, begin.end - 2), begin.end - Math.min(t, begin.end - 2));
+      else setWindow(begin.start, Math.max(2, t - begin.start));
+    };
+    const up = () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+  }
+
+  const addCut = () => {
+    if (!edits) return;
+    const start = Math.min(time, Math.max(0, duration - NEW_PART));
+    const id = nextId.current++;
+    change((e) => ({ ...e, cuts: [...e.cuts, { id, start, end: Math.min(duration, start + NEW_PART) }] }));
+    setPicked({ kind: "cut", id });
+  };
+  const addZoom = (start = time) => {
+    if (!edits) return;
+    const s = Math.min(start, Math.max(0, duration - NEW_PART));
+    const id = nextId.current++;
+    change((e) => ({ ...e, zooms: [...e.zooms, { id, start: s, end: Math.min(duration, s + NEW_PART), level: 1.8, auto: false, x: null, y: null }] }));
+    setPicked({ kind: "zoom", id });
+  };
+  const removePicked = useCallback(() => {
+    if (!picked) return;
+    change((e) =>
+      picked.kind === "zoom" ? { ...e, zooms: e.zooms.filter((z) => z.id !== picked.id) } : { ...e, cuts: e.cuts.filter((c) => c.id !== picked.id) },
+    );
+    setPicked(null);
+  }, [picked, change]);
+  const zoomPicked = picked?.kind === "zoom" ? (edits?.zooms.find((z) => z.id === picked.id) ?? null) : null;
+  const setZoom = (id: number, patch: Partial<Zoom>) => change((e) => ({ ...e, zooms: e.zooms.map((z) => (z.id === id ? { ...z, ...patch, auto: false } : z)) }));
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      if (e.key === " ") {
+        e.preventDefault();
+        if (playing) pause();
+        else play();
+      } else if ((e.key === "Delete" || e.key === "Backspace") && picked) {
+        e.preventDefault();
+        removePicked();
+      } else if (e.key === "Escape") {
+        setPicked(null);
+        setPlacing(false);
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+      }
+    };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [playing, play, pause, picked, removePicked, undo, redo]);
+
+  // Picking the spot a zoom goes to: a click on the preview.
+  const onPreviewClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (!placing || !zoomPicked || !recording) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const W = e.currentTarget.width;
+    const H = e.currentTarget.height;
+    const x = ((e.clientX - r.left) / r.width) * W;
+    const y = ((e.clientY - r.top) / r.height) * H;
+    const rect = screenRect(W, H, recording.project.width || 1920, recording.project.height || 1080, edits!.background.padding);
+    setZoom(zoomPicked.id, { x: Math.min(1, Math.max(0, (x - rect.x) / rect.w)), y: Math.min(1, Math.max(0, (y - rect.y) / rect.h)) });
+    setPlacing(false);
+  };
+
+  // ---- Saving ----
+  async function download() {
+    if (!recording || !edits || !input || !sounds) return;
+    const chosen = size ?? sizes[sizes.length - 1].size;
+    pause();
+    let writable: FileSystemWritableFileStream | null = null;
+    const name = `${(title || "Studio recording").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80) || "Studio recording"}.mp4`;
+    const picker = (window as unknown as { showSaveFilePicker?: (o: unknown) => Promise<FileSystemFileHandle> }).showSaveFilePicker;
+    if (picker) {
+      try {
+        const handle = await picker({ suggestedName: name, types: [{ description: "MP4 video", accept: { "video/mp4": [".mp4"] } }] });
+        writable = await handle.createWritable();
+      } catch (err) {
+        if ((err as Error).name === "AbortError") return;
+      }
+    }
+    const abort = new AbortController();
+    abortRef.current = abort;
+    setJob({ kind: "download", step: "preparing", progress: 0 });
+    try {
+      const blob = await exportMp4({
+        recording,
+        input,
+        edits,
+        sounds,
+        watermark,
+        writable,
+        size: chosen,
+        fixes: (await trackingRef.current)?.fixes ?? fixes,
+        signal: abort.signal,
+        onProgress: (step, progress) => setJob((j) => (j ? { ...j, step, progress } : j)),
+      });
+      if (blob) {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+      }
+      setJob((j) => (j ? { ...j, step: "finishing", progress: 1, url: "downloaded" } : j));
+    } catch (err) {
+      if (abort.signal.aborted) setJob(null);
+      else setJob((j) => (j ? { ...j, error: (err as Error).message || "The video couldn't be made." } : j));
+    }
+  }
+
+  async function saveToCloud() {
+    if (!recording || !edits || !input || !sounds) return;
+    const chosen = size ?? sizes[sizes.length - 1].size;
+    pause();
+    const abort = new AbortController();
+    abortRef.current = abort;
+    setJob({ kind: "cloud", step: "preparing", progress: 0 });
+    try {
+      const res = await fetch("/api/studio/upload", { method: "POST" });
+      const data = (await res.json().catch(() => ({}))) as Grant & { error?: string };
+      if (!res.ok) throw new Error(data.error || "Couldn't start the upload.");
+      const url = await exportToCloud({
+        recording,
+        input,
+        edits,
+        sounds,
+        watermark,
+        grant: data,
+        title: (title || "Studio recording").slice(0, 120),
+        size: chosen,
+        fixes: (await trackingRef.current)?.fixes ?? fixes,
+        signal: abort.signal,
+        onProgress: (step, progress) => setJob((j) => (j ? { ...j, step, progress } : j)),
+      });
+      setJob((j) => (j ? { ...j, step: "finishing", progress: 1, url } : j));
+    } catch (err) {
+      if (abort.signal.aborted) setJob(null);
+      else setJob((j) => (j ? { ...j, error: (err as Error).message || "The video couldn't be saved." } : j));
+    }
+  }
+
+  // ---- Screens ----
+  if (phase !== "ready" || !recording || !edits || !input) {
+    const messages = {
+      loading: ["Opening your recording…", "Getting it from this browser."],
+      missing: ["This recording isn't here", "Studio recordings stay in the browser they were made in. Open this link in that browser."],
+      noext: ["The Showthrough extension isn't reachable", "Studio recordings are kept by the extension. Open this page in Chrome with the extension installed."],
+      error: ["Couldn't open this recording", loadError || "Try again in a moment."],
+    } as const;
+    const [head, body] = messages[phase === "ready" ? "loading" : phase];
+    return (
+      <main className="grid min-h-dvh place-items-center bg-canvas px-5">
+        <div className="max-w-sm text-center">
+          {phase === "loading" && <span className="mx-auto mb-5 block size-8 animate-spin rounded-full border-2 border-line-strong border-t-[#f35733]" />}
+          <h1 className="font-serif text-2xl">{head}</h1>
+          <p className="mt-2 text-muted">{body}</p>
+          {phase !== "loading" && (
+            <Link href={backHref} className={buttonClass("secondary", "md", "mt-6")}>
+              Back to library
+            </Link>
+          )}
+        </div>
+      </main>
+    );
+  }
+
+  const kept = keptLength(keptRanges(edits));
+  const hasCamera = Boolean(recording.files.camera);
+  const busy = Boolean(job && !job.error && !job.url);
+
+  const timelineWidth = trackRef.current?.clientWidth ?? 1000;
+  const tick = rulerStep(span, timelineWidth);
+  const ticks: number[] = [];
+  for (let t = Math.ceil(shown.start / tick) * tick; t <= shown.end + 1e-6; t += tick) ticks.push(Math.round(t * 1000) / 1000);
+  const autoCount = edits.zooms.filter((z) => z.auto).length;
+  const canUndo = history.current.past.length > 0;
+  const canRedo = history.current.future.length > 0;
+  const choose = (key: Panel) => setPanel(key);
+
+  return (
+    <main className="flex h-dvh flex-col bg-canvas text-text">
+      {/* Top bar */}
+      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line px-3">
+        <Link href={backHref} className="grid size-9 place-items-center rounded-control text-muted hover:bg-sunken hover:text-text" aria-label="Back to library">
+          <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M15 18l-6-6 6-6" />
+          </svg>
+        </Link>
+        <span className="rounded-full bg-[#f35733]/10 px-2.5 py-1 text-xs font-bold text-[#c2410c]">Studio</span>
+        <input value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Title" className="min-w-0 flex-1 rounded-control bg-transparent px-2 py-1.5 text-[15px] font-semibold outline-none hover:bg-sunken focus:bg-sunken" />
+        {sizes.length > 1 && (
+          <select
+            aria-label="Video size"
+            value={(size ?? sizes[sizes.length - 1].size).height}
+            onChange={(e) => setSize(sizes.find((o) => o.size.height === Number(e.target.value))?.size ?? null)}
+            className="h-9 rounded-control border border-line bg-surface px-2.5 text-[13px] font-semibold"
+          >
+            {sizes.map((o) => (
+              <option key={o.label} value={o.size.height}>
+                {o.label} · 60 fps
+              </option>
+            ))}
+          </select>
+        )}
+        <button type="button" onClick={download} disabled={busy || !sounds} className={buttonClass("secondary", "sm", "disabled:opacity-40")}>
+          {ICONS.download}
+          Download MP4
+        </button>
+        <button type="button" onClick={saveToCloud} disabled={busy || !sounds} className={buttonClass("primary", "sm", "disabled:opacity-40")}>
+          {ICONS.cloud}
+          Save to Cloudflare
+        </button>
+      </header>
+
+      <div className="flex min-h-0 flex-1">
+        {/* Tool rail */}
+        <nav aria-label="Edit" className="flex w-[76px] shrink-0 flex-col items-center gap-1 border-r border-line py-3">
+          {PANELS.filter((p) => p.key !== "cursor" || input.drawCursor).map((p) => (
+            <button
+              key={p.key}
+              type="button"
+              onClick={() => choose(p.key)}
+              aria-pressed={panel === p.key}
+              className={`flex w-[60px] flex-col items-center gap-1 rounded-[12px] py-2.5 text-[11px] font-semibold transition-colors ${
+                panel === p.key ? "bg-[#f35733]/10 text-[#c2410c]" : "text-muted hover:bg-sunken hover:text-text"
+              }`}
+            >
+              {ICONS[p.key]}
+              {p.label}
+            </button>
+          ))}
+        </nav>
+
+        {/* Settings for the chosen tool */}
+        <aside className="w-[288px] shrink-0 overflow-y-auto border-r border-line" data-testid="studio-panel">
+          <h2 className="px-5 pb-1 pt-5 text-[17px] font-semibold" style={{ fontFamily: "inherit", letterSpacing: "-0.01em" }}>{PANELS.find((p) => p.key === panel)?.label}</h2>
+          {panel === "background" && (
+            <>
+              <Group title="Background">
+                <div className="grid grid-cols-4 gap-2">
+                  {BACKGROUNDS.map((b, i) => (
+                    <button
+                      key={b.name}
+                      type="button"
+                      aria-label={b.name}
+                      title={b.name}
+                      onClick={() => change((e) => ({ ...e, background: { ...e.background, preset: i } }))}
+                      className={`relative aspect-[4/3] overflow-hidden rounded-[10px] transition-transform hover:scale-[1.04] ${
+                        edits.background.preset === i ? "ring-2 ring-[#f35733] ring-offset-2 ring-offset-canvas" : "ring-1 ring-black/5"
+                      }`}
+                      style={{ background: `linear-gradient(${b.angle}deg, ${b.stops.join(", ")})` }}
+                    >
+                      <span className="absolute inset-x-[18%] inset-y-[22%] rounded-[3px] bg-white/80 shadow-sm" />
+                    </button>
+                  ))}
+                </div>
+              </Group>
+              <Group title="Spacing">
+                <Slider label="Padding" value={edits.background.padding} min={0} max={0.15} step={0.005} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => change((e) => ({ ...e, background: { ...e.background, padding: v } }))} />
+                <Slider label="Rounded corners" value={edits.background.radius} min={0} max={0.05} step={0.002} format={(v) => `${Math.round(v * 1000)}`} onChange={(v) => change((e) => ({ ...e, background: { ...e.background, radius: v } }))} />
+                <Toggle label="Shadow" on={edits.background.shadow} onChange={(v) => change((e) => ({ ...e, background: { ...e.background, shadow: v } }))} />
+              </Group>
+            </>
+          )}
+
+          {panel === "zoom" && (
+            <>
+              {zoomPicked ? (
+                <Group title="Selected zoom" aside={<button type="button" onClick={removePicked} className="text-[13px] font-semibold text-red-600 hover:underline">Remove</button>}>
+                  <Slider label="Amount" value={zoomPicked.level} min={1.2} max={3} step={0.1} format={(v) => `${v.toFixed(1)}×`} onChange={(v) => setZoom(zoomPicked.id, { level: v })} />
+                  <Segmented
+                    label="Where it looks"
+                    value={zoomPicked.x === null ? "follow" : "spot"}
+                    options={[
+                      { value: "follow", label: <>{ICONS.follow} Follow cursor</> },
+                      { value: "spot", label: <>{ICONS.target} Pick a spot</> },
+                    ]}
+                    onChange={(v) => (v === "follow" ? setZoom(zoomPicked.id, { x: null, y: null }) : setPlacing(true))}
+                  />
+                </Group>
+              ) : (
+                <Group title="Selected zoom">
+                  <p className="text-[13px] text-muted">Pick a zoom on the timeline, or add one at the playhead.</p>
+                  <button type="button" onClick={() => addZoom()} className={buttonClass("secondary", "sm", "w-full")}>
+                    {ICONS.addZoom}
+                    Add zoom
+                  </button>
+                </Group>
+              )}
+              <Group title="Auto zoom">
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  {[
+                    [autoCount, autoCount === 1 ? "zoom" : "zooms"],
+                    [input.clicks.length, input.clicks.length === 1 ? "click" : "clicks"],
+                    [input.keys.length, input.keys.length === 1 ? "key" : "keys"],
+                  ].map(([n, label]) => (
+                    <div key={label as string} className="rounded-[10px] bg-sunken py-2.5">
+                      <div className="tabular text-[17px] font-semibold">{n}</div>
+                      <div className="text-[12px] text-muted">{label}</div>
+                    </div>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => change((e) => ({ ...e, zooms: [...e.zooms.filter((z) => !z.auto), ...autoZooms(input, duration, (nextId.current += 100))] }))}
+                  disabled={!input.clicks.length && !input.keys.length}
+                  className={buttonClass("secondary", "sm", "w-full disabled:opacity-40")}
+                >
+                  {ICONS.sparkle}
+                  Make auto zooms again
+                </button>
+              </Group>
+            </>
+          )}
+
+          {panel === "cursor" && input.drawCursor && (
+            <Group title="Bigger cursor">
+              <Toggle label="Show" on={edits.cursor.show} onChange={(v) => change((e) => ({ ...e, cursor: { ...e.cursor, show: v } }))} />
+              {tracking !== null && (
+                <div className="h-1 overflow-hidden rounded-full bg-sunken" title="Lining up the cursor">
+                  <div className="h-full rounded-full bg-[#f35733] transition-[width]" style={{ width: `${Math.round(tracking * 100)}%` }} />
+                </div>
+              )}
+              {edits.cursor.show && (
+                <>
+                  <Slider label="Size" value={edits.cursor.size} min={1.2} max={3} step={0.1} format={(v) => `${v.toFixed(1)}×`} onChange={(v) => change((e) => ({ ...e, cursor: { ...e.cursor, size: v } }))} />
+                  <Toggle label="Shadow" on={edits.cursor.shadow !== false} onChange={(v) => change((e) => ({ ...e, cursor: { ...e.cursor, shadow: v } }))} />
+                  <Toggle label="Click rings" on={edits.cursor.clicks} onChange={(v) => change((e) => ({ ...e, cursor: { ...e.cursor, clicks: v } }))} />
+                </>
+              )}
+            </Group>
+          )}
+
+          {panel === "camera" &&
+            (hasCamera ? (
+              <>
+                <Group title="Camera">
+                  <Toggle label="Show" on={edits.camera.show} onChange={(v) => change((e) => ({ ...e, camera: { ...e.camera, show: v } }))} />
+                </Group>
+                <Group title="Corner">
+                  <div className="relative mx-auto aspect-video w-full rounded-[12px] bg-sunken">
+                    {(["tl", "tr", "bl", "br"] as Corner[]).map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        aria-label={{ tl: "Top left", tr: "Top right", bl: "Bottom left", br: "Bottom right" }[c]}
+                        onClick={() => change((e) => ({ ...e, camera: { ...e.camera, corner: c } }))}
+                        className={`absolute grid size-11 place-items-center rounded-full transition-colors ${c.startsWith("t") ? "top-2.5" : "bottom-2.5"} ${c.endsWith("l") ? "left-2.5" : "right-2.5"} ${
+                          edits.camera.corner === c ? "bg-[#f35733] text-white shadow-md" : "bg-surface text-muted ring-1 ring-line hover:text-text"
+                        }`}
+                      >
+                        {icon(
+                          <>
+                            <circle cx="12" cy="9" r="3.4" />
+                            <path d="M5.5 19c1.1-3 3.6-4.6 6.5-4.6s5.4 1.6 6.5 4.6" />
+                          </>,
+                          18,
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </Group>
+                <Group title="Look">
+                  <Segmented
+                    label="Shape"
+                    value={edits.camera.shape}
+                    options={[
+                      { value: "circle", label: "Circle" },
+                      { value: "rounded", label: "Rounded" },
+                      { value: "square", label: "Square" },
+                    ]}
+                    onChange={(shape) => change((e) => ({ ...e, camera: { ...e.camera, shape } }))}
+                  />
+                  <Slider label="Size" value={edits.camera.size} min={0.12} max={0.45} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => change((e) => ({ ...e, camera: { ...e.camera, size: v } }))} />
+                </Group>
+              </>
+            ) : (
+              <Group title="Camera">
+                <p className="text-[13px] text-muted">This recording has no camera.</p>
+              </Group>
+            ))}
+
+          {panel === "sound" && (
+            <Group title="Tracks">
+              <Toggle label="Voice" on={edits.sound.voice} disabled={!sounds?.voice} onChange={(v) => change((e) => ({ ...e, sound: { ...e.sound, voice: v } }))} />
+              <Toggle label="Tab & system sound" on={edits.sound.sound} disabled={!sounds?.sound} onChange={(v) => change((e) => ({ ...e, sound: { ...e.sound, sound: v } }))} />
+            </Group>
+          )}
+
+          {watermark && (
+            <p className="border-t border-line px-5 py-4 text-[12px] leading-relaxed text-muted">
+              Free plan videos show “Created using Showthrough”.{" "}
+              <Link href="/pricing" className="font-semibold text-text underline underline-offset-2">
+                Remove it
+              </Link>
+            </p>
+          )}
+        </aside>
+
+        {/* Preview */}
+        <div className="flex min-w-0 flex-1 flex-col bg-sunken/60">
+          <div ref={stageRef} className="relative grid min-h-0 flex-1 place-items-center p-6">
+            <div className="flex flex-col items-center">
+              <canvas
+                ref={canvasRef}
+                width={preview.width}
+                height={preview.height}
+                onClick={onPreviewClick}
+                className={`rounded-[10px] shadow-[0_1px_2px_rgba(0,0,0,.06),0_12px_32px_-12px_rgba(0,0,0,.25)] ${placing ? "cursor-crosshair" : ""}`}
+                style={{ width: preview.css, height: Math.round((preview.css * 9) / 16) }}
+                data-testid="studio-preview"
+              />
+              {/* Transport */}
+              <div className="mt-3 flex items-center gap-1 rounded-full border border-line bg-surface px-2 py-1 shadow-sm">
+                <button type="button" onClick={() => seek(edits.trim.start)} aria-label="To the start" className="grid size-8 place-items-center rounded-full text-muted hover:bg-sunken hover:text-text">
+                  {ICONS.toStart}
+                </button>
+                <button type="button" onClick={() => seek(time - 5)} aria-label="Back 5 seconds" className="grid size-8 place-items-center rounded-full text-muted hover:bg-sunken hover:text-text">
+                  {ICONS.back}
+                </button>
+                <button type="button" onClick={playing ? pause : play} aria-label={playing ? "Pause" : "Play"} className="grid size-10 place-items-center rounded-full bg-text text-canvas hover:bg-text/85">
+                  {playing ? ICONS.pause : ICONS.play}
+                </button>
+                <button type="button" onClick={() => seek(time + 5)} aria-label="Forward 5 seconds" className="grid size-8 place-items-center rounded-full text-muted hover:bg-sunken hover:text-text">
+                  {ICONS.forward}
+                </button>
+                <button type="button" onClick={() => seek(edits.trim.end - 0.05)} aria-label="To the end" className="grid size-8 place-items-center rounded-full text-muted hover:bg-sunken hover:text-text">
+                  {ICONS.toEnd}
+                </button>
+                <span className="ml-2 mr-3 font-mono text-[13px] tabular-nums">
+                  {clock(time)} <span className="text-muted">/ {clock(duration)}</span>
+                </span>
+              </div>
+            </div>
+            {placing && (
+              <div className="pointer-events-none absolute left-1/2 top-5 -translate-x-1/2 rounded-full bg-black/75 px-3 py-1 text-xs font-semibold text-white">Click where the zoom should look</div>
+            )}
+            <video ref={screenRef} src={urls?.screen} muted playsInline preload="auto" className="hidden" onLoadedData={draw} onSeeked={draw} />
+            {urls?.camera && <video ref={cameraRef} src={urls.camera} muted playsInline preload="auto" className="hidden" onLoadedData={draw} onSeeked={draw} />}
+          </div>
+        </div>
+      </div>
+
+      {/* Timeline */}
+      <section className="shrink-0 border-t border-line bg-surface" aria-label="Timeline">
+        <div className="flex items-center gap-1 border-b border-line px-3 py-2">
+          <button type="button" onClick={() => addZoom()} className={buttonClass("secondary", "sm")}>
+            {ICONS.addZoom}
+            Zoom
+          </button>
+          <button type="button" onClick={addCut} className={buttonClass("secondary", "sm")}>
+            {ICONS.cut}
+            Cut
+          </button>
+          <span className="mx-1.5 h-5 w-px bg-line" />
+          <button type="button" onClick={removePicked} disabled={!picked} aria-label="Delete" title="Delete" className="grid size-9 place-items-center rounded-control text-muted hover:bg-sunken hover:text-text disabled:opacity-30">
+            {ICONS.trash}
+          </button>
+          <button type="button" onClick={undo} disabled={!canUndo} aria-label="Undo" title="Undo (⌘Z)" className="grid size-9 place-items-center rounded-control text-muted hover:bg-sunken hover:text-text disabled:opacity-30">
+            {ICONS.undo}
+          </button>
+          <button type="button" onClick={redo} disabled={!canRedo} aria-label="Redo" title="Redo (⇧⌘Z)" className="grid size-9 place-items-center rounded-control text-muted hover:bg-sunken hover:text-text disabled:opacity-30">
+            {ICONS.redo}
+          </button>
+          <span className="ml-3 text-[13px] text-muted">
+            Finished video <span className="font-semibold text-text">{clock(kept)}</span>
+          </span>
+          <span className="flex-1" />
+          <span className="text-muted">{icon(<path d="M5 12h14" />, 16)}</span>
+          <input
+            type="range"
+            aria-label="Timeline zoom"
+            min={0}
+            max={1}
+            step={0.01}
+            value={duration ? 1 - Math.log(span / duration) / Math.log(Math.min(2, duration) / duration || 1) : 0}
+            onChange={(e) => {
+              const k = Number(e.target.value);
+              const length = duration * Math.pow(Math.min(2, duration) / duration, k);
+              setWindow(Math.min(duration, Math.max(0, time)) - length / 2, length);
+            }}
+            className="studio-range w-32"
+            style={{ "--fill": `${duration ? (1 - Math.log(span / duration) / Math.log(Math.min(2, duration) / duration || 1)) * 100 : 0}%` } as React.CSSProperties}
+          />
+          <span className="text-muted">{icon(<path d="M5 12h14M12 5v14" />, 16)}</span>
+        </div>
+
+        <div className="flex px-3 pb-2 pt-1">
+          {/* Track names */}
+          <div className="w-[88px] shrink-0 select-none pr-2 text-[12px] font-semibold text-muted">
+            <div className="h-7" />
+            <div className="flex h-12 items-center gap-1.5">{icon(<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2" />, 15)} Video</div>
+            <div className="mt-1.5 flex h-9 items-center gap-1.5">{icon(<><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></>, 15)} Zoom</div>
+            <div className="mt-1.5 flex h-9 items-center gap-1.5">{icon(<><circle cx="6" cy="7" r="2.5" /><circle cx="6" cy="17" r="2.5" /><path d="M8.2 8.3L19 17M8.2 15.7L19 7" /></>, 15)} Cuts</div>
+          </div>
+          {/* Tracks */}
+          <div ref={trackRef} className="relative min-w-0 flex-1 cursor-pointer touch-none select-none overflow-x-clip" onPointerDown={onTrackDown} data-testid="studio-timeline">
+            {/* Ruler */}
+            <div className="relative h-7 text-[11px] text-muted">
+              {ticks.map((t) => (
+                <span key={t} className="absolute bottom-0 flex -translate-x-px flex-col" style={{ left: pct(t) }}>
+                  <span className="pl-1 tabular-nums">{short(t)}</span>
+                  <span className="h-1.5 w-px bg-line-strong" />
+                </span>
+              ))}
+            </div>
+            {/* The recording: sound, with the trimmed ends shaded */}
+            <div className="relative h-12 overflow-hidden rounded-[10px] bg-[#f35733]/[0.07] ring-1 ring-inset ring-[#f35733]/15">
+              {peaks && <Waveform peaks={peaks} from={shown.start / (duration || 1)} to={shown.end / (duration || 1)} />}
+              <div className="absolute inset-y-0 left-0 bg-canvas/80" style={{ width: pct(edits.trim.start) }} />
+              <div className="absolute inset-y-0 right-0 bg-canvas/80" style={{ width: `calc(100% - ${pct(edits.trim.end)})` }} />
+              {(["start", "end"] as const).map((side) => (
+                <span
+                  key={side}
+                  role="slider"
+                  aria-label={side === "start" ? "Start" : "End"}
+                  aria-valuenow={edits.trim[side]}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    const el = e.currentTarget;
+                    el.setPointerCapture(e.pointerId);
+                    const move = (ev: PointerEvent) => {
+                      const t = at(ev.clientX);
+                      change((x) => ({
+                        ...x,
+                        trim: side === "start" ? { start: Math.min(t, x.trim.end - 0.5), end: x.trim.end } : { start: x.trim.start, end: Math.max(t, x.trim.start + 0.5) },
+                      }));
+                      seek(t);
+                    };
+                    const up = () => {
+                      el.removeEventListener("pointermove", move);
+                      el.removeEventListener("pointerup", up);
+                    };
+                    el.addEventListener("pointermove", move);
+                    el.addEventListener("pointerup", up);
+                  }}
+                  className="absolute inset-y-0 z-30 grid w-3 -translate-x-1/2 cursor-ew-resize place-items-center rounded-[4px] bg-text"
+                  style={{ left: pct(edits.trim[side]) }}
+                >
+                  <span className="h-4 w-0.5 rounded bg-canvas/70" />
+                </span>
+              ))}
+            </div>
+            {/* Zooms */}
+            <div className="relative mt-1.5 h-9 rounded-[10px] bg-sunken" onDoubleClick={(e) => addZoom(at(e.clientX))} title="Double-click to add a zoom">
+              {edits.zooms.map((z) => (
+                <PartBar
+                  key={z.id}
+                  part={z}
+                  duration={duration}
+                  at={at}
+                  pct={pct}
+                  len={len}
+                  picked={picked?.kind === "zoom" && picked.id === z.id}
+                  className="border-[#c2410c]/40 bg-[#f35733] text-white"
+                  label="Zoom"
+                  onPick={() => {
+                    setPicked({ kind: "zoom", id: z.id });
+                    setPanel("zoom");
+                  }}
+                  onChange={(r) => setZoom(z.id, r)}
+                  onDone={() => {}}
+                >
+                  {z.auto && ICONS.sparkle}
+                  {z.level.toFixed(1)}×
+                </PartBar>
+              ))}
+            </div>
+            {/* Cuts */}
+            <div className="relative mt-1.5 h-9 rounded-[10px] bg-sunken">
+              {edits.cuts.map((c) => (
+                <PartBar
+                  key={c.id}
+                  part={c}
+                  duration={duration}
+                  at={at}
+                  pct={pct}
+                  len={len}
+                  picked={picked?.kind === "cut" && picked.id === c.id}
+                  className="border-red-700/40 bg-[repeating-linear-gradient(135deg,#ef4444_0_6px,#dc2626_6px_12px)] text-white"
+                  label="Cut"
+                  onPick={() => setPicked({ kind: "cut", id: c.id })}
+                  onChange={(r) => change((x) => ({ ...x, cuts: x.cuts.map((y) => (y.id === c.id ? { ...y, ...r } : y)) }))}
+                  onDone={() => {}}
+                >
+                  Cut
+                </PartBar>
+              ))}
+            </div>
+            {/* Playhead */}
+            <div className="pointer-events-none absolute bottom-0 top-3 z-40 w-0.5 -translate-x-1/2 bg-[#f35733]" style={{ left: pct(time) }}>
+              <span className="absolute -left-[5px] -top-1 size-3 rounded-full bg-[#f35733] ring-2 ring-surface" />
+            </div>
+          </div>
+        </div>
+        {/* Which part the timeline shows (when zoomed in) */}
+        <div className="flex px-3 pb-3">
+          <div className="w-[88px] shrink-0" />
+          <div ref={scrollerRef} onPointerDown={(e) => onScrollerDown(e, "track")} onDoubleClick={() => setView(null)} className={`relative h-2 flex-1 cursor-pointer rounded-full bg-sunken ${view ? "" : "opacity-0 hover:opacity-100"}`}>
+            <div
+              onPointerDown={(e) => onScrollerDown(e, "move")}
+              className="absolute inset-y-0 cursor-grab rounded-full bg-text/25 active:cursor-grabbing"
+              style={{ left: `${(shown.start / (duration || 1)) * 100}%`, width: `${(span / (duration || 1)) * 100}%` }}
+            >
+              <span onPointerDown={(e) => onScrollerDown(e, "start")} className="absolute inset-y-0 left-0 w-2.5 cursor-ew-resize rounded-l-full bg-text/40" />
+              <span onPointerDown={(e) => onScrollerDown(e, "end")} className="absolute inset-y-0 right-0 w-2.5 cursor-ew-resize rounded-r-full bg-text/40" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <Dialog open={Boolean(job)} onOpenChange={(open) => !open && !busy && setJob(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{job?.error ? "Something went wrong" : job?.url ? (job.kind === "cloud" ? "Saved to your Cloudflare" : "Downloaded") : STEP_TEXT[job?.step ?? "preparing"]}</DialogTitle>
+            <DialogDescription>
+              {job?.error
+                ? job.error
+                : job?.url
+                  ? job.kind === "cloud"
+                    ? "Your video is ready to share."
+                    : "Your MP4 is saved on this computer."
+                  : `Keep this tab open. ${sizes.find((o) => o.size.height === (size ?? sizes[sizes.length - 1].size).height)?.label ?? ""}, ${OUTPUT.fps} fps.`}
+            </DialogDescription>
+          </DialogHeader>
+          {busy && (
+            <div className="h-2 overflow-hidden rounded-full bg-sunken">
+              <div className="h-full rounded-full bg-[#f35733] transition-[width]" style={{ width: `${Math.round((job?.progress ?? 0) * 100)}%` }} />
+            </div>
+          )}
+          <DialogFooter>
+            {busy ? (
+              <button type="button" onClick={() => abortRef.current?.abort()} className={buttonClass("secondary", "md")}>
+                Cancel
+              </button>
+            ) : job?.url && job.kind === "cloud" ? (
+              <a href={job.url} className={buttonClass("primary", "md")}>
+                Open video
+              </a>
+            ) : (
+              <button type="button" onClick={() => setJob(null)} className={buttonClass("secondary", "md")}>
+                Close
+              </button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </main>
+  );
+}

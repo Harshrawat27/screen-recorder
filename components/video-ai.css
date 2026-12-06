@@ -1,0 +1,53 @@
+/* Captions and summary being written: a slowly turning glow around the card. */
+@property --ai-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+.ai-card {
+  background: conic-gradient(from var(--ai-angle), #f35733, #ffb199, var(--line), var(--line), #f35733);
+  animation: ai-turn 2.8s linear infinite;
+}
+@keyframes ai-turn {
+  to { --ai-angle: 360deg; }
+}
+
+/* Placeholder lines for the text on its way. */
+.ai-shimmer {
+  background: linear-gradient(90deg, var(--sunken) 0%, color-mix(in srgb, #f35733 16%, var(--sunken)) 45%, var(--sunken) 90%);
+  background-size: 220% 100%;
+  animation: ai-shimmer 1.6s ease-in-out infinite;
+}
+@keyframes ai-shimmer {
+  from { background-position: 120% 0; }
+  to { background-position: -120% 0; }
+}
+
+.ai-twinkle {
+  animation: ai-twinkle 1.8s ease-in-out infinite;
+}
+@keyframes ai-twinkle {
+  0%, 100% { transform: scale(0.85) rotate(0deg); opacity: 0.75; }
+  50% { transform: scale(1.1) rotate(90deg); opacity: 1; }
+}
+
+.ai-pop {
+  animation: ai-pop 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+@keyframes ai-pop {
+  from { transform: scale(0.4); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+/* The summary arriving. */
+.ai-reveal {
+  animation: ai-reveal 0.5s ease-out;
+}
+@keyframes ai-reveal {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-card, .ai-shimmer, .ai-twinkle, .ai-pop, .ai-reveal { animation: none; }
+}

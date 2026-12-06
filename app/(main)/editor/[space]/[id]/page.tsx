@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { StudioEditor } from "@/components/studio-editor";
 import { VideoEditor } from "@/components/video-editor";
 import { buttonClass } from "@/components/ui";
 import { MEDIA_URL } from "@/lib/config";
@@ -43,11 +44,19 @@ export default async function EditorPage({ params }: { params: Promise<{ space: 
   const mediaBase = `${MEDIA_URL}/${ws.space}/videos/${id}`;
   const res = await fetch(`${ws.worker_url}/videos/${id}/meta.json`, { cache: "no-store", signal: AbortSignal.timeout(8000) }).catch(() => null);
   if (!res?.ok) notFound();
-  const meta = (await res.json()) as { title?: string | null; durationSec?: number | null; thumbnail?: string | null; createdAt?: number | null };
+  const meta = (await res.json()) as { title?: string | null; durationSec?: number | null; thumbnail?: string | null; createdAt?: number | null; kind?: string };
   if (isScreenshot(meta)) return <Message title="Screenshots can't be edited here" body="Take a new screenshot from the extension to mark it up again." />;
   if (!meta.durationSec) return <Message title="This video isn't ready yet" body="Give it a moment to finish uploading, then try again." />;
 
   const locked = !(await ownerFeatures(ws.owner_id)).editor;
+  // Made in Studio mode: edited again in the Studio editor, from the originals kept next to it.
+  if (meta.kind === "studio") {
+    const saved = await fetch(`${mediaBase}/studio.json`, { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(4000) }).catch(() => null);
+    if (saved?.ok) {
+      if (locked) return <Message title="Editing comes with the paid plan" body="Upgrade to edit this Studio video again." />;
+      return <StudioEditor source={{ kind: "cloud", base: mediaBase, space: ws.space, id }} watermark={false} initialTitle={meta.title || undefined} />;
+    }
+  }
   const names = videoFileNames(meta.thumbnail);
   // New recordings also keep the voice and the tab/system sound apart (tracks.json).
   const stems = await fetch(`${mediaBase}/tracks.json`, { cache: "no-store", signal: AbortSignal.timeout(4000) })

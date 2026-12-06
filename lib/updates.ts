@@ -10,7 +10,7 @@ export const WORKER_RELEASES: Record<number, string> = {
   5: "Recent and Watch later: find videos you watched or saved for later.",
   6: "Use your photo instead of your camera when recording.",
   7: "Team members: invite your team to record into your library, each with their own account. Live notifications: see who watched, commented on or reacted to your videos, the moment it happens.",
-  8: "Replies: answer any comment on your videos, in threads.",
+  8: "Replies: answer any comment on your videos, in threads. AI captions, titles and summaries: written while you record, ready when you stop.",
 };
 
 /**

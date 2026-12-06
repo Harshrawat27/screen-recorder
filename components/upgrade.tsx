@@ -11,7 +11,7 @@ import { CheckIcon, buttonClass } from "@/components/ui";
 //   any API answering 402 with { plan: true } (lib/plan-response.ts), caught below
 // <UpgradeHost /> is mounted once, in the root layout.
 
-type Feature = "comments" | "folders" | "team" | "notifications" | "cta" | "hideBadge" | "upload" | "screenshotDownload" | "editor";
+type Feature = "comments" | "folders" | "team" | "notifications" | "cta" | "hideBadge" | "upload" | "screenshotDownload" | "editor" | "ai";
 
 const EVENT = "showthrough:upgrade";
 
@@ -22,6 +22,7 @@ export function openUpgrade(feature?: Feature) {
 // What the paid plan adds, in the order people care about. Kept in step with lib/plan.ts.
 const PERKS: { key: Feature; title: string; body: string }[] = [
   { key: "comments", title: "Comments and reactions", body: "Viewers reply at the exact moment in the video, and you see the views." },
+  { key: "ai", title: "AI captions, titles and summaries", body: "Written while you record, ready the moment you stop." },
   { key: "notifications", title: "Live notifications", body: "Know the moment someone watches, comments or reacts." },
   { key: "team", title: "Your whole team", body: "Invite people into one shared library. No per-seat pricing." },
   { key: "folders", title: "Folders", body: "Keep clients and projects apart." },
@@ -42,6 +43,7 @@ const HEADLINE: Record<Feature, string> = {
   upload: "Uploading videos comes with the paid plan",
   screenshotDownload: "Downloading screenshots comes with the paid plan",
   editor: "Editing videos comes with the paid plan",
+  ai: "AI captions and summaries come with the paid plan",
 };
 
 export function UpgradeHost() {

@@ -27,7 +27,7 @@ const ROW_LABELS: Record<string, string> = { mixed: "Sound", voice: "Voice", sou
 const MUTE_LABELS: Record<string, string> = { all: "Mute all sound", voice: "Mute voice", sound: "Mute tab sound" };
 const OVERLAY_LABELS: Record<OverlayType, string> = { blur: "Hide", arrow: "Arrow", box: "Box", highlight: "Highlight", text: "Text" };
 
-type Part = { id: number; start: number; end: number };
+export type Part = { id: number; start: number; end: number };
 type MutePart = Part & { track: string };
 type Edit = { trim: Range; cuts: Part[]; mutes: MutePart[]; overlays: Overlay[]; cover: number | null };
 type Picked = { kind: "cut" | "mute" | "overlay"; id: number } | null;
@@ -141,7 +141,7 @@ const icons = {
 };
 
 /** One sound row: the loudest moment of each slice, drawn as bars from the middle. */
-function Waveform({ peaks, from: viewFrom = 0, to: viewTo = 1 }: { peaks: Float32Array; from?: number; to?: number }) {
+export function Waveform({ peaks, from: viewFrom = 0, to: viewTo = 1 }: { peaks: Float32Array; from?: number; to?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current;
@@ -182,7 +182,7 @@ function Waveform({ peaks, from: viewFrom = 0, to: viewTo = 1 }: { peaks: Float3
  * A part on the timeline (a cut, a mute, an overlay's time): drag its sides to make it longer or
  * shorter, its middle to move it. Changes are live; `onDone` is called once a drag ends.
  */
-function PartBar({
+export function PartBar({
   part,
   duration,
   at,

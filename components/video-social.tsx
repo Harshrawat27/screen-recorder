@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/dialog";
 import "./video-social.css";
 import { openUpgrade } from "@/components/upgrade";
+import { AiProblem, AiSummary, AiWorking, Transcript, useTranscript, useVideoAi } from "@/components/video-ai";
 
 // The share page. A top bar with the title, stats and every tool (Copy link, the owner's
 // buttons, download and sharing, Watch later); the video with its call-to-action buttons and
@@ -148,6 +149,8 @@ export function VideoSocial({
   image = null,
   downloadLocked = false,
   editLocked = false,
+  aiOn = false,
+  owner = false,
 }: {
   space: string;
   id: string;
@@ -168,11 +171,35 @@ export function VideoSocial({
   downloadLocked?: boolean;
   /** The editor is on the paid plan: the owner's Edit button offers the upgrade. */
   editLocked?: boolean;
+  /** The sender's plan and backend write captions, a title and a summary (version 8). */
+  aiOn?: boolean;
+  /** Whoever recorded it (or the admin) is looking: they see captions and the summary being written. */
+  owner?: boolean;
 }) {
   const api = `/api/v/${space}/${id}/social`;
   const cta = useCta(space, id);
   const [meta, setMeta] = useState({ title: initialTitle, createdAt: initialCreatedAt });
   const [copied, setCopied] = useState(false);
+  // Just recorded: captions and the summary may still be on their way.
+  const [fresh] = useState(() => finishing || (initialCreatedAt !== null && Date.now() - initialCreatedAt < 3 * 60 * 1000));
+  const ai = useVideoAi(space, id, aiOn && !image, fresh);
+  const aiDone = ai?.status === "done" ? ai : null;
+  const lines = useTranscript(aiDone?.transcript ?? null);
+  const [tab, setTab] = useState<"comments" | "transcript">("comments");
+  // The written title replaces "Recording, 6 Dec…" in meta.json: show it once it's there.
+  useEffect(() => {
+    if (!aiDone?.title) return;
+    let cancelled = false;
+    fetch(metaUrl, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .catch(() => null)
+      .then((data: { title?: string | null } | null) => {
+        if (!cancelled && data?.title) setMeta((m) => (m.title === data.title ? m : { ...m, title: data.title ?? m.title }));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [aiDone?.title, metaUrl]);
 
   // A video opened right after recording may not have its title yet: keep asking for a bit.
   useEffect(() => {
@@ -681,6 +708,9 @@ export function VideoSocial({
         <>
           <CtaButtons cta={cta} />
           {reactionBar}
+          {ai?.status === "working" && owner && <AiWorking ai={ai} />}
+          {aiDone && <AiSummary ai={aiDone} onSeek={seek} />}
+          {(ai?.status === "failed" || ai?.status === "quota") && owner && <AiProblem ai={ai} />}
           {badge && (
           <p className="mt-6 text-sm text-muted">
             {image ? "Captured with" : "Recorded with"}{" "}
@@ -701,7 +731,16 @@ export function VideoSocial({
       {below}
     </div>
   ) : (
-    <Player src={src} poster={poster} finishing={finishing} onVideo={onVideo} bare belowVideo={below} />
+    <Player
+      src={src}
+      poster={poster}
+      finishing={finishing}
+      onVideo={onVideo}
+      bare
+      belowVideo={below}
+      captions={aiDone?.captions ?? null}
+      captionsLanguage={aiDone?.language ?? null}
+    />
   );
 
   const skeletonRows = (
@@ -723,6 +762,28 @@ export function VideoSocial({
     // box under the video. Either way it has a fixed height, so a long conversation scrolls
     // inside it instead of growing the page.
     <aside className="mx-5 mb-10 flex h-[min(70dvh,640px)] flex-col overflow-hidden rounded-panel border border-line bg-surface sm:mx-8 lg:m-0 lg:h-auto lg:w-[380px] lg:shrink-0 lg:rounded-none lg:border-0 lg:border-l">
+      {aiDone?.transcript ? (
+        // Comments and the transcript, as two tabs.
+        <div role="tablist" className="flex items-center gap-1 border-b border-line px-3 py-2.5">
+          {(["comments", "transcript"] as const).map((key) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={tab === key}
+              onClick={() => setTab(key)}
+              className={`inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-[15px] font-semibold transition-colors ${
+                tab === key ? "bg-sunken text-text" : "text-muted hover:text-text"
+              }`}
+            >
+              {key === "comments" ? "Comments" : "Transcript"}
+              {key === "comments" && enabled && (
+                <span className="tabular rounded-full bg-canvas px-2 text-xs font-semibold text-muted">{enabled.comments.length}</span>
+              )}
+            </button>
+          ))}
+        </div>
+      ) : (
       <div className="flex items-center justify-between border-b border-line px-5 py-4">
         <h2 className="text-lg">Comments</h2>
         {enabled ? (
@@ -731,8 +792,11 @@ export function VideoSocial({
           <span aria-hidden className="animate-pulse bg-sunken h-6 w-8 rounded-full" />
         ) : null}
       </div>
+      )}
 
-      {social === null ? (
+      {tab === "transcript" && aiDone?.transcript ? (
+        <Transcript lines={lines} video={videoRef} onSeek={seek} />
+      ) : social === null ? (
         <>
           {skeletonRows}
           <div className="border-t border-line p-4">

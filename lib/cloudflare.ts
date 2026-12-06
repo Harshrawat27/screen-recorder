@@ -142,6 +142,9 @@ export async function provision(token: string, current?: { accountId: string; up
   // Version 7: the Inbox Durable Object that pushes notifications to open dashboards. It's created
   // by the first upload that carries its migration; later uploads leave the migration out
   // (Cloudflare refuses to apply the same one twice), so on an update we try with it, then without.
+  // Version 8: Workers AI, for captions, titles and summaries. If Cloudflare won't add it, the
+  // rest is set up without it (the site then simply never shows them).
+  let ai = true;
   const upload = (inbox: "create" | "keep" | "none") => {
     const form = new FormData();
     form.append(
@@ -156,6 +159,7 @@ export async function provision(token: string, current?: { accountId: string; up
               { type: "d1", name: "DB", id: databaseId },
               { type: "secret_text", name: "UPLOAD_KEY", text: uploadKey },
               ...(inbox === "none" ? [] : [{ type: "durable_object_namespace", name: "INBOX", class_name: "Inbox" }]),
+              ...(ai ? [{ type: "ai", name: "AI" }] : []),
             ],
             ...(inbox === "create" ? { migrations: { new_tag: INBOX_MIGRATION, new_sqlite_classes: ["Inbox"] } } : {}),
           }),
@@ -166,17 +170,26 @@ export async function provision(token: string, current?: { accountId: string; up
     form.append("worker.mjs", new Blob([workerSource()], { type: "application/javascript+module" }), "worker.mjs");
     return cf(token, "worker", "PUT", `${base}/workers/scripts/${SCRIPT_NAME}`, form);
   };
+  const uploadAny = async (inbox: "create" | "keep" | "none") => {
+    try {
+      await upload(inbox);
+    } catch (err) {
+      if (!ai || !/\bai\b|workers ai/i.test((err as SetupError).detail ?? "")) throw err;
+      ai = false;
+      await upload(inbox);
+    }
+  };
   try {
-    await upload("create");
+    await uploadAny("create");
   } catch (err) {
     // Already has the Inbox (the migration was applied by an earlier update): upload without it.
     // If Cloudflare refuses the Durable Object for any other reason, set up everything else:
     // notifications still work, the bell just updates when the dashboard opens instead of live.
     const already = /migration|tag|already/i.test((err as SetupError).detail ?? "");
     try {
-      await upload(already ? "keep" : "none");
+      await uploadAny(already ? "keep" : "none");
     } catch {
-      if (already) await upload("none").catch(() => Promise.reject(err));
+      if (already) await uploadAny("none").catch(() => Promise.reject(err));
       else throw err;
     }
   }

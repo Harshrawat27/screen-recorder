@@ -33,6 +33,8 @@
 //   GET    /api/notifications?user=…        someone's latest notifications and unread count (needs UPLOAD_KEY)
 //   POST   /api/notifications/read          mark someone's notifications read (needs UPLOAD_KEY)
 //   GET    /live?ticket=…                   WebSocket: new notifications as they happen (signed ticket)
+//   POST   /api/ai/<id>/part?n=…&start=…    a piece of speech while recording: captions, title (version 8)
+//   POST   /api/ai/<id>/finish?…            after Stop: captions, transcript, summary, chapters (version 8)
 //   GET    /health                          version check
 //
 // From version 7, team members record with their own key (a member key). A member key can
@@ -772,8 +774,11 @@ async function afterUpload(env, key, method, body, recorder = null) {
       .bind(id, Date.now(), Date.now())
       .run();
   } else if (method === "DELETE" && file === "master.m3u8") {
-    // The extension cancelled the recording.
+    // The extension cancelled the recording: its captions and pieces of speech go too.
     await forgetRecording(env, id);
+    const list = await env.VIDEOS.list({ prefix: `videos/${id}/`, limit: 1000 });
+    const ai = list.objects.map((o) => o.key).filter((k) => /\/(ai[.-]|captions-|transcript-)/.test(k));
+    if (ai.length) await env.VIDEOS.delete(ai);
   }
 }
 
@@ -1141,8 +1146,16 @@ async function handleMembers(request, env, path) {
 }
 
 /** What a member key may do: upload and delete its own recordings' files, read its own photo. */
-async function memberRoute(request, env, path, url, userId) {
+async function memberRoute(request, env, path, url, userId, ctx) {
   const method = request.method;
+  // Captions and titles for their own recordings (version 8).
+  if (path.startsWith("/api/ai/")) {
+    const id = path.split("/")[3] ?? "";
+    await ensureSchema(env);
+    const row = VIDEO_ID.test(id) ? await env.DB.prepare("select recorded_by from videos where id = ?").bind(id).first() : null;
+    if (row && row.recorded_by !== userId) return json({ error: "forbidden" }, 403);
+    return handleAi(request, env, path, url, ctx);
+  }
   if (path === "/api/avatar" && method === "GET") {
     if (url.searchParams.get("user") !== userId) return json({ error: "forbidden" }, 403);
     return handleAvatar(request, env, url, path);
@@ -1173,6 +1186,336 @@ async function memberRoute(request, env, path, url, userId) {
   return json({ error: "forbidden" }, 403);
 }
 
+// ---- Captions, titles and summaries (version 8, Workers AI) -------------------------------
+//
+// While someone records, the extension sends the voice in short pieces (16 kHz WAV, about 30
+// seconds each). Each piece is written out with Whisper as it arrives, so when they press Stop
+// only the last one is left. The title is written as soon as there are enough words, so it's
+// usually in meta.json before the share page opens. After Stop, everything is put together:
+// captions (WebVTT), the transcript, a short summary and chapters, all saved next to the video:
+//
+//   ai-part-0003.json   one piece of transcript (removed once the video is done)
+//   ai.json             { status, stage, title, summary, chapters, captions, transcript, … }
+//   captions-<tag>.vtt  captions for the player
+//   transcript-<tag>.json
+//
+// It all runs on this account's Workers AI, so it uses the account's own free daily amount.
+// Whether it runs at all depends on the account owner's Showthrough plan: the website is asked
+// (signed with UPLOAD_KEY), and its answer is remembered for ten minutes.
+
+const SITE_URL = "https://www.showthrough.com";
+const SPEECH_MODEL = "@cf/openai/whisper-large-v3-turbo";
+// The first model that answers is used; the second is there in case the first is retired.
+const TEXT_MODELS = ["@cf/google/gemma-4-26b-a4b-it", "@cf/meta/llama-3.1-8b-instruct-fp8-fast"];
+const TITLE_AFTER_WORDS = 40;
+const MAX_PIECE_BYTES = 4 * 1024 * 1024;
+const AI_CHECK_MS = 10 * 60 * 1000;
+let aiCheck = { allowed: null, at: 0 };
+
+const pad4 = (n) => String(n).padStart(4, "0");
+const aiKey = (id, file) => `videos/${id}/${file}`;
+
+/** Whether the account owner's plan includes AI. Asked from the website, answer kept 10 minutes. */
+async function aiAllowed(env, requestUrl) {
+  if (env.AI_ALWAYS) return true; // local tests
+  if (aiCheck.allowed !== null && Date.now() - aiCheck.at < AI_CHECK_MS) return aiCheck.allowed;
+  const space = /^showthrough\.([a-z0-9-]+)\.workers\.dev$/.exec(new URL(requestUrl).hostname)?.[1];
+  if (!space) return false;
+  const ts = String(Date.now());
+  try {
+    const sig = await hmac(env.UPLOAD_KEY, `ai.${space}.${ts}`);
+    const res = await fetch(`${env.SITE_URL || SITE_URL}/api/worker/ai?space=${space}&ts=${ts}&sig=${sig}`, {
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const { allowed } = await res.json();
+    aiCheck = { allowed: Boolean(allowed), at: Date.now() };
+    return aiCheck.allowed;
+  } catch (err) {
+    // The website is unreachable: don't hold the recording's captions hostage to that.
+    console.warn("Could not check the plan for AI", err);
+    return aiCheck.allowed ?? true;
+  }
+}
+
+async function readJson(env, key) {
+  const object = await env.VIDEOS.get(key);
+  if (!object) return null;
+  try {
+    return await object.json();
+  } catch {
+    return null;
+  }
+}
+
+const putJson = (env, key, value) =>
+  env.VIDEOS.put(key, JSON.stringify(value), { httpMetadata: { contentType: "application/json", cacheControl: "no-cache" } });
+
+async function saveAi(env, id, change) {
+  const current = (await readJson(env, aiKey(id, "ai.json"))) ?? { version: 1, startedAt: Date.now() };
+  const next = { ...current, ...change, updatedAt: Date.now() };
+  await putJson(env, aiKey(id, "ai.json"), next);
+  return next;
+}
+
+/** Cloudflare's free daily amount is used up (or the account can't use Workers AI). */
+const outOfAi = (err) => /4006|daily free allocation|neurons|exceeded|capacity/i.test(String(err?.message ?? err));
+
+function base64(bytes) {
+  let out = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) out += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(out);
+}
+
+/** One piece of speech, written out. Times are moved to where the piece starts in the video. */
+async function transcribe(env, bytes, start, language) {
+  const result = await env.AI.run(SPEECH_MODEL, {
+    audio: base64(new Uint8Array(bytes)),
+    vad_filter: true,
+    condition_on_previous_text: false,
+    ...(language ? { language } : {}),
+  });
+  const segments = (result.segments ?? [])
+    .filter((s) => !(s.no_speech_prob > 0.8))
+    .map((s) => ({ start: Math.round((start + (s.start ?? 0)) * 100) / 100, end: Math.round((start + (s.end ?? 0)) * 100) / 100, text: String(s.text ?? "").trim() }))
+    .filter((s) => s.text);
+  return {
+    text: segments.map((s) => s.text).join(" ") || String(result.text ?? "").trim(),
+    segments,
+    language: result.transcription_info?.language ?? language ?? null,
+  };
+}
+
+async function parts(env, id) {
+  const list = await env.VIDEOS.list({ prefix: `videos/${id}/ai-part-`, limit: 1000 });
+  const all = await Promise.all(list.objects.map(async (o) => {
+    const part = await readJson(env, o.key);
+    return part ? { ...part, key: o.key } : null;
+  }));
+  return all.filter(Boolean).sort((a, b) => a.n - b.n);
+}
+
+const words = (text) => (text.match(/\S+/g) ?? []).length;
+
+/** Asks a text model for JSON. Tries each model in turn. */
+async function askJson(env, system, user, maxTokens) {
+  let lastError;
+  for (const model of TEXT_MODELS) {
+    try {
+      const result = await env.AI.run(model, {
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: user },
+        ],
+        max_tokens: maxTokens,
+        temperature: 0.3,
+      });
+      const text = typeof result?.response === "string" ? result.response : result?.response ? JSON.stringify(result.response) : (result?.choices?.[0]?.message?.content ?? "");
+      const found = /\{[\s\S]*\}/.exec(text);
+      if (found) return JSON.parse(found[0]);
+      lastError = new Error("No JSON in the answer");
+    } catch (err) {
+      if (outOfAi(err)) throw err;
+      lastError = err;
+    }
+  }
+  throw lastError;
+}
+
+const tidyTitle = (value) =>
+  clean(value, 120)
+    .replace(/^["'“”‘’]+|["'“”‘’.]+$/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+async function writeTitle(env, transcript) {
+  const answer = await askJson(
+    env,
+    'You name screen recordings. Reply with JSON only: {"title": "..."}. The title is 3 to 8 words, says what the video is about, in the same language as the transcript, no quotes, no emoji, no ending period.',
+    `Transcript of the start of a screen recording:\n\n${transcript.slice(0, 4000)}`,
+    60,
+  );
+  return tidyTitle(answer.title);
+}
+
+const stamp = (sec) => {
+  const s = Math.max(0, Math.floor(sec));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+
+function vttTime(sec) {
+  const ms = Math.max(0, Math.round(sec * 1000));
+  const h = Math.floor(ms / 3600000);
+  const m = Math.floor((ms % 3600000) / 60000);
+  const s = Math.floor((ms % 60000) / 1000);
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(ms % 1000).padStart(3, "0")}`;
+}
+
+/** Captions: long lines are split so each caption fits on two short lines. */
+function toVtt(segments) {
+  const cues = [];
+  for (const seg of segments) {
+    const list = seg.text.split(/\s+/);
+    const pieces = Math.max(1, Math.ceil(seg.text.length / 84));
+    const per = Math.ceil(list.length / pieces);
+    const length = (seg.end - seg.start) / pieces;
+    for (let i = 0; i < pieces; i++) {
+      const text = list.slice(i * per, (i + 1) * per).join(" ");
+      if (text) cues.push(`${vttTime(seg.start + i * length)} --> ${vttTime(seg.start + (i + 1) * length)}\n${text}`);
+    }
+  }
+  return `WEBVTT\n\n${cues.join("\n\n")}\n`;
+}
+
+async function writeSummary(env, segments, durationSec, needTitle) {
+  // Long videos: keep the prompt small by taking lines from across the whole video.
+  let lines = segments.map((s) => `[${stamp(s.start)}] ${s.text}`);
+  const budget = 24000;
+  while (lines.join("\n").length > budget && lines.length > 20) lines = lines.filter((_, i) => i % 2 === 0);
+  const chapters = durationSec >= 180;
+  const shape = [needTitle ? '"title": "3 to 8 words"' : null, '"summary": "2 or 3 sentences"', chapters ? '"chapters": [{"at": "m:ss", "title": "2 to 5 words"}]' : null]
+    .filter(Boolean)
+    .join(", ");
+  const answer = await askJson(
+    env,
+    `You summarise screen recordings for the people they're sent to. Reply with JSON only: {${shape}}. Write in the same language as the transcript. The summary says plainly what the video shows or asks, in 2 or 3 short sentences, without "In this video".${
+      chapters ? " Chapters: 3 to 8, in order, the first at 0:00, each starting where a new part of the video begins (use the times in the transcript)." : ""
+    }${needTitle ? " The title says what the video is about, with no quotes, emoji or ending period." : ""}`,
+    `Transcript (${stamp(durationSec)} long):\n\n${lines.join("\n")}`,
+    chapters ? 700 : 300,
+  );
+  const toSec = (at) => {
+    const bits = String(at ?? "").split(":").map(Number);
+    if (bits.some((b) => !Number.isFinite(b))) return null;
+    return bits.reduce((t, b) => t * 60 + b, 0);
+  };
+  return {
+    title: needTitle ? tidyTitle(answer.title) : null,
+    summary: clean(answer.summary, 1200) || null,
+    chapters: chapters && Array.isArray(answer.chapters)
+      ? answer.chapters
+          .map((c) => ({ at: toSec(c.at), title: clean(c.title, 80) }))
+          .filter((c) => c.at !== null && c.title && c.at <= durationSec)
+          .sort((a, b) => a.at - b.at)
+          .slice(0, 12)
+      : [],
+  };
+}
+
+/** POST /api/ai/<id>/part?n=…&start=…  One piece of speech while recording. */
+async function aiPart(env, id, url, body) {
+  const n = Number(url.searchParams.get("n"));
+  const start = Number(url.searchParams.get("start"));
+  if (!Number.isInteger(n) || n < 0 || n > 9999 || !Number.isFinite(start) || start < 0) return json({ error: "bad_part" }, 400);
+  if (!body.byteLength || body.byteLength > MAX_PIECE_BYTES) return json({ error: "bad_audio" }, 400);
+  let ai = (await readJson(env, aiKey(id, "ai.json"))) ?? (await saveAi(env, id, { status: "working", stage: "listening" }));
+  if (ai.status === "quota") return json({ error: "quota" }, 429);
+  let piece;
+  try {
+    piece = await transcribe(env, body, start, ai.language);
+  } catch (err) {
+    if (outOfAi(err)) {
+      await saveAi(env, id, { status: "quota" });
+      return json({ error: "quota" }, 429);
+    }
+    throw err;
+  }
+  await putJson(env, aiKey(id, `ai-part-${pad4(n)}.json`), { n, start, ...piece });
+  if (!ai.language && piece.language) ai = await saveAi(env, id, { language: piece.language });
+  // The title, as soon as there's enough to go on.
+  if (!ai.title) {
+    const sofar = (await parts(env, id)).map((p) => p.text).join(" ");
+    if (words(sofar) >= TITLE_AFTER_WORDS) {
+      const title = await writeTitle(env, sofar).catch((err) => (console.warn("No title yet", err), ""));
+      if (title) ai = await saveAi(env, id, { title });
+    }
+  }
+  return json({ ok: true, title: ai.title ?? null });
+}
+
+/**
+ * POST /api/ai/<id>/finish?n=…&start=…&placeholder=…  After Stop, with the last piece (if any).
+ * Answers at once; the rest happens after the answer, so the extension can open the share page.
+ */
+async function aiFinish(env, id, url, body, ctx) {
+  const ai = await saveAi(env, id, { status: "working", stage: "captions" });
+  const work = finishAi(env, id, url, body, ai).catch(async (err) => {
+    console.error("AI didn't finish", err);
+    await saveAi(env, id, { status: outOfAi(err) ? "quota" : "failed" }).catch(() => {});
+  });
+  if (ctx?.waitUntil) ctx.waitUntil(work);
+  else await work;
+  return json({ ok: true }, 202);
+}
+
+async function finishAi(env, id, url, body, ai) {
+  const n = Number(url.searchParams.get("n"));
+  const start = Number(url.searchParams.get("start"));
+  const placeholder = url.searchParams.get("placeholder") || "";
+  if (body.byteLength && body.byteLength <= MAX_PIECE_BYTES && Number.isInteger(n) && Number.isFinite(start)) {
+    const piece = await transcribe(env, body, start, ai.language);
+    await putJson(env, aiKey(id, `ai-part-${pad4(n)}.json`), { n, start, ...piece });
+  }
+  await completeAi(env, id, placeholder);
+}
+
+/** Puts the pieces together: captions, transcript, summary, chapters, and the title if needed. */
+async function completeAi(env, id, placeholder) {
+  const pieces = await parts(env, id);
+  const segments = pieces.flatMap((p) => p.segments);
+  let ai = (await readJson(env, aiKey(id, "ai.json"))) ?? {};
+  const tag = Date.now().toString(36);
+  if (!segments.length) {
+    // Nothing was said.
+    await saveAi(env, id, { status: "done", stage: null, empty: true, captions: null, transcript: null, summary: null, chapters: [] });
+    await cleanupParts(env, pieces);
+    return;
+  }
+  const captions = `captions-${tag}.vtt`;
+  const transcript = `transcript-${tag}.json`;
+  await Promise.all([
+    env.VIDEOS.put(aiKey(id, captions), toVtt(segments), { httpMetadata: { contentType: "text/vtt; charset=utf-8", cacheControl: "public, max-age=31536000, immutable" } }),
+    env.VIDEOS.put(aiKey(id, transcript), JSON.stringify(segments), { httpMetadata: { contentType: "application/json", cacheControl: "public, max-age=31536000, immutable" } }),
+  ]);
+  // Older files from an earlier run.
+  for (const old of [ai.captions, ai.transcript]) if (old && old !== captions && old !== transcript) await env.VIDEOS.delete(aiKey(id, old)).catch(() => {});
+  ai = await saveAi(env, id, { stage: "summary", captions, transcript });
+
+  // meta.json is written by the extension at the same moment Stop is pressed: wait for it.
+  let meta = null;
+  for (let i = 0; i < 15 && !meta; i++) {
+    meta = await readJson(env, aiKey(id, "meta.json"));
+    if (!meta) await new Promise((r) => setTimeout(r, 1000));
+  }
+  const durationSec = meta?.durationSec ?? segments[segments.length - 1].end;
+  const text = await writeSummary(env, segments, durationSec, !ai.title);
+  const title =
+    ai.title ||
+    text.title ||
+    (await writeTitle(env, segments.map((x) => x.text).join(" ")).catch((err) => (console.warn("No title", err), ""))) ||
+    null;
+  ai = await saveAi(env, id, { status: "done", stage: null, title, summary: text.summary, chapters: text.chapters, words: words(segments.map((s) => s.text).join(" ")) });
+  // Still the automatic "Recording, 6 Dec…" title: use the written one. A renamed video keeps its name.
+  if (meta && title && placeholder && meta.title === placeholder) {
+    await renameRecording(env, id, title).catch((err) => console.warn("Could not save the title", err));
+  }
+  await cleanupParts(env, pieces);
+}
+
+async function cleanupParts(env, pieces) {
+  const keys = pieces.map((p) => p.key).filter(Boolean);
+  if (keys.length) await env.VIDEOS.delete(keys).catch(() => {});
+}
+
+async function handleAi(request, env, path, url, ctx) {
+  const [id, action] = path.slice("/api/ai/".length).split("/");
+  if (!VIDEO_ID.test(id || "") || request.method !== "POST" || !["part", "finish"].includes(action)) return json({ error: "not_found" }, 404);
+  if (!env.AI) return json({ error: "no_ai" }, 501);
+  if (!(await aiAllowed(env, request.url))) return json({ error: "plan" }, 403);
+  const body = await request.arrayBuffer();
+  return action === "part" ? aiPart(env, id, url, body) : aiFinish(env, id, url, body, ctx);
+}
+
 const worker = {
   async fetch(request, rawEnv, ctx) {
     count("requests");
@@ -1180,23 +1523,23 @@ const worker = {
     if (env.DB && ctx?.waitUntil && Date.now() - tally.lastWrite > 30_000) {
       ctx.waitUntil(writeTally(env).catch((err) => console.error("Could not save usage", err)));
     }
-    return route(request, env);
+    return route(request, env, ctx);
   },
 };
 
-async function route(request, env) {
+async function route(request, env, ctx) {
   const url = new URL(request.url);
   const path = decodeURIComponent(url.pathname);
   const method = request.method;
 
   if (method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
-  if (path === "/health") return json({ ok: true, version: VERSION, live: Boolean(env.INBOX) });
+  if (path === "/health") return json({ ok: true, version: VERSION, live: Boolean(env.INBOX), ai: Boolean(env.AI) });
   if (path === "/live" && method === "GET") return handleLive(request, env, url);
 
   if (path.startsWith("/api/")) {
     if (!authorized(request, env)) {
       const member = await memberFor(request, env).catch(() => null);
-      if (member) return memberRoute(request, env, path, url, member);
+      if (member) return memberRoute(request, env, path, url, member, ctx);
       return json({ error: "unauthorized" }, 401);
     }
     if (path === "/api/members" || path.startsWith("/api/members/")) return handleMembers(request, env, path);
@@ -1226,6 +1569,7 @@ async function route(request, env) {
     }
     if (path.startsWith("/api/videos/")) return handleVideo(request, env, path.slice("/api/videos/".length));
     if (path.startsWith("/api/social/")) return handleSocial(request, env, path);
+    if (path.startsWith("/api/ai/")) return handleAi(request, env, path, url, ctx);
     if (path === "/api/notifications" || path === "/api/notifications/read") return handleNotifications(request, env, path, url);
 
     if (path.startsWith("/api/upload/")) {

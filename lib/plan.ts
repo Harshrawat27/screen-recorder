@@ -25,6 +25,7 @@ export const PAID_FEATURES = {
   folders: { label: "Folders", since: 4 },
   team: { label: "Team members", since: 7 },
   notifications: { label: "Live notifications", since: 7 },
+  ai: { label: "AI captions, titles and summaries", since: 8 },
   cta: { label: "Buttons under your videos", since: 0 },
   hideBadge: { label: "Hiding “Recorded with Showthrough”", since: 0 },
   // Needs nothing new in the Worker: uploaded files are stored exactly like a recording.

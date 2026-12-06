@@ -68,7 +68,9 @@ export default async function SharedVideoPage({ params, searchParams }: PageProp
   // On the free plan only the sender sees the comments panel (locked: using it offers the upgrade).
   const shot = isScreenshot(meta);
   const files = videoFileNames(meta?.thumbnail);
-  const ownerOnFree = Boolean(ws && features && !features.comments && (await managesVideo(ws, id, (await getSession())?.user.id)));
+  const viewer = ws ? (await getSession())?.user.id : undefined;
+  const owner = Boolean(ws && viewer && (await managesVideo(ws, id, viewer)));
+  const ownerOnFree = Boolean(ws && features && !features.comments && owner);
 
   return (
     <div className="min-h-screen">
@@ -87,6 +89,8 @@ export default async function SharedVideoPage({ params, searchParams }: PageProp
         image={shot ? `${base}/${SHOT_FILE}` : null}
         downloadLocked={!features?.screenshotDownload}
         editLocked={!features?.editor}
+        aiOn={Boolean(ws && ws.worker_version >= 8 && features?.ai)}
+        owner={owner}
       />
     </div>
   );

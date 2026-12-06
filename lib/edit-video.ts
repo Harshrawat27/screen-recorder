@@ -501,6 +501,8 @@ export async function saveEdit({
       if (oldNames.master !== "master.m3u8") gone.add(oldNames.master);
       // With only a new cover, the new playlist still uses the old pieces.
       if (fresh) for (const name of old.files) gone.add(name);
+      // Captions and the summary were for the old cut: they'd no longer match.
+      if (fresh) gone.add("ai.json");
       // Old separate sound tracks: replaced, or no longer matching the video.
       if (fresh && stems && stems.file !== stemsFile) {
         gone.add(stems.file);

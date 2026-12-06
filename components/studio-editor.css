@@ -1,0 +1,44 @@
+/* Sliders in the Studio editor: a thin track filled up to the value, and a round handle. */
+.studio-range {
+  appearance: none;
+  height: 18px;
+  background: transparent;
+  cursor: pointer;
+}
+.studio-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, #f35733 var(--fill, 0%), var(--line-strong) var(--fill, 0%));
+}
+.studio-range::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, #f35733 var(--fill, 0%), var(--line-strong) var(--fill, 0%));
+}
+.studio-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.2);
+  transition: transform 0.12s;
+}
+.studio-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+.studio-range:active::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+.studio-range:focus-visible {
+  outline: none;
+}
+.studio-range:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px rgba(243, 87, 51, 0.35), 0 1px 3px rgba(0, 0, 0, 0.2);
+}
