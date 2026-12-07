@@ -183,6 +183,8 @@ export function VideoSocial({
   // Just recorded: captions and the summary may still be on their way.
   const [fresh] = useState(() => finishing || (initialCreatedAt !== null && Date.now() - initialCreatedAt < 3 * 60 * 1000));
   const ai = useVideoAi(space, id, aiOn && !image, fresh);
+  // A full-page screenshot is shown at the full width and scrolls with the page, not shrunk to fit.
+  const [tallShot, setTallShot] = useState(false);
   const aiDone = ai?.status === "done" ? ai : null;
   const lines = useTranscript(aiDone?.transcript ?? null);
   const [tab, setTab] = useState<"comments" | "transcript">("comments");
@@ -726,7 +728,15 @@ export function VideoSocial({
     <div>
       <div className="grid place-items-center overflow-hidden rounded-panel border border-line bg-sunken">
         {/* eslint-disable-next-line @next/next/no-img-element -- served from the sender's own Cloudflare */}
-        <img src={image} alt={meta.title || "Screenshot"} className="block h-auto max-h-[78vh] w-auto max-w-full" />
+        <img
+          src={image}
+          alt={meta.title || "Screenshot"}
+          ref={(img) => {
+            if (img?.complete && img.naturalWidth) setTallShot(img.naturalHeight > img.naturalWidth * 2);
+          }}
+          onLoad={(e) => setTallShot(e.currentTarget.naturalHeight > e.currentTarget.naturalWidth * 2)}
+          className={tallShot ? "block h-auto w-full" : "block h-auto max-h-[78vh] w-auto max-w-full"}
+        />
       </div>
       {below}
     </div>

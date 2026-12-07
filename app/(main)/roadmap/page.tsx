@@ -73,6 +73,10 @@ const shipped: { week: string; items: ShippedItem[] }[] = [
         body: "Take a screenshot of the page or an area, add arrows, boxes, text and blur, and share it as a link. Free.",
       },
       {
+        title: "Full-page screenshots",
+        body: "Capture a whole scrolling page in one picture, top to bottom, then mark it up and share it like any screenshot.",
+      },
+      {
         title: "Upload your videos",
         body: "Drop an MP4, MOV or WebM into your dashboard and share it with a link, just like a recording. It goes straight to your own Cloudflare.",
       },
@@ -101,7 +105,6 @@ const shipped: { week: string; items: ShippedItem[] }[] = [
 ];
 
 const more: { title: string; body: string }[] = [
-  { title: "Full-page screenshots", body: "Capture a whole scrolling page in one picture, not just what's on screen." },
   { title: "Private links", body: "Password-protected videos, encrypted so only people with the link or password can watch." },
   { title: "Import from Loom", body: "Bring your whole Loom library over in one click." },
   { title: "Your own domain", body: "Share links on videos.yourcompany.com." },
