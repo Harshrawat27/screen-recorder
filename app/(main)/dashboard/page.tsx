@@ -13,7 +13,7 @@ import { foldersEnabled, listFolders } from "@/lib/folders";
 import { toLibraryVideos, videosBy } from "@/lib/library";
 import { getPersonal, personalEnabled } from "@/lib/personal";
 import { requireSession } from "@/lib/session";
-import { getAccess, syncPayment } from "@/lib/billing";
+import { getAccess, ownAccess, syncPayment } from "@/lib/billing";
 import { ownerFeatures } from "@/lib/plan";
 import { AdsConversionEvent } from "@/components/analytics";
 
@@ -59,7 +59,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const returning = params.checkout === "done";
   const redeemed = params.redeemed === "appsumo";
   let access = await getAccess(user);
-  if (returning && !access.paid && typeof params.payment_id === "string") {
+  // Their own purchase: a team member covered by their admin may have just bought a plan of their own.
+  if (returning && typeof params.payment_id === "string" && !(await ownAccess(user)).paid) {
     try {
       if (await syncPayment(params.payment_id, user.id)) access = await getAccess(user);
     } catch (err) {

@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { AdsConversionEvent } from "@/components/analytics";
 import { isNewAccount } from "@/lib/ads";
 import { Onboarding } from "@/components/onboarding";
-import { getAccess, syncPayment } from "@/lib/billing";
+import { getAccess, ownAccess, syncPayment } from "@/lib/billing";
 import { listVideos } from "@/lib/cloudflare";
 import { markExtensionConnected } from "@/lib/db";
 import { readyForDashboard, setupStep } from "@/lib/onboarding";
@@ -26,7 +26,8 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
   const checkout = one(params.checkout) === "done";
   const paymentId = one(params.payment_id);
   let access = await getAccess(user);
-  if (checkout && !access.paid && paymentId) {
+  // Their own purchase: a team member covered by their admin may have just bought a plan of their own.
+  if (checkout && paymentId && !(await ownAccess(user)).paid) {
     try {
       if (await syncPayment(paymentId, user.id)) access = await getAccess(user);
     } catch (err) {

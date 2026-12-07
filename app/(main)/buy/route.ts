@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
-import { createCheckout, getAccess } from "@/lib/billing";
+import { createCheckout, ownAccess } from "@/lib/billing";
 import { requestOrigin } from "@/lib/origin";
 import { getSession } from "@/lib/session";
 import { PUBLIC_CODES } from "@/lib/pricing";
 
 export const dynamic = "force-dynamic";
 
-// Every "Buy" button points here. Signed out: sign in first and come back. Already paid:
-// straight to the dashboard. Otherwise: open a Dodo checkout for the tier on sale.
+// Every "Buy" button points here. Signed out: sign in first and come back. Already bought it
+// themselves: straight to the dashboard. Otherwise: open a Dodo checkout for the tier on sale.
 export async function GET(request: Request) {
   const origin = await requestOrigin();
   // An optional discount code, e.g. /buy?code=INDIA50. Only codes we publish are passed on.
@@ -17,7 +17,8 @@ export async function GET(request: Request) {
   const session = await getSession();
   if (!session) return NextResponse.redirect(`${origin}/login?next=${encodeURIComponent(back)}`);
 
-  const access = await getAccess(session.user);
+  // Only their own purchase counts here: someone covered by a team may still want a plan of their own.
+  const access = await ownAccess(session.user);
   if (access.paid) return NextResponse.redirect(`${origin}/dashboard`);
 
   try {
