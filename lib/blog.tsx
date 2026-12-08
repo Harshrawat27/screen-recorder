@@ -126,6 +126,18 @@ const isLoomFreeFaqs = [
     a: "Yes. Loom's Starter plan is free, with up to 25 videos per person, a 5-minute limit on each screen recording, and video up to 720p.",
   },
   {
+    q: "What is Loom's Starter plan?",
+    a: "Starter is the name of Loom's free plan. It costs $0 and isn't a trial, but it limits each person to 25 videos and each screen recording to 5 minutes, at up to 720p.",
+  },
+  {
+    q: "How much does the Loom Starter plan cost?",
+    a: "Nothing. Starter is free. The paid plans are Business at $18 per user per month and Business + AI at $24 per user per month.",
+  },
+  {
+    q: "Does Loom's free plan expire?",
+    a: "No. Loom's pricing page lists no time limit on Starter, so you can stay on it. Only the 25-video and 5-minute limits apply.",
+  },
+  {
     q: "What happens when you reach 25 videos on Loom's free plan?",
     a: "You can't record new videos until you delete some or upgrade. Your existing videos stay available, and archived videos still count towards the 25.",
   },
@@ -284,6 +296,33 @@ const macRecorderFaqs = [
   {
     q: "Is there a Mac screen recorder without a subscription?",
     a: "Yes. The built-in tool, QuickTime, OBS and Showthrough are free, and Showthrough's paid plan is a one-time payment, like CleanShot X. Loom, Screen Studio and Cap Pro are subscriptions.",
+  },
+];
+
+const oneTimeFaqs = [
+  {
+    q: "What is the best one-time purchase screen recorder for Mac?",
+    a: "CleanShot X ($35 once) for screenshots and short clips, ScreenFlow ($199 once) for edited tutorials, and Showthrough for sharing recordings as a link: it's free with no video or time limit, and its paid plan is a single payment.",
+  },
+  {
+    q: "Is there a screen recorder with no subscription, no watermark and no time limit?",
+    a: "Yes. The Mac and Windows built-in recorders, OBS Studio and Showthrough are free with no watermark and no time limit. CleanShot X, ScreenFlow, Cap, Bandicam and Screenpresso can be bought once.",
+  },
+  {
+    q: "Does a one-time purchase include updates forever?",
+    a: "Usually not. CleanShot X and Screenpresso include a year of updates, then optional renewal. Bandicam's perpetual license covers one yearly version. You keep using the version you bought either way.",
+  },
+  {
+    q: "Is Snagit still a one-time purchase?",
+    a: "No. TechSmith moved Snagit and Camtasia to yearly subscriptions in February 2025. Snagit is $39 a year. Perpetual versions bought before then keep working.",
+  },
+  {
+    q: "Is Loom a one-time purchase?",
+    a: "No. Loom's paid plans are per user per month: $18 for Business and $24 for Business + AI. The free Starter plan stops at 25 videos and 5-minute recordings.",
+  },
+  {
+    q: "Are lifetime deal screen recorders worth it?",
+    a: "They are if you'll use the app for years and the deal says how long updates last. Check whether sharing needs a separate cloud subscription, and whether new major versions are a paid upgrade.",
   },
 ];
 
@@ -792,7 +831,10 @@ export const posts: Post[] = [
         </p>
 
         <h2>What the free Starter plan includes</h2>
-        <p>Starter is a real product, not just a trial, but its limits are tight if you record every day:</p>
+        <p>
+          Starter is a real product, not just a trial, but its limits are tight if you record every day (full details in{" "}
+          <Link href="/blog/is-loom-free">Is Loom free?</Link>):
+        </p>
         <ul>
           <li>
             <strong>25 videos per person.</strong> Once you reach 25, you delete old videos or upgrade.
@@ -1153,15 +1195,15 @@ export const posts: Post[] = [
   },
   {
     slug: "is-loom-free",
-    title: "Is Loom free? The free plan's limits, explained",
-    metaTitle: "Is Loom free? The 25-video and 5-minute limits explained",
+    title: "Is Loom free? Loom's free Starter plan and its limits, explained",
+    metaTitle: "Is Loom free? Loom Starter plan limits explained",
     description:
-      "Loom has a free Starter plan, but it stops at 25 videos and 5-minute recordings. What's included, what happens at the limits, and when it's worth paying.",
+      "Loom's free plan is called Starter: $0, but it stops at 25 videos and 5-minute recordings. What it includes, how it compares with Business, and when to pay.",
     excerpt:
       "What Loom's free plan includes, what happens when you hit 25 videos or 5 minutes, and whether you'll need to pay.",
     published: "2026-11-21",
-    updated: "2026-11-27",
-    readingMinutes: 5,
+    updated: "2026-12-08",
+    readingMinutes: 6,
     image: {
       src: "/blog/is-loom-free.webp",
       alt: "Is Loom free? A free plan card showing 25 of 25 videos used, a 5-minute recording timer at 0:00 and 720p video, with a recording limit reached warning",
@@ -1197,15 +1239,71 @@ export const posts: Post[] = [
         </div>
 
         <p className="text-sm">
-          Checked on 21 November 2026 against{" "}
+          Prices and plan limits rechecked on 8 December 2026 against{" "}
           <a href="https://www.loom.com/pricing" target="_blank" rel="noopener noreferrer nofollow">
             Loom&rsquo;s pricing page
-          </a>{" "}
-          and{" "}
+          </a>
+          ; other details checked on 21 November 2026 against{" "}
           <a href="https://support.atlassian.com/loom/docs/how-long-can-i-record/" target="_blank" rel="noopener noreferrer nofollow">
             Loom&rsquo;s help centre
           </a>
           .
+        </p>
+
+        <h2>What is Loom&rsquo;s Starter plan?</h2>
+        <p>
+          Starter is the name of Loom&rsquo;s free plan. It costs $0, needs no card, and Loom&rsquo;s pricing page lists no time limit on it, so
+          it isn&rsquo;t a trial: you can stay on it as long as you like. If you see &ldquo;Loom Starter plan cost&rdquo; anywhere, the answer is
+          nothing; the limits below are what you pay with instead.
+        </p>
+
+        <h2>Loom Starter vs Business: what changes when you pay</h2>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col"></th>
+                <th scope="col">Starter (free)</th>
+                <th scope="col">Business</th>
+                <th scope="col">Business + AI</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Price</th>
+                <td>$0</td>
+                <td>$18 per user per month</td>
+                <td>$24 per user per month</td>
+              </tr>
+              <tr>
+                <th scope="row">Videos</th>
+                <td>25 per person</td>
+                <td>Unlimited</td>
+                <td>Unlimited</td>
+              </tr>
+              <tr>
+                <th scope="row">Recording length</th>
+                <td>5 minutes</td>
+                <td>Unlimited</td>
+                <td>Unlimited</td>
+              </tr>
+              <tr>
+                <th scope="row">Video quality</th>
+                <td>Up to 720p</td>
+                <td>Up to 4K</td>
+                <td>Up to 4K</td>
+              </tr>
+              <tr>
+                <th scope="row">Loom&rsquo;s AI tools</th>
+                <td>No</td>
+                <td>No</td>
+                <td>Yes</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Paying yearly saves up to 17%. For what a whole team pays in a year, see <Link href="/blog/loom-pricing">Loom pricing explained</Link>.
         </p>
 
         <h2>What Loom&rsquo;s free plan includes</h2>
@@ -2618,7 +2716,8 @@ export const posts: Post[] = [
         </p>
         <p>
           <strong>The catch:</strong> it&rsquo;s built for screenshots and short clips first. For long recordings with your camera, a dedicated
-          video recorder suits better.
+          video recorder suits better. For other apps you pay for once, see{" "}
+          <Link href="/blog/one-time-purchase-screen-recorders">screen recorders with no subscription</Link>.
         </p>
 
         <h2>6. Screen Studio: the prettiest demos</h2>
@@ -3630,7 +3729,8 @@ export const posts: Post[] = [
             <strong>How often will you record?</strong> Free plans with video or length limits run out fast if you record every day.
           </li>
           <li>
-            <strong>Monthly or once?</strong> Per-user monthly plans add up for teams. Some tools are free with no limits, and some are one-time payments.
+            <strong>Monthly or once?</strong> Per-user monthly plans add up for teams. Some tools are free with no limits, and some are one-time payments
+            (see <Link href="/blog/one-time-purchase-screen-recorders">screen recorders with no subscription</Link>).
           </li>
         </ol>
         <p>
@@ -4050,6 +4150,276 @@ export const posts: Post[] = [
 
         <h2>Questions people ask</h2>
         {remoteCollabFaqs.map((f) => (
+          <div key={f.q}>
+            <h3>{f.q}</h3>
+            <p>{f.a}</p>
+          </div>
+        ))}
+      </>
+    ),
+  },
+  {
+    slug: "one-time-purchase-screen-recorders",
+    title: "Screen recorders with no subscription: one-time purchase options for Mac and Windows",
+    metaTitle: "One-time purchase screen recorders (no subscription)",
+    description:
+      "Screen recorders you pay for once, not every month: Showthrough, CleanShot X, Cap, ScreenFlow, Bandicam and Screenpresso. Prices, updates, and what one-time really means.",
+    excerpt:
+      "The screen recorders you can still buy once, what each costs, how long updates last, and which big names have moved to subscriptions.",
+    published: "2026-12-08",
+    updated: "2026-12-08",
+    readingMinutes: 7,
+    image: {
+      src: "/blog/one-time-purchase-screen-recorders.webp",
+      alt: "A laptop recording its screen, with an orange Pay once price tag and a crossed-out monthly calendar beside it",
+      width: 1600,
+      height: 900,
+    },
+    faqs: oneTimeFaqs,
+    Body: () => (
+      <>
+        <p>
+          Most screen recorders now charge every month, often per person. If you&rsquo;d rather pay once and keep the app, you still have good
+          options, on Mac and on Windows. Here&rsquo;s what each one costs, how long its updates last, and which well-known tools no longer sell a
+          one-time license.
+        </p>
+
+        <figure>
+          <Image
+            src="/blog/one-time-purchase-screen-recorders.webp"
+            alt="A laptop recording its screen, with an orange Pay once price tag and a crossed-out monthly calendar beside it"
+            width={1600}
+            height={900}
+            sizes="(min-width: 768px) 720px, 100vw"
+            priority
+          />
+        </figure>
+
+        <div className="callout">
+          <p>
+            <strong>Quick answer:</strong> on Mac, CleanShot X ($35 once) and ScreenFlow ($199 once) are the best-known one-time purchases. On
+            Windows, Bandicam and Screenpresso sell perpetual licenses. Cap ($58 once) works on both. For sharing recordings as a link,{" "}
+            <Link href="/">Showthrough</Link> is free with no video or time limit, and its paid plan is a{" "}
+            <Link href="/pricing">single payment</Link>. Snagit, Camtasia, Screen Studio and Loom are subscriptions.
+          </p>
+        </div>
+
+        <p className="text-sm">Prices checked on 8 December 2026 on each tool&rsquo;s own pricing page, in US dollars before tax.</p>
+
+        <h2>One-time purchase screen recorders compared</h2>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Tool</th>
+                <th scope="col">Works on</th>
+                <th scope="col">Pay once</th>
+                <th scope="col">Updates</th>
+                <th scope="col">Share as a link</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Showthrough</th>
+                <td>Mac, Windows, Chromebook (Chrome)</td>
+                <td>Free; paid plan is one payment</td>
+                <td>Every future update, if you buy at today&rsquo;s price</td>
+                <td>Yes, the moment you stop</td>
+              </tr>
+              <tr>
+                <th scope="row">CleanShot X</th>
+                <td>Mac</td>
+                <td>$35</td>
+                <td>1 year, then $19 a year (optional)</td>
+                <td>Yes, 1 GB of CleanShot Cloud</td>
+              </tr>
+              <tr>
+                <th scope="row">Cap Desktop License</th>
+                <td>Mac, Windows, Linux</td>
+                <td>$58 (or $29 a year)</td>
+                <td>Not stated</td>
+                <td>25 links a month, up to 5 minutes each</td>
+              </tr>
+              <tr>
+                <th scope="row">ScreenFlow</th>
+                <td>Mac</td>
+                <td>$199</td>
+                <td>The version you buy</td>
+                <td>No, exports a file</td>
+              </tr>
+              <tr>
+                <th scope="row">Bandicam</th>
+                <td>Windows</td>
+                <td>$77 list, often discounted</td>
+                <td>The version you buy (Bandicam 2027)</td>
+                <td>No, saves a file</td>
+              </tr>
+              <tr>
+                <th scope="row">Screenpresso Pro</th>
+                <td>Windows</td>
+                <td>Yes, price shown at checkout</td>
+                <td>1 year, then optional paid maintenance</td>
+                <td>No, saves a file</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>What &ldquo;one-time&rdquo; really means</h2>
+        <p>
+          A one-time purchase is a perpetual license: the version you buy keeps working, with no renewal. What usually isn&rsquo;t forever is
+          updates. Read this line before you buy, because it decides what the app really costs over a few years:
+        </p>
+        <ul>
+          <li>
+            <strong>A year of updates, then optional renewal.</strong> CleanShot X and Screenpresso work this way. Skip the renewal and you keep
+            the last version you got.
+          </li>
+          <li>
+            <strong>One version only.</strong> Bandicam sells a perpetual license for Bandicam 2027. When a new yearly version comes out, moving to
+            it is a paid upgrade.
+          </li>
+          <li>
+            <strong>Updates for life.</strong> Rarer. Showthrough&rsquo;s paid plan includes every future update if you buy at the current price.
+          </li>
+        </ul>
+        <p>
+          Also check whether the app needs a cloud service to share videos. A one-time app with a paid cloud on top is not really subscription-free
+          if you need the cloud every day.
+        </p>
+
+        <h2>1. Showthrough: free, with a one-time paid plan</h2>
+        <p>
+          <Link href="/">Showthrough</Link> is a Chrome extension, so it works the same on Mac, Windows and Chromebook. It records your screen, a
+          tab or a window with your camera and voice, uploads while you talk, and copies a share link the moment you stop. There&rsquo;s no limit on
+          how many videos you record or how long they run, no watermark on your videos, and viewers watch in any browser without an account.
+        </p>
+        <p>
+          Videos are stored in your own Cloudflare account, connected in one click, so there&rsquo;s no storage plan to pay for either. The free
+          plan covers recording and sharing. Comments, reactions, view counts, notifications, folders and team invites are on the paid plan, which
+          is <Link href="/pricing">one payment</Link> with no per-seat pricing.
+        </p>
+        <p>
+          <strong>The catch:</strong> you need a free Cloudflare account, and there&rsquo;s no editor or AI summaries yet. It&rsquo;s for sending
+          updates, not for polished demos. We make it.
+        </p>
+
+        <h2>2. CleanShot X: the Mac favourite, $35 once</h2>
+        <p>
+          <a href="https://cleanshot.com/pricing" target="_blank" rel="noopener noreferrer nofollow">
+            CleanShot X
+          </a>{" "}
+          replaces the Mac&rsquo;s screenshot tool with a better one: scrolling screenshots, annotations, text recognition, and screen recording as
+          video or GIF. The Basic license is $35 once, with a year of updates and 1 GB of CleanShot Cloud for sharing links. After the first year,
+          updates are an optional $19 a year.
+        </p>
+        <p>
+          <strong>The catch:</strong> it&rsquo;s Mac only and built for screenshots and short clips first. 1 GB of cloud fills up fast with video;
+          unlimited cloud is the Pro subscription.
+        </p>
+
+        <h2>3. Cap: open source, $58 once for commercial use</h2>
+        <p>
+          <a href="https://cap.so/pricing" target="_blank" rel="noopener noreferrer nofollow">
+            Cap
+          </a>{" "}
+          is an open-source recorder for Mac, Windows and Linux with a built-in editor. The free version is for personal use only. For work, the
+          Desktop License is $58 once (or $29 a year) and adds commercial use and unlimited local recording.
+        </p>
+        <p>
+          <strong>The catch:</strong> the one-time license includes 25 share links a month, each up to 5 minutes. Unlimited cloud sharing is Cap
+          Pro, a subscription at $8.16 per user per month billed yearly.
+        </p>
+
+        <h2>4. ScreenFlow: a full editor for Mac, $199 once</h2>
+        <p>
+          <a href="https://www.telestream.net/screenflow/store.asp" target="_blank" rel="noopener noreferrer nofollow">
+            ScreenFlow
+          </a>{" "}
+          records your screen, camera and microphone and puts them on an editing timeline, which makes it a favourite for tutorials and courses.
+          The base license is $199, paid once. Its stock media library is an optional subscription.
+        </p>
+        <p>
+          <strong>The catch:</strong> it&rsquo;s Mac only, the most expensive here, and it gives you a file to upload yourself, not a link.
+        </p>
+
+        <h2>5. Bandicam: Windows recording, perpetual license</h2>
+        <p>
+          <a href="https://bandicam.com/buy" target="_blank" rel="noopener noreferrer nofollow">
+            Bandicam
+          </a>{" "}
+          is a long-running Windows recorder, popular for games and tutorials. Its perpetual personal license for Bandicam 2027 lists at $77 and is
+          often on sale. There&rsquo;s also a cheaper yearly license. Without a license, recordings carry a watermark and are time-limited.
+        </p>
+        <p>
+          <strong>The catch:</strong> &ldquo;perpetual&rdquo; covers that year&rsquo;s version. The personal license is for non-commercial use;
+          businesses need the business license.
+        </p>
+
+        <h2>6. Screenpresso Pro: Windows screenshots and video</h2>
+        <p>
+          <a href="https://www.screenpresso.com/pricing/" target="_blank" rel="noopener noreferrer nofollow">
+            Screenpresso
+          </a>{" "}
+          is a Windows screenshot tool that also records video in HD or 4K with system sound. The Pro version is a one-time purchase per user with a
+          year of updates; after that, maintenance is optional and you keep your version if you stop.
+        </p>
+        <p>
+          <strong>The catch:</strong> Windows 11 only, and it&rsquo;s a screenshot tool first, so video is simpler than in a dedicated recorder.
+        </p>
+
+        <h2>Free forever, nothing to buy</h2>
+        <p>If you don&rsquo;t need a link or an editor, you may not need to buy anything:</p>
+        <ul>
+          <li>
+            <strong>Mac:</strong> press <Keys>Shift</Keys> + <Keys>Command</Keys> + <Keys>5</Keys>. No watermark and no time limit, but it saves a
+            .mov file. See <Link href="/blog/how-to-screen-record-on-mac">how to screen record on Mac</Link>.
+          </li>
+          <li>
+            <strong>Windows:</strong> the Snipping Tool on Windows 11 (<Keys>Windows</Keys> + <Keys>Shift</Keys> + <Keys>R</Keys>) or the Xbox
+            Game Bar. See <Link href="/blog/how-to-screen-record-on-windows">how to screen record on Windows</Link>.
+          </li>
+          <li>
+            <strong>OBS Studio:</strong> free and open source on Mac, Windows and Linux, with full control and no limits, but more setup.
+          </li>
+        </ul>
+
+        <h2>Well-known tools that are subscription only</h2>
+        <ul>
+          <li>
+            <strong>Snagit and Camtasia</strong> moved to yearly subscriptions in February 2025, according to{" "}
+            <a href="https://support.techsmith.com/hc/en-us/articles/31112245401229" target="_blank" rel="noopener noreferrer nofollow">
+              TechSmith
+            </a>
+            . Snagit is now $39 a year. Perpetual versions you already own keep working.
+          </li>
+          <li>
+            <strong>Screen Studio</strong> is $9 a month billed yearly, or $29 monthly, with no one-time option.
+          </li>
+          <li>
+            <strong>Loom</strong> is $18 per user per month on Business; the free plan stops at 25 videos and 5-minute recordings (see{" "}
+            <Link href="/blog/is-loom-free">Is Loom free?</Link>).
+          </li>
+        </ul>
+
+        <h2>Best one-time purchase screen recorder for Mac</h2>
+        <p>
+          <strong>For screenshots and short clips,</strong> CleanShot X at $35 is the best value. <strong>For edited tutorials,</strong> ScreenFlow
+          at $199. <strong>For videos you send to clients or a team,</strong> Showthrough, because it gives you a link straight away with no
+          watermark, no time limit and no monthly fee. If you only need a file, the built-in recorder is free and has no limits either. For more
+          options, see <Link href="/blog/best-screen-recorders-for-mac">the best screen recorders for Mac</Link>.
+        </p>
+
+        <h2>Why I made Showthrough a one-time payment</h2>
+        <p>
+          As a freelancer, I sent clients screen recordings almost every day. On Loom&rsquo;s free plan, the 5-minute limit meant recording two or
+          three videos to explain one thing, so I ended up paying for the $18 plan, every month.
+          When I built <Link href="/">Showthrough</Link>, I made recording and sharing free, and the extras a{" "}
+          <Link href="/pricing">single payment</Link>.
+        </p>
+
+        <h2>Questions people ask</h2>
+        {oneTimeFaqs.map((f) => (
           <div key={f.q}>
             <h3>{f.q}</h3>
             <p>{f.a}</p>
