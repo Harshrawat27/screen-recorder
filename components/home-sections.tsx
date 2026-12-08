@@ -68,7 +68,7 @@ function StopVisual({ v }: { v: V }) {
       <div className="flex items-center gap-3 rounded-full border border-line bg-surface py-2 pl-4 pr-2 shadow-pop">
         <span className="size-2.5 rounded-full bg-text" />
         <span className="tabular font-semibold">4:12</span>
-        <span className="btn-primary rounded-full bg-text px-4 py-1.5 text-sm font-semibold text-canvas">{v.stop}</span>
+        <span className="btn-primary rounded-control bg-text px-4 py-1.5 text-sm font-semibold text-canvas">{v.stop}</span>
       </div>
       <svg viewBox="0 0 20 40" className="h-8 w-4 text-faint" fill="none" aria-hidden>
         <path d="M10 2v34M4 30l6 6 6-6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
@@ -400,7 +400,7 @@ export function Pricing({ price, notice, locale = "en" }: { sold?: number; price
             unit={t.noCard}
             note={t.freeNote}
             button={
-              <a href="/start" className={buttonClass("secondary", "lg", "w-full rounded-full")}>
+              <a href="/start" className={buttonClass("secondary", "lg", "w-full")}>
                 {t.startFree}
               </a>
             }
@@ -416,11 +416,11 @@ export function Pricing({ price, notice, locale = "en" }: { sold?: number; price
               highlight={lifetimeOpen}
               button={
                 lifetimeOpen ? (
-                  <a href="/buy" className={buttonClass("primary", "lg", "w-full rounded-full")}>
+                  <a href="/buy" className={buttonClass("primary", "lg", "w-full")}>
                     {fill(t.buy, { price: lifetime.tier.price })}
                   </a>
                 ) : (
-                  <span className={buttonClass("secondary", "lg", "w-full cursor-default rounded-full opacity-70")}>
+                  <span className={buttonClass("secondary", "lg", "w-full cursor-default opacity-70")}>
                     {t.badges[lifetime.state]}
                   </span>
                 )
@@ -440,7 +440,7 @@ export function Pricing({ price, notice, locale = "en" }: { sold?: number; price
               note={t.tiers.launch.note}
               muted
               button={
-                <span className={buttonClass("secondary", "lg", "w-full cursor-default rounded-full opacity-70")}>{t.laterButton}</span>
+                <span className={buttonClass("secondary", "lg", "w-full cursor-default opacity-70")}>{t.laterButton}</span>
               }
               items={[
                 { key: "all", text: t.macEverything },
@@ -649,13 +649,13 @@ export function FinalCta({ price, locale = "en" }: { price: number; locale?: Loc
         <div className="mt-10 flex flex-wrap justify-center gap-3">
           <a
             href="/start"
-            className="inline-flex h-13 items-center rounded-full bg-canvas px-8 text-base font-semibold text-text shadow-pop transition-opacity hover:opacity-90"
+            className="inline-flex h-13 items-center rounded-control bg-canvas px-8 text-base font-semibold text-text shadow-pop transition-opacity hover:opacity-90"
           >
             {t.start}
           </a>
           <a
             href="/buy"
-            className="inline-flex h-13 items-center rounded-full border border-canvas/30 px-8 text-base font-semibold text-canvas transition-colors hover:bg-canvas/10"
+            className="inline-flex h-13 items-center rounded-control border border-canvas/30 px-8 text-base font-semibold text-canvas transition-colors hover:bg-canvas/10"
           >
             {fill(t.buy, { price })}
           </a>

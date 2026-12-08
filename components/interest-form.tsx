@@ -306,7 +306,7 @@ export function InterestForm() {
         className={buttonClass(
           'primary',
           'lg',
-          'mt-7 w-full rounded-full disabled:opacity-60'
+          'mt-7 w-full disabled:opacity-60'
         )}
       >
         {status === 'sending' ? 'Sending…' : 'Count me in'}

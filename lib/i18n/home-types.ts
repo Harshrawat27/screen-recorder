@@ -25,17 +25,13 @@ export type HomeCopy = {
     pillUpdates: string;
     pillAfterMac: string; // {mac}
     h1: string;
-    line1: string;
-    sayNo: string;
-    items: { no: string; yes: string }[];
+    /** Headline: "{mode}{joiner}" / "{job}", e.g. "Instant mode" + " for the" / "standup you can skip." The joiner carries its own leading space (none in Japanese). */
+    joiner: string;
+    modes: { mode: string; job: string }[];
     sub: string;
     startFree: string;
     seeHow: string;
     freeLine: string;
-    paidLead: string;
-    paidLink: string; // {price}
-    noSub: string;
-    appsumo: string;
     cfLine: string;
     cfFaq: string;
   };

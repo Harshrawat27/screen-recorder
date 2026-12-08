@@ -106,10 +106,10 @@ export function UpgradeHost() {
         <p className="mt-5 text-sm text-muted">Everything you have now stays free: unlimited recording, share links, search, download.</p>
         <div className="mt-6 flex flex-wrap gap-2">
           {/* /buy signs in if needed, then goes straight to checkout. */}
-          <a href="/buy" className={buttonClass("primary", "md", "rounded-full px-6")}>
+          <a href="/buy" className={buttonClass("primary", "md", "px-6")}>
             Upgrade
           </a>
-          <Link href="/pricing" onClick={() => setOpen(false)} className={buttonClass("secondary", "md", "rounded-full px-6")}>
+          <Link href="/pricing" onClick={() => setOpen(false)} className={buttonClass("secondary", "md", "px-6")}>
             See pricing
           </Link>
         </div>

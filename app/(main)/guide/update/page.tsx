@@ -120,7 +120,7 @@ export default function UpdateGuidePage() {
         </Note>
 
         <div className="mt-12">
-          <Link href="/dashboard" className={buttonClass("primary", "lg", "rounded-full px-7")}>
+          <Link href="/dashboard" className={buttonClass("primary", "lg", "px-7")}>
             Go to your dashboard
           </Link>
         </div>

@@ -27,7 +27,7 @@ export default function NotFound() {
             ["/alternatives", "Loom alternatives"],
           ].map(([href, label]) => (
             <li key={href}>
-              <Link href={href} className="inline-block rounded-full border border-line bg-surface px-4 py-2 hover:border-line-strong">
+              <Link href={href} className="inline-block rounded-control border border-line bg-surface px-4 py-2 hover:border-line-strong">
                 {label}
               </Link>
             </li>

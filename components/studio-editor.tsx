@@ -19,6 +19,8 @@ import {
   keptRanges,
   loadFromCloud,
   loadFromExtension,
+  deleteFromExtension,
+  STUDIO_EXT_KEY,
   pathAt,
   readInput,
   shiftInput,
@@ -256,7 +258,15 @@ export function StudioEditor({
       try {
         let rec: StudioRecording | null = null;
         let saved: Edits | null = null;
-        if (source.kind === "local") rec = await loadFromExtension(source.id, source.extensionId, 8000);
+        if (source.kind === "local") {
+          // Remember which copy of the extension this is, so the dashboard can list its recordings.
+          if (source.extensionId) {
+            try {
+              localStorage.setItem(STUDIO_EXT_KEY, source.extensionId);
+            } catch {}
+          }
+          rec = await loadFromExtension(source.id, source.extensionId, 8000);
+        }
         else {
           const cloud = await loadFromCloud(source.base);
           rec = cloud?.recording ?? null;
@@ -274,7 +284,13 @@ export function StudioEditor({
         }
         setRecording(rec);
         setEdits(start);
-        setTitle((t) => t || rec.project.title || "Studio recording");
+        let keptTitle: string | null = null;
+        if (source.kind === "local") {
+          try {
+            keptTitle = localStorage.getItem(`studio-title:${rec.project.id}`);
+          } catch {}
+        }
+        setTitle((t) => t || keptTitle || rec.project.title || "Studio recording");
         setPhase("ready");
         decodeSounds(rec.files.audio, rec.project.audioTracks ?? [])
           .then((s) => !cancelled && setSounds(s))
@@ -362,13 +378,19 @@ export function StudioEditor({
     }
   }, [urls]);
 
-  // Edits stay in this browser between visits (until it's saved).
+  // Edits and the title stay in this browser between visits (until it's saved).
   useEffect(() => {
     if (!edits || !recording || source.kind !== "local") return;
     try {
       localStorage.setItem(`studio-edits:${recording.project.id}`, JSON.stringify(edits));
     } catch {}
   }, [edits, recording, source.kind]);
+  useEffect(() => {
+    if (!recording || source.kind !== "local" || !title) return;
+    try {
+      localStorage.setItem(`studio-title:${recording.project.id}`, title);
+    } catch {}
+  }, [title, recording, source.kind]);
 
   // Undo and redo: each change is kept, except that a run of quick changes (a drag, a slider)
   // counts as one.
@@ -819,6 +841,15 @@ export function StudioEditor({
         onProgress: (step, progress) => setJob((j) => (j ? { ...j, step, progress } : j)),
       });
       setJob((j) => (j ? { ...j, step: "finishing", progress: 1, url } : j));
+      // Saved with everything needed to edit it again from the cloud: the copy kept in this
+      // browser can go, so it no longer shows as a local recording in the dashboard.
+      if (source.kind === "local") {
+        deleteFromExtension(source.id, source.extensionId).catch(() => {});
+        try {
+          localStorage.removeItem(`studio-edits:${source.id}`);
+          localStorage.removeItem(`studio-title:${source.id}`);
+        } catch {}
+      }
     } catch (err) {
       if (abort.signal.aborted) setJob(null);
       else setJob((j) => (j ? { ...j, error: (err as Error).message || "The video couldn't be saved." } : j));

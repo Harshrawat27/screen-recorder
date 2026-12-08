@@ -969,7 +969,7 @@ export function VideoSocial({
                               <button
                                 type="submit"
                                 disabled={!reply.text.trim() || replyPosting}
-                                className="btn-primary inline-flex h-7 items-center rounded-full bg-text px-3 text-[13px] font-semibold text-canvas transition-colors hover:bg-text/85 disabled:opacity-40"
+                                className="btn-primary inline-flex h-7 items-center rounded-control bg-text px-3 text-[13px] font-semibold text-canvas transition-colors hover:bg-text/85 disabled:opacity-40"
                               >
                                 {replyPosting ? "Replying…" : "Reply"}
                               </button>
@@ -1049,7 +1049,7 @@ export function VideoSocial({
               <button
                 type="submit"
                 disabled={!draft.trim() || posting}
-                className="btn-primary inline-flex h-8 items-center rounded-full bg-text px-3.5 text-[13px] font-semibold text-canvas transition-colors hover:bg-text/85 disabled:opacity-40"
+                className="btn-primary inline-flex h-8 items-center rounded-control bg-text px-3.5 text-[13px] font-semibold text-canvas transition-colors hover:bg-text/85 disabled:opacity-40"
               >
                 {posting ? "Posting…" : "Post"}
               </button>

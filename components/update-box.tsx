@@ -37,7 +37,7 @@ export function UpdateBox({ version, notes, included }: { version: number; notes
           type="button"
           onClick={update}
           disabled={pending}
-          className="btn-primary mt-3 inline-flex h-8 w-full items-center justify-center rounded-full bg-text px-3 text-[13px] font-semibold text-canvas transition-colors hover:bg-text/85 disabled:opacity-60"
+          className="btn-primary mt-3 inline-flex h-8 w-full items-center justify-center rounded-control bg-text px-3 text-[13px] font-semibold text-canvas transition-colors hover:bg-text/85 disabled:opacity-60"
         >
           {pending ? "Opening Cloudflare…" : `Update to version ${version}`}
         </button>

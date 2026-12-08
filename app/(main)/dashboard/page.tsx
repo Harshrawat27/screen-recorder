@@ -9,6 +9,7 @@ import { listVideos } from "@/lib/cloudflare";
 import { MEDIA_URL } from "@/lib/config";
 import { firstName, getTeamContext, teamPeople, teamsEnabled } from "@/lib/team";
 import { LibraryActions, LibraryView } from "@/components/library-ui";
+import { LocalStudioRecordings } from "@/components/local-studio";
 import { foldersEnabled, listFolders } from "@/lib/folders";
 import { toLibraryVideos, videosBy } from "@/lib/library";
 import { getPersonal, personalEnabled } from "@/lib/personal";
@@ -213,6 +214,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
             We couldn&rsquo;t reach your video backend just now. If you connected Cloudflare a moment ago, give it a minute and refresh.
           </p>
         )}
+
+        {/* Studio recordings still only in this browser (read from the extension). */}
+        {setupDone && workspace && <LocalStudioRecordings />}
 
         {setupDone && workspace ? (
           <LibraryView

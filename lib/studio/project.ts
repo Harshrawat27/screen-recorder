@@ -103,6 +103,57 @@ export function loadFromExtension(id: string, extensionId: string | null, timeou
   });
 }
 
+/** A Studio recording the extension still keeps in this browser (not saved anywhere yet). */
+export type LocalStudio = {
+  id: string;
+  title: string | null;
+  createdAt: number | null;
+  durationSec: number | null;
+  /** When the extension will remove it (30 days after recording). */
+  expiresAt: number | null;
+  /** A small JPEG still, as a data: URL. */
+  thumbnail: string | null;
+};
+
+/** Where the extension copy that last opened the Studio editor is remembered (for dev copies). */
+export const STUDIO_EXT_KEY = "studio-extension";
+
+/**
+ * The unsaved Studio recordings in this browser, newest first. Null when the extension can't be
+ * reached (not installed, another browser, or a version without the list).
+ */
+export function listFromExtension(extensionId: string | null, timeoutMs = 5000): Promise<LocalStudio[] | null> {
+  const ext = extensionId && /^[a-p]{32}$/.test(extensionId) ? extensionId : STUDIO_STORE_ID;
+  const origin = `chrome-extension://${ext}`;
+  return new Promise((resolve) => {
+    const frame = document.createElement("iframe");
+    frame.src = `${origin}/studio-bridge.html`;
+    frame.style.display = "none";
+    const request = Math.random().toString(36).slice(2);
+    const done = (value: LocalStudio[] | null) => {
+      clearTimeout(timer);
+      removeEventListener("message", onMessage);
+      frame.remove();
+      resolve(value);
+    };
+    // Making the stills the first time can take a moment.
+    let timer = window.setTimeout(() => done(null), timeoutMs);
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== origin || !event.data?.showthroughStudio) return;
+      if (event.data.ready) {
+        clearTimeout(timer);
+        timer = window.setTimeout(() => done(null), 30_000);
+        frame.contentWindow?.postMessage({ request, type: "list" }, origin);
+        return;
+      }
+      if (event.data.request !== request) return;
+      done(event.data.ok && Array.isArray(event.data.recordings) ? (event.data.recordings as LocalStudio[]) : null);
+    };
+    addEventListener("message", onMessage);
+    document.body.append(frame);
+  });
+}
+
 /** Removes a recording from the extension (after it's been saved). */
 export function deleteFromExtension(id: string, extensionId: string | null): Promise<void> {
   const ext = extensionId && /^[a-p]{32}$/.test(extensionId) ? extensionId : STUDIO_STORE_ID;

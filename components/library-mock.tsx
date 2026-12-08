@@ -157,7 +157,7 @@ export function LibraryMock() {
                 </svg>
                 Search videos
               </span>
-              <span className="btn-primary inline-flex h-9 items-center gap-1.5 rounded-full bg-text px-4 text-sm font-semibold text-canvas">
+              <span className="btn-primary inline-flex h-9 items-center gap-1.5 rounded-control bg-text px-4 text-sm font-semibold text-canvas">
                 <span className="size-2 rounded-full bg-canvas" />
                 New video
               </span>

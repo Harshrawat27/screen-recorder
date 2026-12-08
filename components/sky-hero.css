@@ -67,77 +67,89 @@
   }
 }
 
-/* Headline: "Say no to …" cycles every 3.4s (see components/say-no.tsx).
-   The word rises in, a line strikes through it, the answer pill appears, then both leave. */
-.say-no-slot {
-  position: relative;
-  display: inline-block;
-  vertical-align: bottom;
-  height: 1.15em;
-  overflow: hidden;
-  text-align: left;
-  color: var(--text);
-  transition: width 0.55s cubic-bezier(0.65, 0, 0.35, 1);
+/* Headline (components/mode-headline.tsx). Both lines are one size and colour. The mode slides
+   up and out as the next rises in, on an ease-in-out quart, while its slot glides to the new
+   width; the second line swaps at the same moment, word by word, with a blur. */
+.mode-headline {
+  font-size: 30px;
+  line-height: 1.08;
+  letter-spacing: -0.035em;
 }
-.say-no-word {
-  position: relative;
-  display: inline-block;
+@media (min-width: 640px) {
+  .mode-headline {
+    font-size: clamp(40px, 4.9vw, 76px);
+  }
+}
+.mode-slot {
+  display: inline-grid;
+  justify-items: start;
+  /* Clipped with clip-path, not overflow: an overflow clip would move the slot's baseline and
+     drop "for the" mid-swap. The bottom is left open a little for descenders. */
+  clip-path: inset(-0.05em 0 -0.06em 0);
+  transition: width 0.75s cubic-bezier(0.76, 0, 0.24, 1);
+}
+.mode-slot > span {
+  grid-area: 1 / 1;
   white-space: nowrap;
-  animation: say-no-word 3.4s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-.say-no-strike {
-  position: absolute;
-  left: -0.04em;
-  right: -0.04em;
-  top: 54%;
-  height: 0.075em;
-  border-radius: 99px;
-  background: currentColor;
-  transform-origin: left center;
-  animation: say-no-strike 3.4s cubic-bezier(0.65, 0, 0.35, 1) both;
+.mode-in {
+  animation: mode-in 0.75s cubic-bezier(0.76, 0, 0.24, 1) both;
 }
-.say-no-yes {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  height: 2.25rem;
-  padding: 0 0.95rem 0 0.8rem;
-  border-radius: 999px;
-  font-size: 0.9375rem;
-  font-weight: 600;
-  color: var(--text);
-  animation: say-no-yes 3.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+.mode-out {
+  animation: mode-out 0.75s cubic-bezier(0.76, 0, 0.24, 1) both;
 }
-@keyframes say-no-word {
-  0% { transform: translateY(0.9em); opacity: 0; filter: blur(6px); }
-  14% { transform: translateY(0); opacity: 1; filter: blur(0); color: var(--text); }
-  30% { color: var(--text); }
-  40% { color: var(--muted); }
-  /* The exit starts slow and leaves quickly (ease-in), unlike the entrance. */
-  88% { transform: translateY(0); opacity: 1; filter: blur(0); color: var(--muted); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
-  100% { transform: translateY(-0.9em); opacity: 0; filter: blur(6px); color: var(--muted); }
+@keyframes mode-in {
+  from { transform: translateY(130%); }
+  to { transform: translateY(0); }
 }
-@keyframes say-no-strike {
-  0%, 22% { transform: scaleX(0); }
-  36% { transform: scaleX(1); }
-  100% { transform: scaleX(1); }
+@keyframes mode-out {
+  from { transform: translateY(0); }
+  to { transform: translateY(-130%); }
 }
-@keyframes say-no-yes {
-  0%, 34% { transform: translateY(8px) scale(0.96); opacity: 0; }
-  44% { transform: translateY(0) scale(1); opacity: 1; }
-  88% { transform: translateY(0) scale(1); opacity: 1; animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
-  100% { transform: translateY(-6px); opacity: 0; }
+
+.job-line {
+  display: grid;
+  justify-items: center;
+  white-space: nowrap;
+}
+.job {
+  grid-area: 1 / 1;
+}
+.job-piece {
+  display: inline-block;
+  animation: job-in 0.6s cubic-bezier(0.25, 1, 0.5, 1) both;
+}
+.job-out .job-piece {
+  animation: job-out 0.35s cubic-bezier(0.5, 0, 0.75, 0) both;
+}
+@keyframes job-in {
+  from { opacity: 0; filter: blur(10px); transform: translateY(0.25em); }
+  to { opacity: 1; filter: blur(0); transform: translateY(0); }
+}
+@keyframes job-out {
+  from { opacity: 1; filter: blur(0); transform: translateY(0); }
+  to { opacity: 0; filter: blur(10px); transform: translateY(-0.2em); }
+}
+/* Phones: the longest second line wraps, so keep room for two lines and the page doesn't jump. */
+@media (max-width: 639px) {
+  .job-line {
+    white-space: normal;
+    min-height: 2.2em;
+    align-items: start;
+    max-width: 22ch;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .say-no-word,
-  .say-no-yes {
-    animation: none;
+  .mode-in,
+  .mode-out,
+  .job-piece {
+    animation: none !important;
   }
-  .say-no-strike {
-    animation: none;
-    transform: scaleX(1);
+  .mode-out,
+  .job-out {
+    visibility: hidden;
   }
-  .say-no-slot {
+  .mode-slot {
     transition: none;
   }
 }

@@ -189,10 +189,10 @@ export function BlogPostFr({ slug }: { slug: string }) {
             {site.name} fonctionne dans Chrome sur n’importe quel ordinateur. Aucune limite de vidéos ni de durée, vos vidéos restent dans votre propre Cloudflare, et vous payez une seule fois.
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <WatchDemoButton locale="fr" className={buttonClass("primary", "lg", "rounded-full px-7")}>
+            <WatchDemoButton locale="fr" className={buttonClass("primary", "lg", "px-7")}>
               Comment ça marche
             </WatchDemoButton>
-            <Link href="/fr#pricing" className={buttonClass("secondary", "lg", "rounded-full px-7")}>
+            <Link href="/fr#pricing" className={buttonClass("secondary", "lg", "px-7")}>
               Tarifs
             </Link>
           </div>

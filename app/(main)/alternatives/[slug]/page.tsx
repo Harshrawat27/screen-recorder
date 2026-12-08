@@ -99,10 +99,10 @@ export default async function AlternativePage({ params }: PageProps<"/alternativ
             </p>
           ))}
           <div className="mt-8 flex flex-wrap gap-3">
-            <a href="/buy" className={buttonClass("primary", "lg", "rounded-full px-7")}>
+            <a href="/buy" className={buttonClass("primary", "lg", "px-7")}>
               Buy for ${price}
             </a>
-            <WatchDemoButton className={buttonClass("secondary", "lg", "rounded-full px-7")}>See how it works</WatchDemoButton>
+            <WatchDemoButton className={buttonClass("secondary", "lg", "px-7")}>See how it works</WatchDemoButton>
           </div>
           <p className="mt-5 text-sm text-faint">
             {alt.name} prices checked on {alt.checked} from{" "}
