@@ -98,28 +98,35 @@ export function drawFrame(ctx: Ctx, W: number, H: number, edits: Edits, input: I
   // Sizes are designed for 1080p and scale with the picture's short side (so a vertical or
   // square video gets the same cursor rings, camera and badge as a wide one).
   const unit = Math.min(W, H) / 1080;
-  // Background: a gradient, a colour, or a picture filling the frame (cropped, never stretched).
-  drawBackground(ctx, W, H, edits.background);
-
-  // The screen.
+  // The whole picture (background, framed screen, cursor) zooms together, like a camera moving
+  // in on the scene: the spot being zoomed to comes to the middle of the screen's place and
+  // everything around it grows with it. The camera bubble and the badge stay put on top.
   const sw = frame.screenW || 16;
   const sh = frame.screenH || 9;
   const rect = screenRect(W, H, sw, sh, edits.background.padding);
   const radius = edits.background.padding > 0 ? edits.background.radius * Math.min(W, H) : 0;
+  const { zoom, centerX, centerY } = frame.view;
+  ctx.save();
+  if (zoom !== 1 || centerX !== 0.5 || centerY !== 0.5) {
+    ctx.translate(rect.x + rect.w / 2, rect.y + rect.h / 2);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-(rect.x + centerX * rect.w), -(rect.y + centerY * rect.h));
+  }
+
+  // Background: a gradient, a colour, or a picture filling the frame (cropped, never stretched).
+  drawBackground(ctx, W, H, edits.background);
+
+  // The screen.
   if (edits.background.shadow && edits.background.padding > 0) {
     ctx.save();
     ctx.shadowColor = "rgba(0,0,0,0.35)";
-    ctx.shadowBlur = 40 * unit;
-    ctx.shadowOffsetY = 14 * unit;
+    ctx.shadowBlur = 40 * unit * zoom;
+    ctx.shadowOffsetY = 14 * unit * zoom;
     ctx.fillStyle = "#000";
     roundRect(ctx, rect.x, rect.y, rect.w, rect.h, radius);
     ctx.fill();
     ctx.restore();
   }
-  const { zoom, centerX, centerY } = frame.view;
-  const vw = 1 / zoom;
-  const left = centerX - vw / 2;
-  const top = centerY - vw / 2;
   ctx.save();
   roundRect(ctx, rect.x, rect.y, rect.w, rect.h, radius);
   ctx.clip();
@@ -128,12 +135,12 @@ export function drawFrame(ctx: Ctx, W: number, H: number, edits: Edits, input: I
   if (frame.screen) {
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(frame.screen, left * sw, top * sh, vw * sw, vw * sh, rect.x, rect.y, rect.w, rect.h);
+    ctx.drawImage(frame.screen, 0, 0, sw, sh, rect.x, rect.y, rect.w, rect.h);
   }
-  // Where a point of the recording is on the canvas now (zoom included).
-  const toCanvas = (x: number, y: number) => ({ x: rect.x + ((x - left) / vw) * rect.w, y: rect.y + ((y - top) / vw) * rect.h });
+  // Where a point of the recording is in the picture (the zoom is applied on top).
+  const toCanvas = (x: number, y: number) => ({ x: rect.x + x * rect.w, y: rect.y + y * rect.h });
 
-  // Clicks: a ring that grows and fades.
+  // Clicks: a ring that grows and fades (it grows less than the picture does when zoomed).
   if (edits.cursor.show && edits.cursor.clicks) {
     for (const c of input.clicks) {
       if (!Number.isFinite(c.x)) continue;
@@ -142,9 +149,9 @@ export function drawFrame(ctx: Ctx, W: number, H: number, edits: Edits, input: I
       const p = toCanvas(c.x, c.y);
       const k = age / 0.45;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, (10 + 26 * k) * unit * Math.sqrt(zoom), 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, ((10 + 26 * k) * unit) / Math.sqrt(zoom), 0, Math.PI * 2);
       ctx.strokeStyle = `rgba(255,255,255,${0.9 * (1 - k)})`;
-      ctx.lineWidth = 3 * unit;
+      ctx.lineWidth = (3 * unit) / zoom;
       ctx.stroke();
       ctx.fillStyle = `rgba(0,0,0,${0.12 * (1 - k)})`;
       ctx.fill();
@@ -154,8 +161,8 @@ export function drawFrame(ctx: Ctx, W: number, H: number, edits: Edits, input: I
   if (edits.cursor.show && input.drawCursor && frame.view.cursorShow > 0) {
     const p = toCanvas(frame.view.cursorX, frame.view.cursorY);
     const shape = SHAPES[frame.view.cursorShape] ?? SHAPES[0];
-    // One page pixel on the canvas now (zoom included), times the chosen size.
-    const scale = Math.max(1.2, edits.cursor.size) * input.unit * rect.w * zoom;
+    // One page pixel in the picture, times the chosen size (the zoom makes it bigger too).
+    const scale = Math.max(1.2, edits.cursor.size) * input.unit * rect.w;
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.scale(scale, scale);
@@ -184,6 +191,7 @@ export function drawFrame(ctx: Ctx, W: number, H: number, edits: Edits, input: I
     ctx.restore();
   }
   ctx.restore();
+  ctx.restore(); // the zoom
 
   // The camera: where its layout puts it at this moment (moving between layouts as set).
   let cameraCorner: string | null = null;
