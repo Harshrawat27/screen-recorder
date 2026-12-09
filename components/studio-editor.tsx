@@ -1584,10 +1584,10 @@ export function StudioEditor({
           {/* Track names */}
           <div className="w-[88px] shrink-0 select-none pr-2 text-[12px] font-semibold text-muted">
             <div className="h-7" />
-            <div className="flex h-12 items-center gap-1.5">{icon(<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2" />, 15)} Video</div>
-            <div className="mt-1.5 flex h-9 items-center gap-1.5">{icon(<><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></>, 15)} Zoom</div>
-            <div className="mt-1.5 flex h-9 items-center gap-1.5">{icon(<><circle cx="6" cy="7" r="2.5" /><circle cx="6" cy="17" r="2.5" /><path d="M8.2 8.3L19 17M8.2 15.7L19 7" /></>, 15)} Cuts</div>
-            {hasCamera && <div className="mt-1.5 flex h-9 items-center gap-1.5">{icon(<><circle cx="12" cy="9" r="3.4" /><path d="M5.5 19c1.1-3 3.6-4.6 6.5-4.6s5.4 1.6 6.5 4.6" /></>, 15)} Camera</div>}
+            <div className="flex h-12 items-center gap-1.5"><span className="text-[#3b82f6]">{icon(<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2" />, 15)}</span> Video</div>
+            <div className="mt-1.5 flex h-9 items-center gap-1.5"><span className="text-[#7c3aed]">{icon(<><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></>, 15)}</span> Zoom</div>
+            <div className="mt-1.5 flex h-9 items-center gap-1.5"><span className="text-[#dc2626]">{icon(<><circle cx="6" cy="7" r="2.5" /><circle cx="6" cy="17" r="2.5" /><path d="M8.2 8.3L19 17M8.2 15.7L19 7" /></>, 15)}</span> Cuts</div>
+            {hasCamera && <div className="mt-1.5 flex h-9 items-center gap-1.5"><span className="text-[#14b8a6]">{icon(<><circle cx="12" cy="9" r="3.4" /><path d="M5.5 19c1.1-3 3.6-4.6 6.5-4.6s5.4 1.6 6.5 4.6" /></>, 15)}</span> Camera</div>}
           </div>
           {/* Tracks */}
           <div ref={trackRef} className="relative min-w-0 flex-1 cursor-pointer touch-none select-none overflow-x-clip" onPointerDown={onTrackDown} data-testid="studio-timeline">
@@ -1601,7 +1601,7 @@ export function StudioEditor({
               ))}
             </div>
             {/* The recording: sound, with the trimmed ends shaded */}
-            <div className="relative h-12 overflow-hidden rounded-[10px] bg-sunken ring-1 ring-inset ring-line">
+            <div className="relative h-12 overflow-hidden rounded-[10px] bg-[#3b82f6]/10 ring-1 ring-inset ring-[#3b82f6]/25 [&>canvas]:text-[#3b82f6]/70">
               {peaks && <Waveform peaks={peaks} from={shown.start / (duration || 1)} to={shown.end / (duration || 1)} />}
               <div className="absolute inset-y-0 left-0 bg-canvas/80" style={{ width: pct(edits.trim.start) }} />
               <div className="absolute inset-y-0 right-0 bg-canvas/80" style={{ width: `calc(100% - ${pct(edits.trim.end)})` }} />
@@ -1630,10 +1630,10 @@ export function StudioEditor({
                     el.addEventListener("pointermove", move);
                     el.addEventListener("pointerup", up);
                   }}
-                  className="absolute inset-y-0 z-30 grid w-3 -translate-x-1/2 cursor-ew-resize place-items-center rounded-[4px] bg-text"
+                  className="absolute inset-y-0 z-30 grid w-3 -translate-x-1/2 cursor-ew-resize place-items-center rounded-[4px] bg-[#f5b301]"
                   style={{ left: pct(edits.trim[side]) }}
                 >
-                  <span className="h-4 w-0.5 rounded bg-canvas/70" />
+                  <span className="h-4 w-0.5 rounded bg-black/40" />
                 </span>
               ))}
             </div>
@@ -1648,7 +1648,7 @@ export function StudioEditor({
                   pct={pct}
                   len={len}
                   picked={picked?.kind === "zoom" && picked.id === z.id}
-                  className="border-text/30 bg-text/85 text-canvas"
+                  className="border-[#6d28d9] bg-gradient-to-b from-[#8b5cf6] to-[#7c3aed] text-white"
                   label="Zoom"
                   onPick={() => {
                     setPicked({ kind: "zoom", id: z.id });
@@ -1694,7 +1694,7 @@ export function StudioEditor({
                     <div
                       key={c.id}
                       className={`absolute inset-y-1 flex items-center gap-1 overflow-hidden rounded-[7px] px-2 text-[11px] font-semibold ${
-                        c.layout === "hidden" ? "bg-text/5 text-muted" : "bg-text/10 text-text"
+                        c.layout === "hidden" ? "bg-[#14b8a6]/15 text-[#0f766e] dark:text-[#5eead4]" : "bg-gradient-to-b from-[#2dd4bf] to-[#14b8a6] text-white"
                       } ${on ? "ring-2 ring-text" : ""}`}
                       style={{ left: pct(c.t), width: len(Math.max(0, end - c.t)) }}
                       onPointerDown={(e) => {
@@ -1726,7 +1726,7 @@ export function StudioEditor({
                       }}
                       title={isChange ? "Drag to move" : undefined}
                     >
-                      {isChange && <span className="h-3.5 w-1 shrink-0 cursor-ew-resize rounded-full bg-text/60" />}
+                      {isChange && <span className="h-3.5 w-1 shrink-0 cursor-ew-resize rounded-full bg-black/25" />}
                       <span className="truncate">{CAMERA_LAYOUTS.find((l) => l.value === c.layout)?.label}</span>
                     </div>
                   );
