@@ -1,5 +1,5 @@
 import { HeroVideo, WatchDemoButton } from '@/components/hero-video';
-import { HeroModes } from '@/components/hero-modes';
+// import { HeroModes } from '@/components/hero-modes'; // the mode tabs, hidden for now
 import { ModeHeadline } from '@/components/mode-headline';
 import { SendToComputer } from '@/components/send-to-computer';
 import { SiteNav } from '@/components/site-nav';
@@ -79,7 +79,7 @@ export function SkyHero({ price, locale = 'en' }: { price: number; locale?: Loca
 
       <div className='relative mt-16 px-4 sm:mt-20 sm:px-8'>
         {/* English first: the mode tabs are still being worked out; other languages keep the plain demo. */}
-        {locale === 'en' ? <HeroModes locale={locale} /> : <HeroVideo locale={locale} />}
+        <HeroVideo locale={locale} />
       </div>
     </section>
     </>

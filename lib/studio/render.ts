@@ -196,7 +196,17 @@ export function drawFrame(ctx: Ctx, W: number, H: number, edits: Edits, input: I
   // The camera: where its layout puts it at this moment (moving between layouts as set).
   let cameraCorner: string | null = null;
   if (edits.camera.show && frame.camera && frame.cameraW && frame.cameraH) {
-    const draws = cameraAt(edits, frame.t, W, H, unit);
+    let draws = cameraAt(edits, frame.t, W, H, unit);
+    // Zoomed in: the camera gets a bit smaller (toward its corner), so the screen has more room.
+    if (edits.camera.shrinkOnZoom !== false && zoom > 1) {
+      const s = 1 - 0.3 * Math.min(1, (zoom - 1) / 1.2);
+      draws = draws.map((d) => {
+        if (d.w >= W * 0.98 && d.h >= H * 0.98) return d; // full frame stays full
+        const ax = d.x + d.w / 2 < W / 2 ? d.x : d.x + d.w;
+        const ay = d.y + d.h / 2 < H / 2 ? d.y : d.y + d.h;
+        return { ...d, x: ax + (d.x - ax) * s, y: ay + (d.y - ay) * s, w: d.w * s, h: d.h * s, r: d.r * s };
+      });
+    }
     for (const d of draws) drawCamera(ctx, d, edits, frame, unit);
     cameraCorner = draws.length ? draws[draws.length - 1].corner : null;
   }

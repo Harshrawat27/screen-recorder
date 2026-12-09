@@ -1414,6 +1414,11 @@ export function StudioEditor({
                     onChange={(shape) => change((e) => ({ ...e, camera: { ...e.camera, shape } }))}
                   />
                   <Slider label="Size" value={edits.camera.size} min={0.12} max={0.45} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => change((e) => ({ ...e, camera: { ...e.camera, size: v } }))} />
+                  <Toggle
+                    label="Shrink when zoomed in"
+                    on={edits.camera.shrinkOnZoom !== false}
+                    onChange={(on) => change((e) => ({ ...e, camera: { ...e.camera, shrinkOnZoom: on } }))}
+                  />
                 </Group>
                 <Group title="Shadow">
                   <Segmented

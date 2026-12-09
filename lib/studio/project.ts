@@ -83,6 +83,8 @@ export type Edits = {
     /** Off unless turned on. */
     border?: { on: boolean; width: number; color: string };
     shadow?: "none" | "soft" | "deep";
+    /** Gets a bit smaller while the screen is zoomed in. On unless turned off. */
+    shrinkOnZoom?: boolean;
     /** The layout from the start; `changes` switch it later on, each with its transition. */
     layout?: CameraLayout;
     changes?: CameraChange[];
