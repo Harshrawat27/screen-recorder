@@ -35,6 +35,36 @@ export type Point = { t: number; x: number; y: number; /** click or key */ k?: "
  */
 export type Zoom = { id: number; start: number; end: number; level: number; auto: boolean; x: number | null; y: number | null; targets?: Point[] | null };
 export type Corner = "bl" | "br" | "tl" | "tr";
+export type CameraShape = "circle" | "rounded" | "squircle" | "square";
+/** Where the camera is: a corner (small or large), filling the frame, or hidden. */
+export type CameraLayout = Corner | "bl-lg" | "br-lg" | "tl-lg" | "tr-lg" | "full" | "hidden";
+export type CameraTransition = "smooth" | "ease" | "quart" | "spring" | "fade" | "cut";
+/** From `t` (seconds of the recording) the camera goes to `layout`, moving for `duration`. */
+export type CameraChange = { id: number; t: number; layout: CameraLayout; transition: CameraTransition; duration: number };
+
+export const CAMERA_LAYOUTS: { value: CameraLayout; label: string }[] = [
+  { value: "tl", label: "Top left" },
+  { value: "tr", label: "Top right" },
+  { value: "bl", label: "Bottom left" },
+  { value: "br", label: "Bottom right" },
+  { value: "tl-lg", label: "Top left, large" },
+  { value: "tr-lg", label: "Top right, large" },
+  { value: "bl-lg", label: "Bottom left, large" },
+  { value: "br-lg", label: "Bottom right, large" },
+  { value: "full", label: "Camera only" },
+  { value: "hidden", label: "Hidden" },
+];
+export const CAMERA_TRANSITIONS: { value: CameraTransition; label: string }[] = [
+  { value: "smooth", label: "Smooth" },
+  { value: "ease", label: "Ease out" },
+  { value: "quart", label: "Quart" },
+  { value: "spring", label: "Spring" },
+  { value: "fade", label: "Fade" },
+  { value: "cut", label: "Cut" },
+];
+
+/** The layout the video starts with (older saves only have a corner). */
+export const baseLayout = (camera: Edits["camera"]): CameraLayout => camera.layout ?? camera.corner;
 export type Edits = {
   version: 1;
   trim: Range;
@@ -44,7 +74,19 @@ export type Edits = {
   cursor: { show: boolean; size: number; smooth: number; clicks: boolean; shadow?: boolean };
   /** How far the noted spots are from the cursor in the picture (found once, by lining them up). */
   offset?: { x: number; y: number; t?: number } | null;
-  camera: { show: boolean; corner: Corner; size: number; shape: "circle" | "rounded" | "square" };
+  camera: {
+    show: boolean;
+    /** Where the small camera sits (older saves); `layout` takes over when set. */
+    corner: Corner;
+    size: number;
+    shape: CameraShape;
+    /** Off unless turned on. */
+    border?: { on: boolean; width: number; color: string };
+    shadow?: "none" | "soft" | "deep";
+    /** The layout from the start; `changes` switch it later on, each with its transition. */
+    layout?: CameraLayout;
+    changes?: CameraChange[];
+  };
   /**
    * What's behind the screen: a gradient (`preset`, from BACKGROUNDS), a plain colour (`color`)
    * or a picture (`image`, see lib/studio/backgrounds.ts). Older saves have no `kind`: gradient.

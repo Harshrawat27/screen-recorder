@@ -13,7 +13,13 @@ import {
   type StudioRecording,
   type Zoom,
   ASPECTS,
+  CAMERA_LAYOUTS,
+  CAMERA_TRANSITIONS,
+  type CameraChange,
+  type CameraLayout,
+  type CameraTransition,
   aspectRatio,
+  baseLayout,
   autoZooms,
   buildPaths,
   defaultEdits,
@@ -304,6 +310,59 @@ function BackgroundPicker({ value, onChange }: { value: Edits["background"]; onC
   );
 }
 
+/** A small picture of a camera layout: the frame, the screen in it, and where the camera goes. */
+function LayoutThumb({ layout, shape, ratio }: { layout: CameraLayout; shape: string; ratio: number }) {
+  const large = layout.endsWith("-lg");
+  const cam = shape === "circle" ? { w: large ? 38 : 22, h: large ? 38 : 22 } : { w: large ? 46 : 28, h: large ? 34 : 21 };
+  const radius = shape === "circle" ? "9999px" : shape === "square" ? "2px" : shape === "squircle" ? "30%" : "18%";
+  const pos = layout.slice(0, 2);
+  return (
+    <span className="relative block w-full overflow-hidden rounded-[7px] bg-sunken" style={{ aspectRatio: String(ratio) }}>
+      {layout !== "full" && <span className="absolute inset-[16%] rounded-[3px] bg-surface shadow-sm ring-1 ring-black/5" />}
+      {layout === "full" && <span className="absolute inset-0 bg-[#f35733]/80" />}
+      {layout === "hidden" && (
+        <span className="absolute bottom-[8%] left-[6%] rounded-full border border-dashed border-text/40" style={{ width: `${cam.w}%`, aspectRatio: `${cam.w}/${cam.h}` }} />
+      )}
+      {layout !== "full" && layout !== "hidden" && (
+        <span
+          className="absolute bg-[#f35733] shadow-sm"
+          style={{
+            width: `${cam.w}%`,
+            aspectRatio: `${cam.w}/${cam.h}`,
+            borderRadius: radius,
+            [pos.startsWith("t") ? "top" : "bottom"]: "8%",
+            [pos.endsWith("l") ? "left" : "right"]: "6%",
+          }}
+        />
+      )}
+    </span>
+  );
+}
+
+/** How a transition moves, drawn as its curve. */
+function EaseCurve({ kind }: { kind: CameraTransition }) {
+  const d: Record<CameraTransition, string> = {
+    smooth: "M2 18C9 18 11 2 18 2",
+    ease: "M2 18C4 6 9 2 18 2",
+    quart: "M2 18C12 18 8 2 18 2",
+    spring: "M2 18C5 2 10 -1 13 3S16 2 18 2",
+    fade: "M2 10h16",
+    cut: "M2 18h8V2h8",
+  };
+  return (
+    <svg viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+      {kind === "fade" ? (
+        <>
+          <path d="M2 4l16 12" opacity=".45" />
+          <path d="M2 16l16-12" />
+        </>
+      ) : (
+        <path d={d[kind]} />
+      )}
+    </svg>
+  );
+}
+
 function Group({ title, children, aside }: { title: string; children: React.ReactNode; aside?: React.ReactNode }) {
   return (
     <section className="space-y-3.5 border-t border-line px-5 py-5 first:border-t-0">
@@ -427,7 +486,7 @@ export function StudioEditor({
   const [title, setTitle] = useState(initialTitle ?? "");
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [picked, setPicked] = useState<{ kind: "zoom" | "cut"; id: number } | null>(null);
+  const [picked, setPicked] = useState<{ kind: "zoom" | "cut" | "camera"; id: number } | null>(null);
   const [placing, setPlacing] = useState(false);
   const [panel, setPanel] = useState<Panel>("background");
   const [job, setJob] = useState<{ kind: "download" | "cloud"; step: Step; progress: number; error?: string; url?: string } | null>(null);
@@ -940,11 +999,46 @@ export function StudioEditor({
   const removePicked = useCallback(() => {
     if (!picked) return;
     change((e) =>
-      picked.kind === "zoom" ? { ...e, zooms: e.zooms.filter((z) => z.id !== picked.id) } : { ...e, cuts: e.cuts.filter((c) => c.id !== picked.id) },
+      picked.kind === "zoom"
+        ? { ...e, zooms: e.zooms.filter((z) => z.id !== picked.id) }
+        : picked.kind === "camera"
+          ? { ...e, camera: { ...e.camera, changes: (e.camera.changes ?? []).filter((c) => c.id !== picked.id) } }
+          : { ...e, cuts: e.cuts.filter((c) => c.id !== picked.id) },
     );
     setPicked(null);
   }, [picked, change]);
   const zoomPicked = picked?.kind === "zoom" ? (edits?.zooms.find((z) => z.id === picked.id) ?? null) : null;
+
+  // ---- Camera layouts over time ----
+  // The change in effect at the playhead (the picked one, if a camera change is picked).
+  const cameraChanges = useMemo(() => [...(edits?.camera.changes ?? [])].sort((a, b) => a.t - b.t), [edits?.camera.changes]);
+  const cameraHere: CameraChange | null =
+    (picked?.kind === "camera" ? cameraChanges.find((c) => c.id === picked.id) : null) ?? [...cameraChanges].reverse().find((c) => c.t <= time + 0.02) ?? null;
+  const layoutHere: CameraLayout | null = edits ? (cameraHere?.layout ?? baseLayout(edits.camera)) : null;
+  const lastTransition = useRef<{ transition: CameraTransition; duration: number }>({ transition: "smooth", duration: 0.6 });
+  /** Puts the camera in `layout` from the playhead on (at the very start: the starting layout). */
+  const applyLayout = (layout: CameraLayout) => {
+    if (!edits) return;
+    const atStart = time <= edits.trim.start + 0.15;
+    if (atStart) {
+      const corner = layout === "full" || layout === "hidden" ? edits.camera.corner : (layout.slice(0, 2) as Corner);
+      change((e) => ({ ...e, camera: { ...e.camera, layout, corner } }));
+      return;
+    }
+    const near = cameraChanges.find((c) => Math.abs(c.t - time) < 0.15) ?? (picked?.kind === "camera" ? cameraChanges.find((c) => c.id === picked.id) : undefined);
+    if (near) {
+      change((e) => ({ ...e, camera: { ...e.camera, changes: (e.camera.changes ?? []).map((c) => (c.id === near.id ? { ...c, layout } : c)) } }));
+      setPicked({ kind: "camera", id: near.id });
+      return;
+    }
+    const id = Date.now();
+    change((e) => ({ ...e, camera: { ...e.camera, show: true, changes: [...(e.camera.changes ?? []), { id, t: time, layout, ...lastTransition.current }] } }));
+    setPicked({ kind: "camera", id });
+  };
+  const setCameraChange = (id: number, patch: Partial<CameraChange>) => {
+    if (patch.transition || patch.duration) lastTransition.current = { ...lastTransition.current, ...(patch.transition ? { transition: patch.transition } : {}), ...(patch.duration ? { duration: patch.duration } : {}) };
+    change((e) => ({ ...e, camera: { ...e.camera, changes: (e.camera.changes ?? []).map((c) => (c.id === id ? { ...c, ...patch } : c)) } }));
+  };
   const setZoom = (id: number, patch: Partial<Zoom>) => change((e) => ({ ...e, zooms: e.zooms.map((z) => (z.id === id ? { ...z, ...patch, auto: false } : z)) }));
 
   useEffect(() => {
@@ -1260,29 +1354,51 @@ export function StudioEditor({
                 <Group title="Camera">
                   <Toggle label="Show" on={edits.camera.show} onChange={(v) => change((e) => ({ ...e, camera: { ...e.camera, show: v } }))} />
                 </Group>
-                <Group title="Corner">
-                  <div className="relative mx-auto aspect-video w-full rounded-[12px] bg-sunken">
-                    {(["tl", "tr", "bl", "br"] as Corner[]).map((c) => (
+                <Group title="Layout">
+                  <div className="grid grid-cols-3 gap-2">
+                    {CAMERA_LAYOUTS.map((l) => (
                       <button
-                        key={c}
+                        key={l.value}
                         type="button"
-                        aria-label={{ tl: "Top left", tr: "Top right", bl: "Bottom left", br: "Bottom right" }[c]}
-                        onClick={() => change((e) => ({ ...e, camera: { ...e.camera, corner: c } }))}
-                        className={`absolute grid size-11 place-items-center rounded-full transition-colors ${c.startsWith("t") ? "top-2.5" : "bottom-2.5"} ${c.endsWith("l") ? "left-2.5" : "right-2.5"} ${
-                          edits.camera.corner === c ? "bg-[#f35733] text-white shadow-md" : "bg-surface text-muted ring-1 ring-line hover:text-text"
-                        }`}
+                        aria-label={l.label}
+                        title={l.label}
+                        aria-pressed={layoutHere === l.value}
+                        onClick={() => applyLayout(l.value)}
+                        className={`rounded-[10px] p-1 transition-colors ${layoutHere === l.value ? "bg-[#f35733]/10 ring-2 ring-[#f35733]" : "ring-1 ring-line hover:bg-sunken"}`}
                       >
-                        {icon(
-                          <>
-                            <circle cx="12" cy="9" r="3.4" />
-                            <path d="M5.5 19c1.1-3 3.6-4.6 6.5-4.6s5.4 1.6 6.5 4.6" />
-                          </>,
-                          18,
-                        )}
+                        <LayoutThumb layout={l.value} shape={edits.camera.shape} ratio={ratio} />
                       </button>
                     ))}
                   </div>
                 </Group>
+                {cameraHere && (
+                  <Group
+                    title="Transition"
+                    aside={
+                      <span className="tabular-nums text-[12px] text-muted">at {clock(cameraHere.t)}</span>
+                    }
+                  >
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {CAMERA_TRANSITIONS.map((tr) => (
+                        <button
+                          key={tr.value}
+                          type="button"
+                          aria-pressed={cameraHere.transition === tr.value}
+                          onClick={() => setCameraChange(cameraHere.id, { transition: tr.value })}
+                          className={`flex flex-col items-center gap-1 rounded-[10px] px-1 py-2 text-[12px] font-semibold transition-colors ${
+                            cameraHere.transition === tr.value ? "bg-text text-canvas" : "bg-sunken text-muted hover:text-text"
+                          }`}
+                        >
+                          <EaseCurve kind={tr.value} />
+                          {tr.label}
+                        </button>
+                      ))}
+                    </div>
+                    {cameraHere.transition !== "cut" && (
+                      <Slider label="Duration" value={cameraHere.duration} min={0.2} max={1.5} step={0.05} format={(v) => `${v.toFixed(2)} s`} onChange={(v) => setCameraChange(cameraHere.id, { duration: v })} />
+                    )}
+                  </Group>
+                )}
                 <Group title="Look">
                   <Segmented
                     label="Shape"
@@ -1290,11 +1406,65 @@ export function StudioEditor({
                     options={[
                       { value: "circle", label: "Circle" },
                       { value: "rounded", label: "Rounded" },
+                      { value: "squircle", label: "Smooth", title: "Rounded, with corners that ease into the sides" },
                       { value: "square", label: "Square" },
                     ]}
                     onChange={(shape) => change((e) => ({ ...e, camera: { ...e.camera, shape } }))}
                   />
                   <Slider label="Size" value={edits.camera.size} min={0.12} max={0.45} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => change((e) => ({ ...e, camera: { ...e.camera, size: v } }))} />
+                </Group>
+                <Group title="Shadow">
+                  <Segmented
+                    label="Shadow"
+                    value={edits.camera.shadow ?? "soft"}
+                    options={[
+                      { value: "none", label: "None" },
+                      { value: "soft", label: "Soft" },
+                      { value: "deep", label: "Deep" },
+                    ]}
+                    onChange={(shadow) => change((e) => ({ ...e, camera: { ...e.camera, shadow } }))}
+                  />
+                </Group>
+                <Group title="Border">
+                  <Toggle
+                    label="Show a border"
+                    on={Boolean(edits.camera.border?.on)}
+                    onChange={(on) => change((e) => ({ ...e, camera: { ...e.camera, border: { width: 4, color: "#ffffff", ...e.camera.border, on } } }))}
+                  />
+                  {edits.camera.border?.on && (
+                    <>
+                      <Slider
+                        label="Width"
+                        value={edits.camera.border.width}
+                        min={1}
+                        max={12}
+                        step={1}
+                        format={(v) => `${v}`}
+                        onChange={(v) => change((e) => ({ ...e, camera: { ...e.camera, border: { ...e.camera.border!, width: v } } }))}
+                      />
+                      <div className="flex items-center gap-2">
+                        {["#ffffff", "#18181b", "#f35733", "#2563eb", "#16a34a", "#f59e0b"].map((c) => (
+                          <button
+                            key={c}
+                            type="button"
+                            aria-label={c}
+                            onClick={() => change((e) => ({ ...e, camera: { ...e.camera, border: { ...e.camera.border!, color: c } } }))}
+                            className={`size-7 rounded-full ${edits.camera.border?.color === c ? "ring-2 ring-[#f35733] ring-offset-2 ring-offset-canvas" : "ring-1 ring-black/10"}`}
+                            style={{ background: c }}
+                          />
+                        ))}
+                        <span className="relative size-7 overflow-hidden rounded-full ring-1 ring-black/10" style={{ background: "conic-gradient(red, yellow, lime, cyan, blue, magenta, red)" }}>
+                          <input
+                            type="color"
+                            aria-label="Pick any color"
+                            value={edits.camera.border.color}
+                            onChange={(ev) => change((e) => ({ ...e, camera: { ...e.camera, border: { ...e.camera.border!, color: ev.target.value } } }))}
+                            className="absolute inset-0 size-full cursor-pointer opacity-0"
+                          />
+                        </span>
+                      </div>
+                    </>
+                  )}
                 </Group>
               </>
             ) : (
@@ -1415,6 +1585,7 @@ export function StudioEditor({
             <div className="flex h-12 items-center gap-1.5">{icon(<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2" />, 15)} Video</div>
             <div className="mt-1.5 flex h-9 items-center gap-1.5">{icon(<><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></>, 15)} Zoom</div>
             <div className="mt-1.5 flex h-9 items-center gap-1.5">{icon(<><circle cx="6" cy="7" r="2.5" /><circle cx="6" cy="17" r="2.5" /><path d="M8.2 8.3L19 17M8.2 15.7L19 7" /></>, 15)} Cuts</div>
+            {hasCamera && <div className="mt-1.5 flex h-9 items-center gap-1.5">{icon(<><circle cx="12" cy="9" r="3.4" /><path d="M5.5 19c1.1-3 3.6-4.6 6.5-4.6s5.4 1.6 6.5 4.6" /></>, 15)} Camera</div>}
           </div>
           {/* Tracks */}
           <div ref={trackRef} className="relative min-w-0 flex-1 cursor-pointer touch-none select-none overflow-x-clip" onPointerDown={onTrackDown} data-testid="studio-timeline">
@@ -1510,6 +1681,56 @@ export function StudioEditor({
                 </PartBar>
               ))}
             </div>
+            {/* Camera: the starting layout, then each change (drag to move it) */}
+            {hasCamera && (
+              <div className="relative mt-1.5 h-9 overflow-hidden rounded-[10px] bg-sunken">
+                {[{ id: -1, t: 0, layout: baseLayout(edits.camera) }, ...cameraChanges].map((c, i, all) => {
+                  const end = all[i + 1]?.t ?? duration;
+                  const isChange = c.id !== -1;
+                  const on = isChange && picked?.kind === "camera" && picked.id === c.id;
+                  return (
+                    <div
+                      key={c.id}
+                      className={`absolute inset-y-1 flex items-center gap-1 overflow-hidden rounded-[7px] px-2 text-[11px] font-semibold ${
+                        c.layout === "hidden" ? "bg-text/5 text-muted" : "bg-[#6366f1]/15 text-[#4338ca]"
+                      } ${on ? "ring-2 ring-[#6366f1]" : ""}`}
+                      style={{ left: pct(c.t), width: len(Math.max(0, end - c.t)) }}
+                      onPointerDown={(e) => {
+                        e.stopPropagation();
+                        setPanel("camera");
+                        if (!isChange) {
+                          setPicked(null);
+                          seek(0);
+                          return;
+                        }
+                        setPicked({ kind: "camera", id: c.id });
+                        seek(c.t);
+                        const el = e.currentTarget;
+                        el.setPointerCapture(e.pointerId);
+                        const startX = e.clientX;
+                        const from = c.t;
+                        const move = (ev: PointerEvent) => {
+                          const dt = at(ev.clientX) - at(startX);
+                          const t = Math.min(duration - 0.1, Math.max(0.1, from + dt));
+                          setCameraChange(c.id, { t });
+                          seek(t);
+                        };
+                        const up = () => {
+                          el.removeEventListener("pointermove", move);
+                          el.removeEventListener("pointerup", up);
+                        };
+                        el.addEventListener("pointermove", move);
+                        el.addEventListener("pointerup", up);
+                      }}
+                      title={isChange ? "Drag to move" : undefined}
+                    >
+                      {isChange && <span className="h-3.5 w-1 shrink-0 cursor-ew-resize rounded-full bg-[#6366f1]" />}
+                      <span className="truncate">{CAMERA_LAYOUTS.find((l) => l.value === c.layout)?.label}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
             {/* Playhead */}
             <div className="pointer-events-none absolute bottom-0 top-3 z-40 w-0.5 -translate-x-1/2 bg-[#f35733]" style={{ left: pct(time) }}>
               <span className="absolute -left-[5px] -top-1 size-3 rounded-full bg-[#f35733] ring-2 ring-surface" />

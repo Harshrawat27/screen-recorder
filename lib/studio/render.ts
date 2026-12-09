@@ -2,7 +2,7 @@
 // and a shadow), the smooth cursor, the camera and, on the free plan, "Created using Showthrough".
 // The same drawing is used for the editor's preview and for the exported video.
 
-import type { Edits, Input } from "@/lib/studio/project";
+import { type CameraLayout, type CameraTransition, type Edits, type Input, baseLayout } from "@/lib/studio/project";
 import { backgroundBitmap } from "@/lib/studio/backgrounds";
 
 export const BACKGROUNDS: { name: string; stops: string[]; angle: number }[] = [
@@ -185,40 +185,12 @@ export function drawFrame(ctx: Ctx, W: number, H: number, edits: Edits, input: I
   }
   ctx.restore();
 
-  // The camera.
+  // The camera: where its layout puts it at this moment (moving between layouts as set).
+  let cameraCorner: string | null = null;
   if (edits.camera.show && frame.camera && frame.cameraW && frame.cameraH) {
-    const size = edits.camera.size * Math.min(W, H);
-    const cw = edits.camera.shape === "circle" ? size : size * (16 / 9) * 0.75;
-    const ch = size;
-    const margin = Math.max(24 * unit, edits.background.padding * Math.min(W, H) * 0.5);
-    const x = edits.camera.corner.endsWith("l") ? margin : W - margin - cw;
-    const y = edits.camera.corner.startsWith("t") ? margin : H - margin - ch;
-    const r = edits.camera.shape === "circle" ? size / 2 : edits.camera.shape === "rounded" ? size * 0.12 : 4 * unit;
-    ctx.save();
-    ctx.shadowColor = "rgba(0,0,0,0.3)";
-    ctx.shadowBlur = 24 * unit;
-    ctx.shadowOffsetY = 8 * unit;
-    ctx.fillStyle = "#000";
-    roundRect(ctx, x, y, cw, ch, r);
-    ctx.fill();
-    ctx.restore();
-    ctx.save();
-    roundRect(ctx, x, y, cw, ch, r);
-    ctx.clip();
-    // Filled (cropped from the middle) and mirrored, like the camera preview while recording.
-    const scale = Math.max(cw / frame.cameraW, ch / frame.cameraH);
-    const dw = frame.cameraW * scale;
-    const dh = frame.cameraH * scale;
-    ctx.translate(x + cw, y);
-    ctx.scale(-1, 1);
-    ctx.drawImage(frame.camera, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
-    ctx.restore();
-    ctx.save();
-    roundRect(ctx, x, y, cw, ch, r);
-    ctx.lineWidth = 3 * unit;
-    ctx.strokeStyle = "rgba(255,255,255,0.9)";
-    ctx.stroke();
-    ctx.restore();
+    const draws = cameraAt(edits, frame.t, W, H, unit);
+    for (const d of draws) drawCamera(ctx, d, edits, frame, unit);
+    cameraCorner = draws.length ? draws[draws.length - 1].corner : null;
   }
 
   // Free plan: who made it, small, in the bottom corner of the recording itself (not on the
@@ -238,7 +210,7 @@ export function drawFrame(ctx: Ctx, W: number, H: number, edits: Edits, input: I
     const padY = 6 * unit;
     const pillW = width + padX * 2;
     const pillH = font + padY * 2;
-    const left = edits.camera.show && frame.camera && edits.camera.corner === "br";
+    const left = cameraCorner === "br";
     const x = left ? rect.x + margin : rect.x + rect.w - margin - pillW;
     const y = rect.y + rect.h - margin - pillH;
     ctx.fillStyle = "rgba(0,0,0,0.5)";
@@ -249,4 +221,139 @@ export function drawFrame(ctx: Ctx, W: number, H: number, edits: Edits, input: I
     ctx.fillText(text, x + padX, y + pillH - padY + font * 0.08);
     ctx.restore();
   }
+}
+
+// ---- The camera -------------------------------------------------------------------------------
+
+type CamBox = { x: number; y: number; w: number; h: number; r: number; alpha: number; corner: string | null };
+
+const EASE: Record<Exclude<CameraTransition, "fade" | "cut">, (k: number) => number> = {
+  smooth: (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2),
+  ease: (k) => 1 - Math.pow(1 - k, 3),
+  quart: (k) => (k < 0.5 ? 8 * k * k * k * k : 1 - Math.pow(-2 * k + 2, 4) / 2),
+  spring: (k) => {
+    const c1 = 1.70158;
+    const c3 = c1 + 1;
+    return 1 + c3 * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2);
+  },
+};
+
+/** The camera's box for a layout. */
+function layoutBox(layout: CameraLayout, edits: Edits, W: number, H: number, unit: number): CamBox {
+  const short = Math.min(W, H);
+  if (layout === "full") return { x: 0, y: 0, w: W, h: H, r: 0, alpha: 1, corner: null };
+  const large = layout.endsWith("-lg");
+  const corner = (layout === "hidden" ? (edits.camera.corner ?? "bl") : layout.slice(0, 2)) as "bl" | "br" | "tl" | "tr";
+  const size = Math.min(short * 0.62, edits.camera.size * short * (large ? 1.9 : 1));
+  const w = edits.camera.shape === "circle" ? size : size * (4 / 3);
+  const h = size;
+  const margin = Math.max(24 * unit, edits.background.padding * short * 0.5);
+  const x = corner.endsWith("l") ? margin : W - margin - w;
+  const y = corner.startsWith("t") ? margin : H - margin - h;
+  const r = edits.camera.shape === "circle" ? size / 2 : edits.camera.shape === "rounded" ? size * 0.12 : edits.camera.shape === "squircle" ? size * 0.24 : 4 * unit;
+  if (layout === "hidden") {
+    // Shrinks into its corner as it goes.
+    const k = 0.6;
+    return { x: x + (w * (1 - k)) / 2, y: y + (h * (1 - k)) / 2, w: w * k, h: h * k, r: r * k, alpha: 0, corner: null };
+  }
+  return { x, y, w, h, r, alpha: 1, corner };
+}
+
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+
+/** What to draw for the camera at `t`: one box, or two while one fades into the other. */
+export function cameraAt(edits: Edits, t: number, W: number, H: number, unit: number): CamBox[] {
+  const changes = [...(edits.camera.changes ?? [])].sort((a, b) => a.t - b.t);
+  let from: CameraLayout = baseLayout(edits.camera);
+  for (let i = 0; i < changes.length; i++) {
+    const c = changes[i];
+    if (t < c.t) break;
+    const k = c.transition === "cut" || c.duration <= 0 ? 1 : Math.min(1, (t - c.t) / c.duration);
+    const next = changes[i + 1];
+    if (k >= 1 || (next && t >= next.t)) {
+      from = c.layout;
+      continue;
+    }
+    const a = layoutBox(from, edits, W, H, unit);
+    const b = layoutBox(c.layout, edits, W, H, unit);
+    if (c.transition === "fade") {
+      return [
+        { ...a, alpha: a.alpha * (1 - k) },
+        { ...b, alpha: b.alpha * k },
+      ].filter((d) => d.alpha > 0.001);
+    }
+    const e = EASE[c.transition as keyof typeof EASE](k);
+    const box = {
+      x: mix(a.x, b.x, e),
+      y: mix(a.y, b.y, e),
+      w: Math.max(1, mix(a.w, b.w, e)),
+      h: Math.max(1, mix(a.h, b.h, e)),
+      r: Math.max(0, mix(a.r, b.r, e)),
+      alpha: Math.min(1, Math.max(0, mix(a.alpha, b.alpha, Math.min(1, e)))),
+      corner: k < 0.5 ? a.corner : b.corner,
+    };
+    return box.alpha > 0.001 ? [box] : [];
+  }
+  const box = layoutBox(from, edits, W, H, unit);
+  return box.alpha > 0.001 ? [box] : [];
+}
+
+/** A rounded box whose corners ease into the sides (the "squircle" look) when `smooth`. */
+function cameraPath(ctx: Ctx, d: CamBox, smooth: boolean) {
+  ctx.beginPath();
+  const { x, y, w, h } = d;
+  const r = Math.min(d.r, w / 2, h / 2);
+  if (!smooth || r <= 0) {
+    ctx.roundRect(x, y, w, h, r);
+    return;
+  }
+  // Each corner starts further along the side and bends gradually (continuous curvature).
+  const p = Math.min(r * 1.6, w / 2, h / 2);
+  const c = p * 0.45;
+  ctx.moveTo(x + p, y);
+  ctx.lineTo(x + w - p, y);
+  ctx.bezierCurveTo(x + w - c, y, x + w, y + c, x + w, y + p);
+  ctx.lineTo(x + w, y + h - p);
+  ctx.bezierCurveTo(x + w, y + h - c, x + w - c, y + h, x + w - p, y + h);
+  ctx.lineTo(x + p, y + h);
+  ctx.bezierCurveTo(x + c, y + h, x, y + h - c, x, y + h - p);
+  ctx.lineTo(x, y + p);
+  ctx.bezierCurveTo(x, y + c, x + c, y, x + p, y);
+  ctx.closePath();
+}
+
+function drawCamera(ctx: Ctx, d: CamBox, edits: Edits, frame: Frame, unit: number) {
+  const smooth = edits.camera.shape === "squircle";
+  const shadow = edits.camera.shadow ?? "soft";
+  ctx.save();
+  ctx.globalAlpha = d.alpha;
+  if (shadow !== "none") {
+    ctx.save();
+    ctx.shadowColor = shadow === "deep" ? "rgba(0,0,0,0.55)" : "rgba(0,0,0,0.3)";
+    ctx.shadowBlur = (shadow === "deep" ? 64 : 24) * unit;
+    ctx.shadowOffsetY = (shadow === "deep" ? 26 : 8) * unit;
+    ctx.fillStyle = "#000";
+    cameraPath(ctx, d, smooth);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.save();
+  cameraPath(ctx, d, smooth);
+  ctx.clip();
+  // Filled (cropped from the middle) and mirrored, like the camera preview while recording.
+  const scale = Math.max(d.w / frame.cameraW, d.h / frame.cameraH);
+  const dw = frame.cameraW * scale;
+  const dh = frame.cameraH * scale;
+  ctx.translate(d.x + d.w, d.y);
+  ctx.scale(-1, 1);
+  ctx.drawImage(frame.camera!, (d.w - dw) / 2, (d.h - dh) / 2, dw, dh);
+  ctx.restore();
+  const border = edits.camera.border;
+  if (border?.on && border.width > 0) {
+    cameraPath(ctx, d, smooth);
+    ctx.lineWidth = border.width * unit;
+    ctx.strokeStyle = border.color || "#ffffff";
+    ctx.stroke();
+  }
+  ctx.restore();
 }
