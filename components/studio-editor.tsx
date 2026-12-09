@@ -27,6 +27,7 @@ import {
 } from "@/lib/studio/project";
 import { type Tracked, findCursorOffset, trackCursor } from "@/lib/studio/calibrate";
 import { BACKGROUNDS, drawFrame, screenRect } from "@/lib/studio/render";
+import { WALLPAPERS, backgroundBlob, listUploads, loadBackground, removeUpload, saveUpload, wallpaperUrl } from "@/lib/studio/backgrounds";
 import type { Grant } from "@/lib/upload-video";
 
 // The Studio editor: recordings made in the extension's Studio mode (screen, camera and sound
@@ -104,6 +105,199 @@ function Segmented<T extends string>({ value, options, onChange, label }: { valu
           {o.label}
         </button>
       ))}
+    </div>
+  );
+}
+
+// Plain colours offered in the Frame panel; any other one can be picked too.
+const COLORS = ["#ffffff", "#f4f4f5", "#d4d4d8", "#18181b", "#0f172a", "#f35733", "#f59e0b", "#16a34a", "#2563eb", "#8b5cf6"];
+
+type BgTab = "gradient" | "color" | "wallpaper";
+
+/** The background choices: gradient, colour or wallpaper, and the person's own pictures. */
+function BackgroundPicker({ value, onChange }: { value: Edits["background"]; onChange: (next: Partial<Edits["background"]>) => void }) {
+  const kind = value.kind ?? "gradient";
+  const [tab, setTab] = useState<BgTab>(kind === "color" ? "color" : kind === "image" ? "wallpaper" : "gradient");
+  const [uploads, setUploads] = useState<{ ref: string; url: string }[]>([]);
+  const [busy, setBusy] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  // Pictures uploaded earlier in this browser.
+  useEffect(() => {
+    let cancelled = false;
+    const urls: string[] = [];
+    listUploads().then(async (refs) => {
+      const out: { ref: string; url: string }[] = [];
+      for (const ref of refs) {
+        const blob = await backgroundBlob(ref);
+        if (blob) {
+          const url = URL.createObjectURL(blob);
+          urls.push(url);
+          out.push({ ref, url });
+        }
+      }
+      if (!cancelled) setUploads(out);
+    });
+    return () => {
+      cancelled = true;
+      urls.forEach((u) => URL.revokeObjectURL(u));
+    };
+  }, []);
+
+  const tile = (on: boolean) =>
+    `relative aspect-[4/3] overflow-hidden rounded-[10px] transition-transform hover:scale-[1.04] ${on ? "ring-2 ring-[#f35733] ring-offset-2 ring-offset-canvas" : "ring-1 ring-black/5"}`;
+  const screen = <span className="absolute inset-x-[18%] inset-y-[22%] rounded-[3px] bg-white/80 shadow-sm" />;
+
+  async function upload(file: File | undefined) {
+    if (!file || !file.type.startsWith("image/")) return;
+    setBusy(true);
+    try {
+      const ref = await saveUpload(file);
+      const blob = await backgroundBlob(ref);
+      if (blob) setUploads((list) => [...list, { ref, url: URL.createObjectURL(blob) }]);
+      setTab("wallpaper");
+      onChange({ kind: "image", image: ref });
+    } finally {
+      setBusy(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }
+
+  return (
+    <div className="space-y-3.5">
+      <Segmented<BgTab>
+        label="Background type"
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: "gradient", label: "Gradient" },
+          { value: "color", label: "Color" },
+          { value: "wallpaper", label: "Wallpaper" },
+        ]}
+      />
+
+      {tab === "gradient" && (
+        <div className="grid grid-cols-4 gap-2">
+          {BACKGROUNDS.map((b, i) => (
+            <button
+              key={b.name}
+              type="button"
+              aria-label={b.name}
+              title={b.name}
+              onClick={() => onChange({ kind: "gradient", preset: i })}
+              className={tile(kind === "gradient" && value.preset === i)}
+              style={{ background: `linear-gradient(${b.angle}deg, ${b.stops.join(", ")})` }}
+            >
+              {screen}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {tab === "color" && (
+        <>
+          <div className="grid grid-cols-5 gap-2">
+            {COLORS.map((c) => (
+              <button
+                key={c}
+                type="button"
+                aria-label={c}
+                title={c}
+                onClick={() => onChange({ kind: "color", color: c })}
+                className={`aspect-square rounded-full transition-transform hover:scale-[1.06] ${
+                  kind === "color" && value.color?.toLowerCase() === c ? "ring-2 ring-[#f35733] ring-offset-2 ring-offset-canvas" : "ring-1 ring-black/10"
+                }`}
+                style={{ background: c }}
+              />
+            ))}
+          </div>
+          <label className="flex items-center gap-2.5 rounded-[10px] border border-line bg-surface p-1.5 pr-3 text-[13px]">
+            <span className="relative size-8 shrink-0 overflow-hidden rounded-[8px] ring-1 ring-black/10" style={{ background: value.color || "#18181b" }}>
+              <input
+                type="color"
+                aria-label="Pick any color"
+                value={value.color || "#18181b"}
+                onChange={(e) => onChange({ kind: "color", color: e.target.value })}
+                className="absolute inset-0 size-full cursor-pointer opacity-0"
+              />
+            </span>
+            <span className="font-medium">Custom</span>
+            <input
+              type="text"
+              spellCheck={false}
+              aria-label="Color code"
+              defaultValue={value.color || "#18181b"}
+              key={value.color}
+              onBlur={(e) => {
+                const v = e.target.value.trim();
+                if (/^#?[0-9a-f]{6}$/i.test(v)) onChange({ kind: "color", color: (v.startsWith("#") ? v : `#${v}`).toLowerCase() });
+              }}
+              onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+              className="ml-auto w-[84px] rounded-[6px] bg-sunken px-2 py-1 font-mono text-[12px] uppercase outline-none focus:ring-1 focus:ring-line-strong"
+            />
+          </label>
+        </>
+      )}
+
+      {tab === "wallpaper" && (
+        <div className="grid grid-cols-3 gap-2">
+          {WALLPAPERS.map((w) => {
+            const ref = `wallpaper:${w.id}`;
+            return (
+              <button
+                key={w.id}
+                type="button"
+                aria-label={w.name}
+                title={w.name}
+                onClick={() => onChange({ kind: "image", image: ref })}
+                className={tile(kind === "image" && value.image === ref)}
+                style={{ backgroundImage: `url(${wallpaperUrl(w.id, true)})`, backgroundSize: "cover", backgroundPosition: "center" }}
+              />
+            );
+          })}
+          {uploads.map((u) => (
+            <div key={u.ref} className="group/up relative">
+              <button
+                type="button"
+                aria-label="Your picture"
+                onClick={() => onChange({ kind: "image", image: u.ref })}
+                className={`${tile(kind === "image" && value.image === u.ref)} w-full`}
+                style={{ backgroundImage: `url(${u.url})`, backgroundSize: "cover", backgroundPosition: "center" }}
+              />
+              <button
+                type="button"
+                aria-label="Remove this picture"
+                onClick={() => {
+                  removeUpload(u.ref);
+                  setUploads((list) => list.filter((x) => x.ref !== u.ref));
+                  if (value.image === u.ref) onChange({ kind: "gradient" });
+                }}
+                className="absolute -right-1.5 -top-1.5 hidden size-5 place-items-center rounded-full bg-text text-[11px] leading-none text-canvas shadow group-hover/up:grid"
+              >
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => upload(e.target.files?.[0])} />
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => fileRef.current?.click()}
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          upload(e.dataTransfer.files?.[0]);
+        }}
+        className="flex w-full items-center justify-center gap-2 rounded-[10px] border border-dashed border-line-strong px-3 py-3 text-[13px] font-semibold text-muted transition-colors hover:border-text hover:text-text disabled:opacity-60"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-4" aria-hidden>
+          <path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
+        </svg>
+        {busy ? "Adding…" : "Upload your own"}
+      </button>
     </div>
   );
 }
@@ -436,6 +630,18 @@ export function StudioEditor({
     setHistoryTick((n) => n + 1);
   }, []);
 
+  // A picture background is loaded before it can be drawn; draw again once it's ready.
+  const [pictureTick, setPictureTick] = useState(0);
+  const picture = edits?.background.kind === "image" ? edits.background.image : null;
+  useEffect(() => {
+    if (!picture) return;
+    let cancelled = false;
+    loadBackground(picture).then(() => !cancelled && setPictureTick((n) => n + 1));
+    return () => {
+      cancelled = true;
+    };
+  }, [picture]);
+
   // ---- Drawing the preview ----
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
@@ -467,7 +673,7 @@ export function StudioEditor({
 
   useEffect(() => {
     draw();
-  }, [draw, preview]);
+  }, [draw, preview, pictureTick]);
 
   // The preview's size follows the space it has (16:9), in device pixels, up to the recording's.
   useEffect(() => {
@@ -954,23 +1160,7 @@ export function StudioEditor({
           {panel === "background" && (
             <>
               <Group title="Background">
-                <div className="grid grid-cols-4 gap-2">
-                  {BACKGROUNDS.map((b, i) => (
-                    <button
-                      key={b.name}
-                      type="button"
-                      aria-label={b.name}
-                      title={b.name}
-                      onClick={() => change((e) => ({ ...e, background: { ...e.background, preset: i } }))}
-                      className={`relative aspect-[4/3] overflow-hidden rounded-[10px] transition-transform hover:scale-[1.04] ${
-                        edits.background.preset === i ? "ring-2 ring-[#f35733] ring-offset-2 ring-offset-canvas" : "ring-1 ring-black/5"
-                      }`}
-                      style={{ background: `linear-gradient(${b.angle}deg, ${b.stops.join(", ")})` }}
-                    >
-                      <span className="absolute inset-x-[18%] inset-y-[22%] rounded-[3px] bg-white/80 shadow-sm" />
-                    </button>
-                  ))}
-                </div>
+                <BackgroundPicker value={edits.background} onChange={(next) => change((e) => ({ ...e, background: { ...e.background, ...next } }))} />
               </Group>
               <Group title="Spacing">
                 <Slider label="Padding" value={edits.background.padding} min={0} max={0.15} step={0.005} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => change((e) => ({ ...e, background: { ...e.background, padding: v } }))} />

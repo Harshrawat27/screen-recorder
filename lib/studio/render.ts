@@ -3,6 +3,7 @@
 // The same drawing is used for the editor's preview and for the exported video.
 
 import type { Edits, Input } from "@/lib/studio/project";
+import { backgroundBitmap } from "@/lib/studio/backgrounds";
 
 export const BACKGROUNDS: { name: string; stops: string[]; angle: number }[] = [
   { name: "Sunset", stops: ["#ff7a59", "#f35733", "#b8326a"], angle: 135 },
@@ -62,10 +63,28 @@ const SHAPES = [
 const paths2d: Path2D[] = [];
 const shapePath = (i: number) => (paths2d[i] ??= new Path2D(SHAPES[i].d));
 
-export function drawFrame(ctx: Ctx, W: number, H: number, edits: Edits, input: Input, frame: Frame, watermark: boolean) {
-  const unit = H / 1080; // sizes are designed for 1080p and scale with the picture
-  // Background.
-  const bg = BACKGROUNDS[edits.background.preset] ?? BACKGROUNDS[0];
+function drawBackground(ctx: Ctx, W: number, H: number, background: Edits["background"]) {
+  const kind = background.kind ?? "gradient";
+  if (kind === "color") {
+    ctx.fillStyle = background.color || "#18181b";
+    ctx.fillRect(0, 0, W, H);
+    return;
+  }
+  if (kind === "image") {
+    const picture = backgroundBitmap(background.image);
+    if (picture) {
+      const scale = Math.max(W / picture.width, H / picture.height);
+      const w = picture.width * scale;
+      const h = picture.height * scale;
+      ctx.drawImage(picture, (W - w) / 2, (H - h) / 2, w, h);
+    } else {
+      // Not loaded (yet): a quiet dark fill rather than nothing.
+      ctx.fillStyle = "#18181b";
+      ctx.fillRect(0, 0, W, H);
+    }
+    return;
+  }
+  const bg = BACKGROUNDS[background.preset] ?? BACKGROUNDS[0];
   const a = (bg.angle * Math.PI) / 180;
   const dx = (Math.cos(a) * W) / 2;
   const dy = (Math.sin(a) * H) / 2;
@@ -73,6 +92,12 @@ export function drawFrame(ctx: Ctx, W: number, H: number, edits: Edits, input: I
   bg.stops.forEach((c, i) => gradient.addColorStop(bg.stops.length === 1 ? 0 : i / (bg.stops.length - 1), c));
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, W, H);
+}
+
+export function drawFrame(ctx: Ctx, W: number, H: number, edits: Edits, input: Input, frame: Frame, watermark: boolean) {
+  const unit = H / 1080; // sizes are designed for 1080p and scale with the picture
+  // Background: a gradient, a colour, or a picture filling the frame (cropped, never stretched).
+  drawBackground(ctx, W, H, edits.background);
 
   // The screen.
   const sw = frame.screenW || 16;

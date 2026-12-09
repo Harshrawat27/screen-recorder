@@ -4,6 +4,7 @@
 // own Cloudflare (the same streaming pieces as a recording). Uploading also keeps the sources
 // and the edits next to the video (studio.json), so it can be edited again on any computer.
 
+import { backgroundBlob, loadBackground } from "@/lib/studio/backgrounds";
 import type { StreamTargetChunk } from "mediabunny";
 import { IMMUTABLE, PLAYLIST_TYPE, Uploader, type Grant } from "@/lib/upload-video";
 import { type CloudStudio, type CursorFixes, type Edits, type Input, type StudioRecording, buildPaths, keptLength, keptRanges, pathAt, sourceTime } from "@/lib/studio/project";
@@ -125,6 +126,8 @@ async function renderFrames({
   onProgress: (p: number) => void;
 }) {
   const { fps } = OUTPUT;
+  // A picture background must be ready before the first frame is drawn.
+  if (edits.background.kind === "image") await loadBackground(edits.background.image);
   const keep = keptRanges(edits);
   const total = keptLength(keep);
   const frames = Math.max(1, Math.round(total * fps));
@@ -179,6 +182,7 @@ async function renderFrames({
 /** A still of the finished video at `at` seconds (of the finished video), as JPEG. */
 export async function stillJpeg(recording: StudioRecording, input: Input, edits: Edits, watermark: boolean, at: number, width: number, fixes?: CursorFixes | null): Promise<Uint8Array<ArrayBuffer>> {
   const mb = await mediabunny();
+  if (edits.background.kind === "image") await loadBackground(edits.background.image);
   const height = Math.round((width * 9) / 16);
   const canvas = new OffscreenCanvas(width, height);
   const keep = keptRanges(edits);
@@ -419,6 +423,18 @@ export async function saveSources(uploader: Uploader, recording: StudioRecording
       onProgress(sent / total);
     }
   }
-  const saved: CloudStudio = { version: 1, project: recording.project, events: recording.events, edits, parts };
+  // An uploaded picture background lives only in this browser: keep a copy next to the video,
+  // so it can be edited again anywhere. (Our wallpapers are always on the website.)
+  let savedEdits = edits;
+  const image = edits.background.kind === "image" ? edits.background.image : null;
+  if (image && !image.startsWith("wallpaper:")) {
+    const blob = await backgroundBlob(image);
+    if (blob) {
+      const file = `studio-${tag}-background.jpg`;
+      await uploader.put(file, new Uint8Array(await blob.arrayBuffer()), blob.type || "image/jpeg", IMMUTABLE);
+      savedEdits = { ...edits, background: { ...edits.background, image: `file:${file}` } };
+    }
+  }
+  const saved: CloudStudio = { version: 1, project: recording.project, events: recording.events, edits: savedEdits, parts };
   await uploader.put("studio.json", JSON.stringify(saved), "application/json", "no-cache");
 }

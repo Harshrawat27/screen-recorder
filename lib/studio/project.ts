@@ -45,7 +45,19 @@ export type Edits = {
   /** How far the noted spots are from the cursor in the picture (found once, by lining them up). */
   offset?: { x: number; y: number; t?: number } | null;
   camera: { show: boolean; corner: Corner; size: number; shape: "circle" | "rounded" | "square" };
-  background: { preset: number; padding: number; radius: number; shadow: boolean };
+  /**
+   * What's behind the screen: a gradient (`preset`, from BACKGROUNDS), a plain colour (`color`)
+   * or a picture (`image`, see lib/studio/backgrounds.ts). Older saves have no `kind`: gradient.
+   */
+  background: {
+    kind?: "gradient" | "color" | "image";
+    preset: number;
+    color?: string;
+    image?: string | null;
+    padding: number;
+    radius: number;
+    shadow: boolean;
+  };
   sound: { voice: boolean; sound: boolean };
 };
 
@@ -213,7 +225,11 @@ export async function loadFromCloud(base: string, signal?: AbortSignal): Promise
     join(saved.parts.audio, "audio/webm"),
   ]);
   if (!screen) return null;
-  return { recording: { project: saved.project, events: saved.events, files: { screen, camera, audio } }, edits: saved.edits };
+  // A picture background saved next to the video: point at it where it lives.
+  const edits = saved.edits;
+  const image = edits.background?.image;
+  if (image?.startsWith("file:")) edits.background = { ...edits.background, image: `url:${base}/${image.slice(5)}` };
+  return { recording: { project: saved.project, events: saved.events, files: { screen, camera, audio } }, edits };
 }
 
 // ---- Input: raw page positions to the recorded picture -----------------------------------------
