@@ -1,5 +1,6 @@
 "use client";
 
+import { ThemeToggle } from "@/components/theme-toggle";
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { openUpgrade } from "@/components/upgrade";
@@ -973,6 +974,7 @@ export function VideoEditor({
         </Link>
         <span className="h-5 w-px bg-line" />
         <p className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</p>
+        <ThemeToggle />
         <button type="button" onClick={undo} disabled={!history.length || saving} className={buttonClass("ghost", "sm", "disabled:opacity-40")}>
           Undo
         </button>

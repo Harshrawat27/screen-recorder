@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { buttonClass } from "@/components/ui";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PartBar, Waveform } from "@/components/video-editor";
@@ -1213,6 +1214,7 @@ export function StudioEditor({
         </Link>
         <span className="rounded-full bg-[#f35733]/10 px-2.5 py-1 text-xs font-bold text-[#c2410c]">Studio</span>
         <input value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Title" className="min-w-0 flex-1 rounded-control bg-transparent px-2 py-1.5 text-[15px] font-semibold outline-none hover:bg-sunken focus:bg-sunken" />
+        <ThemeToggle />
         {sizes.length > 1 && (
           <select
             aria-label="Video size"
@@ -1692,7 +1694,7 @@ export function StudioEditor({
                     <div
                       key={c.id}
                       className={`absolute inset-y-1 flex items-center gap-1 overflow-hidden rounded-[7px] px-2 text-[11px] font-semibold ${
-                        c.layout === "hidden" ? "bg-text/5 text-muted" : "bg-[#6366f1]/15 text-[#4338ca]"
+                        c.layout === "hidden" ? "bg-text/5 text-muted" : "bg-[#6366f1]/20 text-text"
                       } ${on ? "ring-2 ring-[#6366f1]" : ""}`}
                       style={{ left: pct(c.t), width: len(Math.max(0, end - c.t)) }}
                       onPointerDown={(e) => {
