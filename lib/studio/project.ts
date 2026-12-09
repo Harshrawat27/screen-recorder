@@ -59,7 +59,23 @@ export type Edits = {
     shadow: boolean;
   };
   sound: { voice: boolean; sound: boolean };
+  /** The finished video's shape. Older saves have none: 16:9. */
+  aspect?: Aspect;
 };
+
+export type Aspect = "16:9" | "9:16" | "1:1" | "4:3" | "4:5";
+export const ASPECTS: { value: Aspect; label: string; title: string }[] = [
+  { value: "16:9", label: "16:9", title: "Wide: YouTube, websites" },
+  { value: "9:16", label: "9:16", title: "Vertical: Reels, Shorts, TikTok" },
+  { value: "1:1", label: "1:1", title: "Square" },
+  { value: "4:5", label: "4:5", title: "Portrait: Instagram, LinkedIn" },
+  { value: "4:3", label: "4:3", title: "Classic" },
+];
+/** Width divided by height of the finished video. */
+export function aspectRatio(edits: Pick<Edits, "aspect"> | null | undefined) {
+  const [w, h] = (edits?.aspect ?? "16:9").split(":").map(Number);
+  return w / h;
+}
 
 /** Where the mouse was (0–1 across the recorded picture), and where clicks and typing happened. */
 export type Shape = "a" | "h" | "t"; // arrow, hand, text

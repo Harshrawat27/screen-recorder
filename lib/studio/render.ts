@@ -95,7 +95,9 @@ function drawBackground(ctx: Ctx, W: number, H: number, background: Edits["backg
 }
 
 export function drawFrame(ctx: Ctx, W: number, H: number, edits: Edits, input: Input, frame: Frame, watermark: boolean) {
-  const unit = H / 1080; // sizes are designed for 1080p and scale with the picture
+  // Sizes are designed for 1080p and scale with the picture's short side (so a vertical or
+  // square video gets the same cursor rings, camera and badge as a wide one).
+  const unit = Math.min(W, H) / 1080;
   // Background: a gradient, a colour, or a picture filling the frame (cropped, never stretched).
   drawBackground(ctx, W, H, edits.background);
 
@@ -185,7 +187,7 @@ export function drawFrame(ctx: Ctx, W: number, H: number, edits: Edits, input: I
 
   // The camera.
   if (edits.camera.show && frame.camera && frame.cameraW && frame.cameraH) {
-    const size = edits.camera.size * H;
+    const size = edits.camera.size * Math.min(W, H);
     const cw = edits.camera.shape === "circle" ? size : size * (16 / 9) * 0.75;
     const ch = size;
     const margin = Math.max(24 * unit, edits.background.padding * Math.min(W, H) * 0.5);

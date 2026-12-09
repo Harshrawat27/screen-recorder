@@ -12,6 +12,8 @@ import {
   type Edits,
   type StudioRecording,
   type Zoom,
+  ASPECTS,
+  aspectRatio,
   autoZooms,
   buildPaths,
   defaultEdits,
@@ -442,7 +444,8 @@ export function StudioEditor({
   const [view, setView] = useState<{ start: number; end: number } | null>(null);
   // The preview is drawn at the size it's shown, in real pixels (sharp on Retina screens).
   const [preview, setPreview] = useState({ width: 1280, height: 720, css: 640 });
-  const [size, setSize] = useState<Size | null>(null);
+  // The chosen export size, by its name ("1080p"…), so it keeps applying when the shape changes.
+  const [sizeLabel, setSizeLabel] = useState<string | null>(null);
   const seekState = useRef<{ busy: boolean; next: number | null }>({ busy: false, next: null });
 
   // ---- Loading ----
@@ -556,7 +559,9 @@ export function StudioEditor({
   }, [readyToTrack, recording, rawInput, offX, offY]);
   const fixes = tracked?.fixes ?? null;
   const duration = recording?.project.durationSec ?? 0;
-  const sizes = useMemo(() => sizesFor(recording?.project.height ?? null), [recording]);
+  const ratio = aspectRatio(edits);
+  const sizes = useMemo(() => sizesFor(recording?.project.height ?? null, ratio), [recording, ratio]);
+  const size: Size | null = sizes.find((o) => o.label === sizeLabel)?.size ?? null;
   const paths = useMemo(() => (input && edits ? buildPaths(input, edits, duration, fixes) : null), [input, edits, duration, fixes]);
   const urls = useMemo(() => {
     if (!recording) return null;
@@ -675,24 +680,27 @@ export function StudioEditor({
     draw();
   }, [draw, preview, pictureTick]);
 
-  // The preview's size follows the space it has (16:9), in device pixels, up to the recording's.
+  // The preview's size follows the space it has (in the chosen shape), in device pixels, up to
+  // the recording's.
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage || !recording) return;
     const fit = () => {
       const box = stage.getBoundingClientRect();
       // Room for the play controls under the picture.
-      const cssW = Math.max(160, Math.min(box.width - 48, ((box.height - 48 - 64) * 16) / 9));
+      const cssW = Math.max(120, Math.min(box.width - 48, (box.height - 48 - 64) * ratio));
       const dpr = window.devicePixelRatio || 1;
-      const width = Math.round(Math.min(cssW * dpr, Math.max(1280, recording.project.width ?? 1920)));
+      const long = Math.max(1280, recording.project.width ?? 1920);
+      const width = Math.round(Math.min(cssW * dpr, ratio >= 1 ? long : long * ratio));
       const css = Math.round(cssW);
-      setPreview((p) => (p.width === width && p.css === css ? p : { width, height: Math.round((width * 9) / 16), css }));
+      const height = Math.round(width / ratio);
+      setPreview((p) => (p.width === width && p.height === height && p.css === css ? p : { width, height, css }));
     };
     fit();
     const observer = new ResizeObserver(fit);
     observer.observe(stage);
     return () => observer.disconnect();
-  }, [recording]);
+  }, [recording, ratio]);
 
   // ---- Playback ----
   const stopSound = useCallback(() => {
@@ -1114,12 +1122,12 @@ export function StudioEditor({
         {sizes.length > 1 && (
           <select
             aria-label="Video size"
-            value={(size ?? sizes[sizes.length - 1].size).height}
-            onChange={(e) => setSize(sizes.find((o) => o.size.height === Number(e.target.value))?.size ?? null)}
+            value={sizes.find((o) => o.size === (size ?? sizes[sizes.length - 1].size))?.label}
+            onChange={(e) => setSizeLabel(e.target.value)}
             className="h-9 rounded-control border border-line bg-surface px-2.5 text-[13px] font-semibold"
           >
             {sizes.map((o) => (
-              <option key={o.label} value={o.size.height}>
+              <option key={o.label} value={o.label}>
                 {o.label} · 60 fps
               </option>
             ))}
@@ -1159,6 +1167,14 @@ export function StudioEditor({
           <h2 className="px-5 pb-1 pt-5 text-[17px] font-semibold" style={{ fontFamily: "inherit", letterSpacing: "-0.01em" }}>{PANELS.find((p) => p.key === panel)?.label}</h2>
           {panel === "background" && (
             <>
+              <Group title="Aspect ratio">
+                <Segmented
+                  label="Aspect ratio"
+                  value={edits.aspect ?? "16:9"}
+                  onChange={(v) => change((e) => ({ ...e, aspect: v }))}
+                  options={ASPECTS.map((a) => ({ value: a.value, label: a.label, title: a.title }))}
+                />
+              </Group>
               <Group title="Background">
                 <BackgroundPicker value={edits.background} onChange={(next) => change((e) => ({ ...e, background: { ...e.background, ...next } }))} />
               </Group>
@@ -1314,7 +1330,7 @@ export function StudioEditor({
                 height={preview.height}
                 onClick={onPreviewClick}
                 className={`rounded-[10px] shadow-[0_1px_2px_rgba(0,0,0,.06),0_12px_32px_-12px_rgba(0,0,0,.25)] ${placing ? "cursor-crosshair" : ""}`}
-                style={{ width: preview.css, height: Math.round((preview.css * 9) / 16) }}
+                style={{ width: preview.css, height: Math.round(preview.css / ratio) }}
                 data-testid="studio-preview"
               />
               {/* Transport */}
@@ -1527,7 +1543,7 @@ export function StudioEditor({
                   ? job.kind === "cloud"
                     ? "Your video is ready to share."
                     : "Your MP4 is saved on this computer."
-                  : `Keep this tab open. ${sizes.find((o) => o.size.height === (size ?? sizes[sizes.length - 1].size).height)?.label ?? ""}, ${OUTPUT.fps} fps.`}
+                  : `Keep this tab open. ${sizeLabel && size ? sizeLabel : sizes[sizes.length - 1].label}, ${OUTPUT.fps} fps.`}
             </DialogDescription>
           </DialogHeader>
           {busy && (

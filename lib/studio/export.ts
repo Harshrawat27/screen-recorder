@@ -7,7 +7,7 @@
 import { backgroundBlob, loadBackground } from "@/lib/studio/backgrounds";
 import type { StreamTargetChunk } from "mediabunny";
 import { IMMUTABLE, PLAYLIST_TYPE, Uploader, type Grant } from "@/lib/upload-video";
-import { type CloudStudio, type CursorFixes, type Edits, type Input, type StudioRecording, buildPaths, keptLength, keptRanges, pathAt, sourceTime } from "@/lib/studio/project";
+import { type CloudStudio, type CursorFixes, type Edits, type Input, type StudioRecording, aspectRatio, buildPaths, keptLength, keptRanges, pathAt, sourceTime } from "@/lib/studio/project";
 import { drawFrame } from "@/lib/studio/render";
 
 export type Step = "preparing" | "rendering" | "uploading" | "sources" | "finishing";
@@ -17,13 +17,16 @@ const PART_BYTES = 48 * 1024 * 1024;
 export const OUTPUT = { fps: 60 };
 export type Size = { width: number; height: number };
 /** The sizes offered: up to the recording's own (no point making it bigger than it was). */
-export function sizesFor(height: number | null): { label: string; size: Size }[] {
+export function sizesFor(height: number | null, ratio = 16 / 9): { label: string; size: Size }[] {
+  // Named by the short side (1080p is 1920×1080 wide, 1080×1920 vertical); sizes are even.
+  const even = (n: number) => Math.round(n / 2) * 2;
+  const make = (short: number) => (ratio >= 1 ? { width: even(short * ratio), height: short } : { width: short, height: even(short / ratio) });
   const all = [
-    { label: "1080p", size: { width: 1920, height: 1080 } },
-    { label: "1440p", size: { width: 2560, height: 1440 } },
-    { label: "4K", size: { width: 3840, height: 2160 } },
+    { label: "1080p", size: make(1080) },
+    { label: "1440p", size: make(1440) },
+    { label: "4K", size: make(2160) },
   ];
-  const fit = all.filter((o) => o.size.height <= Math.max(1080, (height ?? 1080) * 1.1));
+  const fit = all.filter((o) => Math.min(o.size.width, o.size.height) <= Math.max(1080, (height ?? 1080) * 1.1));
   return fit.length ? fit : all.slice(0, 1);
 }
 
@@ -183,7 +186,8 @@ async function renderFrames({
 export async function stillJpeg(recording: StudioRecording, input: Input, edits: Edits, watermark: boolean, at: number, width: number, fixes?: CursorFixes | null): Promise<Uint8Array<ArrayBuffer>> {
   const mb = await mediabunny();
   if (edits.background.kind === "image") await loadBackground(edits.background.image);
-  const height = Math.round((width * 9) / 16);
+  const ratio = aspectRatio(edits);
+  const height = Math.round(width / ratio / 2) * 2;
   const canvas = new OffscreenCanvas(width, height);
   const keep = keptRanges(edits);
   const t = sourceTime(keep, Math.min(at, Math.max(0, keptLength(keep) - 0.05)));
