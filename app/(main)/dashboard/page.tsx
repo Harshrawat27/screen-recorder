@@ -9,7 +9,6 @@ import { listVideos } from "@/lib/cloudflare";
 import { MEDIA_URL } from "@/lib/config";
 import { firstName, getTeamContext, teamPeople, teamsEnabled } from "@/lib/team";
 import { LibraryActions, LibraryView } from "@/components/library-ui";
-import { LocalStudioRecordings } from "@/components/local-studio";
 import { foldersEnabled, listFolders } from "@/lib/folders";
 import { toLibraryVideos, videosBy } from "@/lib/library";
 import { getPersonal, personalEnabled } from "@/lib/personal";
@@ -215,9 +214,6 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           </p>
         )}
 
-        {/* Studio recordings still only in this browser (read from the extension). */}
-        {setupDone && workspace && <LocalStudioRecordings />}
-
         {setupDone && workspace ? (
           <LibraryView
             author={{ name: user.name, image: user.image }}
@@ -230,6 +226,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
             watchLater={later?.filter((i) => i.space === workspace.space).map((i) => i.videoId)}
             videos={toLibraryVideos(videos, workspace, user.id, true, features.screenshotDownload, features.editor)}
             team={people.length > 1 ? { people: people.map(({ id, name, email }) => ({ id, name, email })), ownerId: team.ownerId } : null}
+            showLocal
           />
         ) : null}
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { LocalStudioGrid, useLocalStudio } from '@/components/local-studio';
 import { VideoDownloads, useVideoDownload } from '@/components/video-download';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -35,7 +36,7 @@ import { UploadButton } from '@/components/video-upload';
 import { EmbedDialog } from '@/components/embed-dialog';
 
 // The library: tabs, view toggle, folders and video cards.
-// Rename and delete are real (see app/api/videos). Folders, starring and archive are
+// Rename and delete are real (see app/api/videos). Folders and starring are
 // front-end only for now; they get real storage later. Everything here is plain props so the server page stays in charge of data.
 
 export type LibraryVideo = {
@@ -81,7 +82,7 @@ export type LibraryFolder = {
 };
 export type LibraryAuthor = { name: string; image?: string | null };
 
-type Tab = 'videos' | 'starred' | 'archive';
+type Tab = 'videos' | 'local' | 'starred';
 
 // Rename and delete, shared with every card and row. The library updates right away and the
 // server page refreshes behind it.
@@ -282,15 +283,18 @@ function Tabs({
   tab,
   onChange,
   starred,
+  local,
 }: {
   tab: Tab;
   onChange: (t: Tab) => void;
   starred: number;
+  /** Unsaved Studio recordings in this browser; null hides the tab (not the main library). */
+  local: number | null;
 }) {
   const items: { id: Tab; label: string; count?: number }[] = [
     { id: 'videos', label: 'Videos' },
+    ...(local !== null ? [{ id: 'local' as const, label: 'Local videos', count: local }] : []),
     { id: 'starred', label: 'Starred', count: starred },
-    { id: 'archive', label: 'Archive' },
   ];
   return (
     <div
@@ -1000,7 +1004,10 @@ export function LibraryView({
   space,
   watchLater,
   team = null,
+  showLocal = false,
 }: {
+  /** Show the "Local videos" tab: unsaved Studio recordings kept in this browser. */
+  showLocal?: boolean;
   /** The team behind this library, for sharing within it; leave out when there's none. */
   team?: { people: TeamPerson[]; ownerId: string } | null;
   videos: LibraryVideo[];
@@ -1020,6 +1027,7 @@ export function LibraryView({
   watchLater?: string[];
 }) {
   const [tab, setTab] = useState<Tab>('videos');
+  const local = useLocalStudio(showLocal);
   const [view, setView] = useState<View>('grid');
   const [stars, setStars] = useState<Set<string>>(() => new Set());
   const [titles, setTitles] = useState<Record<string, string>>({});
@@ -1090,18 +1098,13 @@ export function LibraryView({
       return next;
     });
 
-  const shown =
-    tab === 'starred'
-      ? all.filter((v) => stars.has(v.id))
-      : tab === 'archive'
-        ? []
-        : all;
+  const shown = tab === 'starred' ? all.filter((v) => stars.has(v.id)) : all;
 
   return (
     <Actions.Provider value={actions}>
       <VideoDownloads>
       <div className='mt-8 flex flex-wrap items-center justify-between gap-3'>
-        <Tabs tab={tab} onChange={setTab} starred={stars.size} />
+        <Tabs tab={tab} onChange={setTab} starred={stars.size} local={showLocal ? (local.items?.length ?? 0) : null} />
         <div className='flex items-center gap-2'>
           <ViewToggle view={view} onChange={setView} />
           <LibrarySort />
@@ -1124,25 +1127,29 @@ export function LibraryView({
           label={
             tab === 'starred'
               ? 'Starred videos'
-              : tab === 'archive'
-                ? 'Archived videos'
+              : tab === 'local'
+                ? 'Local videos'
                 : scope
                   ? 'Videos in this folder'
                   : 'All videos'
           }
-          count={shown.length}
+          count={tab === 'local' ? (local.items?.length ?? 0) : shown.length}
         />
         <div className='mt-4'>
-          {shown.length === 0 ? (
+          {tab === 'local' ? (
+            local.items?.length ? (
+              <LocalStudioGrid items={local.items} ext={local.ext} onDelete={local.remove} />
+            ) : (
+              <Empty
+                title='No local videos'
+                body='Studio recordings you haven’t saved or downloaded stay in this browser for 30 days and show up here.'
+              />
+            )
+          ) : shown.length === 0 ? (
             tab === 'starred' ? (
               <Empty
                 title='No starred videos yet'
                 body='Star a video to keep it here for quick access.'
-              />
-            ) : tab === 'archive' ? (
-              <Empty
-                title='Nothing archived'
-                body='Videos you archive leave your library but are not deleted.'
               />
             ) : scope ? (
               <Empty

@@ -70,6 +70,13 @@ export const viewport: Viewport = {
 // neither, the system setting decides.
 const themeScript = `(function(){var t=null;try{t=localStorage.getItem('theme')}catch(e){}if(t!=='light'&&t!=='dark'){var m=document.cookie.match(/(?:^|; )theme=(light|dark)/);t=m?m[1]:null}if(t!=='light'&&t!=='dark'){try{t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}catch(e){t='light'}}document.documentElement.dataset.theme=t})()`;
 
+// Keeps React from crashing when the browser translates the page (Chrome's "Translate to …"
+// wraps text in <font> tags behind React's back; React then tries to remove or insert next to
+// nodes that have moved and throws, which shows the "This page couldn't load" screen). With this,
+// those calls are skipped instead; at worst a translated label waits for a reload to update.
+// Must run before React starts, so it's inline in <head>.
+const translateSafeScript = `(function(){if(typeof Node!=='function'||!Node.prototype)return;var rc=Node.prototype.removeChild;Node.prototype.removeChild=function(c){if(c.parentNode!==this)return c;return rc.apply(this,arguments)};var ib=Node.prototype.insertBefore;Node.prototype.insertBefore=function(n,r){if(r&&r.parentNode!==this)return n;return ib.apply(this,arguments)}})()`;
+
 /**
  * The <html> document shared by both root layouts: app/(main) for English and app/[locale] for
  * the other languages. Two root layouts so each page's <html lang> matches its language.
@@ -82,6 +89,7 @@ export function RootShell({ lang, locale = 'en', children }: { lang: string; loc
       suppressHydrationWarning
     >
       <head>
+        <script dangerouslySetInnerHTML={{ __html: translateSafeScript }} />
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <script
           defer
