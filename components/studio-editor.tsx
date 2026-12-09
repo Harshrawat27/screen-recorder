@@ -88,8 +88,8 @@ function Toggle({ label, on, onChange, disabled }: { label: string; on: boolean;
   return (
     <button type="button" role="switch" aria-checked={on} disabled={disabled} onClick={() => onChange(!on)} className="flex w-full items-center justify-between py-0.5 text-[14px] disabled:opacity-40">
       <span>{label}</span>
-      <span className={`relative h-[22px] w-[38px] shrink-0 rounded-full transition-colors ${on ? "bg-[#f35733]" : "bg-line-strong"}`}>
-        <span className={`absolute top-[3px] size-4 rounded-full bg-white shadow-sm transition-[left] ${on ? "left-[19px]" : "left-[3px]"}`} />
+      <span className={`relative h-[22px] w-[38px] shrink-0 rounded-full transition-colors ${on ? "bg-text" : "bg-line-strong"}`}>
+        <span className={`absolute top-[3px] size-4 rounded-full bg-canvas shadow-sm transition-[left] ${on ? "left-[19px]" : "left-[3px]"}`} />
       </span>
     </button>
   );
@@ -154,7 +154,7 @@ function BackgroundPicker({ value, onChange }: { value: Edits["background"]; onC
   }, []);
 
   const tile = (on: boolean) =>
-    `relative aspect-[4/3] overflow-hidden rounded-[10px] transition-transform hover:scale-[1.04] ${on ? "ring-2 ring-[#f35733] ring-offset-2 ring-offset-canvas" : "ring-1 ring-black/5"}`;
+    `relative aspect-[4/3] overflow-hidden rounded-[10px] transition-transform hover:scale-[1.04] ${on ? "ring-2 ring-text ring-offset-2 ring-offset-canvas" : "ring-1 ring-black/5"}`;
   const screen = <span className="absolute inset-x-[18%] inset-y-[22%] rounded-[3px] bg-white/80 shadow-sm" />;
 
   async function upload(file: File | undefined) {
@@ -214,7 +214,7 @@ function BackgroundPicker({ value, onChange }: { value: Edits["background"]; onC
                 title={c}
                 onClick={() => onChange({ kind: "color", color: c })}
                 className={`aspect-square rounded-full transition-transform hover:scale-[1.06] ${
-                  kind === "color" && value.color?.toLowerCase() === c ? "ring-2 ring-[#f35733] ring-offset-2 ring-offset-canvas" : "ring-1 ring-black/10"
+                  kind === "color" && value.color?.toLowerCase() === c ? "ring-2 ring-text ring-offset-2 ring-offset-canvas" : "ring-1 ring-black/10"
                 }`}
                 style={{ background: c }}
               />
@@ -320,13 +320,13 @@ function LayoutThumb({ layout, shape, ratio }: { layout: CameraLayout; shape: st
   return (
     <span className="relative block w-full overflow-hidden rounded-[7px] bg-sunken" style={{ aspectRatio: String(ratio) }}>
       {layout !== "full" && <span className="absolute inset-[16%] rounded-[3px] bg-surface shadow-sm ring-1 ring-black/5" />}
-      {layout === "full" && <span className="absolute inset-0 bg-[#f35733]/80" />}
+      {layout === "full" && <span className="absolute inset-0 bg-text/55" />}
       {layout === "hidden" && (
         <span className="absolute bottom-[8%] left-[6%] rounded-full border border-dashed border-text/40" style={{ width: `${cam.w}%`, aspectRatio: `${cam.w}/${cam.h}` }} />
       )}
       {layout !== "full" && layout !== "hidden" && (
         <span
-          className="absolute bg-[#f35733] shadow-sm"
+          className="absolute bg-text/70 shadow-sm"
           style={{
             width: `${cam.w}%`,
             aspectRatio: `${cam.w}/${cam.h}`,
@@ -1177,7 +1177,7 @@ export function StudioEditor({
     return (
       <main className="grid min-h-dvh place-items-center bg-canvas px-5">
         <div className="max-w-sm text-center">
-          {phase === "loading" && <span className="mx-auto mb-5 block size-8 animate-spin rounded-full border-2 border-line-strong border-t-[#f35733]" />}
+          {phase === "loading" && <span className="mx-auto mb-5 block size-8 animate-spin rounded-full border-2 border-line-strong border-t-text" />}
           <h1 className="font-serif text-2xl">{head}</h1>
           <p className="mt-2 text-muted">{body}</p>
           {phase !== "loading" && (
@@ -1212,7 +1212,7 @@ export function StudioEditor({
             <path d="M15 18l-6-6 6-6" />
           </svg>
         </Link>
-        <span className="rounded-full bg-[#f35733]/10 px-2.5 py-1 text-xs font-bold text-[#c2410c]">Studio</span>
+        <span className="rounded-full bg-sunken px-2.5 py-1 text-xs font-semibold text-text ring-1 ring-line">Studio</span>
         <input value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Title" className="min-w-0 flex-1 rounded-control bg-transparent px-2 py-1.5 text-[15px] font-semibold outline-none hover:bg-sunken focus:bg-sunken" />
         <ThemeToggle />
         {sizes.length > 1 && (
@@ -1249,7 +1249,7 @@ export function StudioEditor({
               onClick={() => choose(p.key)}
               aria-pressed={panel === p.key}
               className={`flex w-[60px] flex-col items-center gap-1 rounded-[12px] py-2.5 text-[11px] font-semibold transition-colors ${
-                panel === p.key ? "bg-[#f35733]/10 text-[#c2410c]" : "text-muted hover:bg-sunken hover:text-text"
+                panel === p.key ? "bg-sunken text-text ring-1 ring-line" : "text-muted hover:bg-sunken hover:text-text"
               }`}
             >
               {ICONS[p.key]}
@@ -1337,7 +1337,7 @@ export function StudioEditor({
               <Toggle label="Show" on={edits.cursor.show} onChange={(v) => change((e) => ({ ...e, cursor: { ...e.cursor, show: v } }))} />
               {tracking !== null && (
                 <div className="h-1 overflow-hidden rounded-full bg-sunken" title="Lining up the cursor">
-                  <div className="h-full rounded-full bg-[#f35733] transition-[width]" style={{ width: `${Math.round(tracking * 100)}%` }} />
+                  <div className="h-full rounded-full bg-text transition-[width]" style={{ width: `${Math.round(tracking * 100)}%` }} />
                 </div>
               )}
               {edits.cursor.show && (
@@ -1366,7 +1366,7 @@ export function StudioEditor({
                         title={l.label}
                         aria-pressed={layoutHere === l.value}
                         onClick={() => applyLayout(l.value)}
-                        className={`rounded-[10px] p-1 transition-colors ${layoutHere === l.value ? "bg-[#f35733]/10 ring-2 ring-[#f35733]" : "ring-1 ring-line hover:bg-sunken"}`}
+                        className={`rounded-[10px] p-1 transition-colors ${layoutHere === l.value ? "bg-sunken ring-2 ring-text" : "ring-1 ring-line hover:bg-sunken"}`}
                       >
                         <LayoutThumb layout={l.value} shape={edits.camera.shape} ratio={ratio} />
                       </button>
@@ -1451,7 +1451,7 @@ export function StudioEditor({
                             type="button"
                             aria-label={c}
                             onClick={() => change((e) => ({ ...e, camera: { ...e.camera, border: { ...e.camera.border!, color: c } } }))}
-                            className={`size-7 rounded-full ${edits.camera.border?.color === c ? "ring-2 ring-[#f35733] ring-offset-2 ring-offset-canvas" : "ring-1 ring-black/10"}`}
+                            className={`size-7 rounded-full ${edits.camera.border?.color === c ? "ring-2 ring-text ring-offset-2 ring-offset-canvas" : "ring-1 ring-black/10"}`}
                             style={{ background: c }}
                           />
                         ))}
@@ -1601,7 +1601,7 @@ export function StudioEditor({
               ))}
             </div>
             {/* The recording: sound, with the trimmed ends shaded */}
-            <div className="relative h-12 overflow-hidden rounded-[10px] bg-[#f35733]/[0.07] ring-1 ring-inset ring-[#f35733]/15">
+            <div className="relative h-12 overflow-hidden rounded-[10px] bg-sunken ring-1 ring-inset ring-line">
               {peaks && <Waveform peaks={peaks} from={shown.start / (duration || 1)} to={shown.end / (duration || 1)} />}
               <div className="absolute inset-y-0 left-0 bg-canvas/80" style={{ width: pct(edits.trim.start) }} />
               <div className="absolute inset-y-0 right-0 bg-canvas/80" style={{ width: `calc(100% - ${pct(edits.trim.end)})` }} />
@@ -1648,7 +1648,7 @@ export function StudioEditor({
                   pct={pct}
                   len={len}
                   picked={picked?.kind === "zoom" && picked.id === z.id}
-                  className="border-[#c2410c]/40 bg-[#f35733] text-white"
+                  className="border-text/30 bg-text/85 text-canvas"
                   label="Zoom"
                   onPick={() => {
                     setPicked({ kind: "zoom", id: z.id });
@@ -1694,8 +1694,8 @@ export function StudioEditor({
                     <div
                       key={c.id}
                       className={`absolute inset-y-1 flex items-center gap-1 overflow-hidden rounded-[7px] px-2 text-[11px] font-semibold ${
-                        c.layout === "hidden" ? "bg-text/5 text-muted" : "bg-[#6366f1]/20 text-text"
-                      } ${on ? "ring-2 ring-[#6366f1]" : ""}`}
+                        c.layout === "hidden" ? "bg-text/5 text-muted" : "bg-text/10 text-text"
+                      } ${on ? "ring-2 ring-text" : ""}`}
                       style={{ left: pct(c.t), width: len(Math.max(0, end - c.t)) }}
                       onPointerDown={(e) => {
                         e.stopPropagation();
@@ -1726,7 +1726,7 @@ export function StudioEditor({
                       }}
                       title={isChange ? "Drag to move" : undefined}
                     >
-                      {isChange && <span className="h-3.5 w-1 shrink-0 cursor-ew-resize rounded-full bg-[#6366f1]" />}
+                      {isChange && <span className="h-3.5 w-1 shrink-0 cursor-ew-resize rounded-full bg-text/60" />}
                       <span className="truncate">{CAMERA_LAYOUTS.find((l) => l.value === c.layout)?.label}</span>
                     </div>
                   );
@@ -1734,8 +1734,8 @@ export function StudioEditor({
               </div>
             )}
             {/* Playhead */}
-            <div className="pointer-events-none absolute bottom-0 top-3 z-40 w-0.5 -translate-x-1/2 bg-[#f35733]" style={{ left: pct(time) }}>
-              <span className="absolute -left-[5px] -top-1 size-3 rounded-full bg-[#f35733] ring-2 ring-surface" />
+            <div className="pointer-events-none absolute bottom-0 top-3 z-40 w-0.5 -translate-x-1/2 bg-text" style={{ left: pct(time) }}>
+              <span className="absolute -left-[5px] -top-1 size-3 rounded-full bg-text ring-2 ring-surface" />
             </div>
           </div>
         </div>
@@ -1771,7 +1771,7 @@ export function StudioEditor({
           </DialogHeader>
           {busy && (
             <div className="h-2 overflow-hidden rounded-full bg-sunken">
-              <div className="h-full rounded-full bg-[#f35733] transition-[width]" style={{ width: `${Math.round((job?.progress ?? 0) * 100)}%` }} />
+              <div className="h-full rounded-full bg-text transition-[width]" style={{ width: `${Math.round((job?.progress ?? 0) * 100)}%` }} />
             </div>
           )}
           <DialogFooter>
