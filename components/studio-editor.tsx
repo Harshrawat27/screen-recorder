@@ -607,6 +607,476 @@ const short = (t: number) => {
   return `${m}:${(Number.isInteger(sec) ? String(sec) : sec.toFixed(1)).padStart(Number.isInteger(sec) ? 2 : 4, "0")}`;
 };
 
+// ---- Timeline ----
+// Its own component, with its own zoom and scroll: zooming or scrolling it redraws only the
+// timeline, not the whole editor (which made zooming a long video choppy).
+type Picked = { kind: "zoom" | "cut" | "camera" | "text" | "blur"; id: number } | null;
+type TimelineProps = {
+  addBlur: () => void;
+  addCut: () => void;
+  addText: () => void;
+  addZoom: (start?: number) => void;
+  blurs: BlurArea[];
+  cameraChanges: CameraChange[];
+  canRedo: boolean;
+  canUndo: boolean;
+  change: (fn: (e: Edits) => Edits) => void;
+  duration: number;
+  edits: Edits;
+  hasCamera: boolean;
+  kept: number;
+  peaks: Float32Array | null;
+  picked: Picked;
+  playing: boolean;
+  redo: () => void;
+  removePicked: () => void;
+  seek: (t: number) => void;
+  setBlur: (id: number, patch: Partial<BlurArea>) => void;
+  setCameraChange: (id: number, patch: Partial<CameraChange>) => void;
+  setPanel: (p: Panel) => void;
+  setPicked: (p: Picked) => void;
+  setText: (id: number, patch: Partial<TextLayer>) => void;
+  setZoom: (id: number, patch: Partial<Zoom>) => void;
+  texts: TextLayer[];
+  time: number;
+  undo: () => void;
+};
+
+function Timeline({
+  addBlur,
+  addCut,
+  addText,
+  addZoom,
+  blurs,
+  cameraChanges,
+  canRedo,
+  canUndo,
+  change,
+  duration,
+  edits,
+  hasCamera,
+  kept,
+  peaks,
+  picked,
+  playing,
+  redo,
+  removePicked,
+  seek,
+  setBlur,
+  setCameraChange,
+  setPanel,
+  setPicked,
+  setText,
+  setZoom,
+  texts,
+  time,
+  undo,
+}: TimelineProps) {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState<{ start: number; end: number } | null>(null);
+  // How wide the tracks are, for spacing the ruler's marks.
+  const [timelineWidth, setTimelineWidth] = useState(1000);
+  useEffect(() => {
+    const el = trackRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => setTimelineWidth(el.clientWidth || 1000));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const shown = view ?? { start: 0, end: duration };
+  const span = Math.max(0.5, shown.end - shown.start);
+  const at = useCallback(
+    (clientX: number) => {
+      const el = trackRef.current;
+      if (!el || !duration) return 0;
+      const r = el.getBoundingClientRect();
+      return Math.min(duration, Math.max(0, shown.start + ((clientX - r.left) / r.width) * span));
+    },
+    [duration, shown.start, span],
+  );
+  const pct = (t: number) => `${((t - shown.start) / span) * 100}%`;
+  const len = (t: number) => `${(t / span) * 100}%`;
+  /** A window `length` seconds long from `start`, kept inside the video (null: the whole video). */
+  const windowFor = useCallback(
+    (start: number, length: number) => {
+      const l = Math.min(duration, Math.max(Math.min(2, duration), length));
+      const st = Math.min(Math.max(0, start), duration - l);
+      return l >= duration - 0.001 ? null : { start: st, end: st + l };
+    },
+    [duration],
+  );
+  const setWindow = useCallback((start: number, length: number) => setView(windowFor(start, length)), [windowFor]);
+  // Ctrl/⌘ + wheel (or a pinch) zooms the timeline around the mouse; a sideways scroll moves it.
+  // Wheel events come much faster than a long video's timeline can redraw, so each one builds on
+  // the last one (kept here), not on the last redraw, and the view is set once per frame.
+  // Otherwise most of them would start from the same old window and get lost ("resistance").
+  const wheelWindow = useRef<{ start: number; end: number } | null>(null);
+  const wheelFrame = useRef(0);
+  useEffect(() => {
+    // Something else moved the timeline (the slider, the scrollbar, playback): start from there.
+    if (!wheelFrame.current) wheelWindow.current = null;
+  }, [view]);
+  useEffect(() => {
+    const el = trackRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      const zooming = e.ctrlKey || e.metaKey;
+      const sideways = Math.abs(e.deltaX) > Math.abs(e.deltaY);
+      const cur = wheelWindow.current ?? (view ? { ...view } : { start: 0, end: duration });
+      const curSpan = Math.max(0.5, cur.end - cur.start);
+      let next: { start: number; end: number } | null;
+      if (zooming) {
+        e.preventDefault();
+        const r = el.getBoundingClientRect();
+        const around = cur.start + ((e.clientX - r.left) / r.width) * curSpan;
+        const length = curSpan * Math.exp(e.deltaY * 0.01);
+        next = windowFor(around - ((around - cur.start) / curSpan) * length, length);
+      } else if (sideways && (view || wheelWindow.current)) {
+        e.preventDefault();
+        next = windowFor(cur.start + (e.deltaX / el.clientWidth) * curSpan, curSpan);
+      } else return;
+      wheelWindow.current = next ?? { start: 0, end: duration };
+      if (!wheelFrame.current)
+        wheelFrame.current = requestAnimationFrame(() => {
+          wheelFrame.current = 0;
+          const w = wheelWindow.current;
+          setView(w && w.end - w.start < duration - 0.001 ? { ...w } : null);
+        });
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [view, duration, windowFor]);
+  useEffect(() => () => cancelAnimationFrame(wheelFrame.current), []);
+  // While playing zoomed in, the timeline follows the playhead (set while drawing, so the move
+  // shows on the same frame; it settles at once because the new window holds the playhead).
+  if (playing && view && (time > view.end - span * 0.05 || time < view.start)) {
+    const next = windowFor(time - span * 0.1, span);
+    if (!next || next.start !== view.start || next.end !== view.end) setView(next);
+  }
+  function onTrackDown(e: React.PointerEvent) {
+    if (e.button !== 0) return;
+    setPicked(null);
+    const el = e.currentTarget as HTMLElement;
+    el.setPointerCapture(e.pointerId);
+    seek(at(e.clientX));
+    const move = (ev: PointerEvent) => seek(at(ev.clientX));
+    const up = () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+  }
+  function onScrollerDown(e: React.PointerEvent, mode: "track" | "move" | "start" | "end") {
+    e.stopPropagation();
+    if (e.button !== 0 || !scrollerRef.current) return;
+    const el = e.currentTarget as HTMLElement;
+    el.setPointerCapture(e.pointerId);
+    const r = scrollerRef.current.getBoundingClientRect();
+    const timeAt = (x: number) => ((x - r.left) / r.width) * duration;
+    const begin = { start: shown.start, end: shown.end, grab: timeAt(e.clientX) };
+    if (mode === "track") setWindow(begin.grab - span / 2, span);
+    const move = (ev: PointerEvent) => {
+      const t = timeAt(ev.clientX);
+      if (mode === "move" || mode === "track") setWindow(begin.start + (t - begin.grab), span);
+      else if (mode === "start") setWindow(Math.min(t, begin.end - 2), begin.end - Math.min(t, begin.end - 2));
+      else setWindow(begin.start, Math.max(2, t - begin.start));
+    };
+    const up = () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+  }
+  // The timeline's zoom as the slider shows it: 0 is the whole video, 1 is 2 seconds across. The
+  // same scale the slider sets (length = duration × (2 / duration)^level), so it never jumps.
+  const zoomRange = Math.log(Math.min(2, duration) / duration);
+  const zoomLevel = duration > 2 && zoomRange < 0 ? Math.min(1, Math.max(0, Math.log(span / duration) / zoomRange)) : 0;
+  const tick = rulerStep(span, timelineWidth);
+  const ticks: number[] = [];
+  for (let t = Math.ceil(shown.start / tick) * tick; t <= shown.end + 1e-6; t += tick) ticks.push(Math.round(t * 1000) / 1000);
+
+  return (
+      <section className="shrink-0 border-t border-line bg-surface" aria-label="Timeline">
+        <div className="flex items-center gap-1 border-b border-line px-3 py-2">
+          <button type="button" onClick={() => addZoom()} className={buttonClass("secondary", "sm")}>
+            {ICONS.addZoom}
+            Zoom
+          </button>
+          <button type="button" onClick={addCut} className={buttonClass("secondary", "sm")}>
+            {ICONS.cut}
+            Cut
+          </button>
+          <button type="button" onClick={addText} className={buttonClass("secondary", "sm")}>
+            {ICONS.addText}
+            Text
+          </button>
+          <button type="button" onClick={addBlur} className={buttonClass("secondary", "sm")}>
+            {ICONS.addBlur}
+            Blur
+          </button>
+          <span className="mx-1.5 h-5 w-px bg-line" />
+          <button type="button" onClick={removePicked} disabled={!picked} aria-label="Delete" title="Delete" className="grid size-9 place-items-center rounded-control text-muted hover:bg-sunken hover:text-text disabled:opacity-30">
+            {ICONS.trash}
+          </button>
+          <button type="button" onClick={undo} disabled={!canUndo} aria-label="Undo" title="Undo (⌘Z)" className="grid size-9 place-items-center rounded-control text-muted hover:bg-sunken hover:text-text disabled:opacity-30">
+            {ICONS.undo}
+          </button>
+          <button type="button" onClick={redo} disabled={!canRedo} aria-label="Redo" title="Redo (⇧⌘Z)" className="grid size-9 place-items-center rounded-control text-muted hover:bg-sunken hover:text-text disabled:opacity-30">
+            {ICONS.redo}
+          </button>
+          <span className="ml-3 text-[13px] text-muted">
+            Finished video <span className="font-semibold text-text">{clock(kept)}</span>
+          </span>
+          <span className="flex-1" />
+          <span className="text-muted">{icon(<path d="M5 12h14" />, 16)}</span>
+          <input
+            type="range"
+            aria-label="Timeline zoom"
+            min={0}
+            max={1}
+            step={0.01}
+            value={zoomLevel}
+            onChange={(e) => {
+              const k = Number(e.target.value);
+              const length = duration * Math.pow(Math.min(2, duration) / duration, k);
+              setWindow(Math.min(duration, Math.max(0, time)) - length / 2, length);
+            }}
+            className="studio-range w-32"
+            style={{ "--fill": `${zoomLevel * 100}%` } as React.CSSProperties}
+          />
+          <span className="text-muted">{icon(<path d="M5 12h14M12 5v14" />, 16)}</span>
+        </div>
+
+        <div className="flex px-3 pb-2 pt-1">
+          {/* Track names */}
+          <div className="w-[88px] shrink-0 select-none pr-2 text-[12px] font-semibold text-muted">
+            <div className="h-7" />
+            <div className="flex h-12 items-center gap-1.5"><span className="text-[#3b82f6]">{icon(<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2" />, 15)}</span> Video</div>
+            <div className="mt-1.5 flex h-9 items-center gap-1.5"><span className="text-[#7c3aed]">{icon(<><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></>, 15)}</span> Zoom</div>
+            <div className="mt-1.5 flex h-9 items-center gap-1.5"><span className="text-[#dc2626]">{icon(<><circle cx="6" cy="7" r="2.5" /><circle cx="6" cy="17" r="2.5" /><path d="M8.2 8.3L19 17M8.2 15.7L19 7" /></>, 15)}</span> Cuts</div>
+            {hasCamera && <div className="mt-1.5 flex h-9 items-center gap-1.5"><span className="text-[#14b8a6]">{icon(<><circle cx="12" cy="9" r="3.4" /><path d="M5.5 19c1.1-3 3.6-4.6 6.5-4.6s5.4 1.6 6.5 4.6" /></>, 15)}</span> Camera</div>}
+            <div className="mt-1.5 flex h-9 items-center gap-1.5"><span className="text-[#ec4899]">{icon(<path d="M5 6V5h14v1M12 5v14M9 19h6" />, 15)}</span> Text</div>
+            <div className="mt-1.5 flex h-9 items-center gap-1.5"><span className="text-[#64748b]">{ICONS.addBlur}</span> Blur</div>
+          </div>
+          {/* Tracks */}
+          <div ref={trackRef} className="relative min-w-0 flex-1 cursor-pointer touch-none select-none overflow-x-clip" onPointerDown={onTrackDown} data-testid="studio-timeline">
+            {/* Ruler */}
+            <div className="relative h-7 text-[11px] text-muted">
+              {ticks.map((t) => (
+                <span key={t} className="absolute bottom-0 flex -translate-x-px flex-col" style={{ left: pct(t) }}>
+                  <span className="pl-1 tabular-nums">{short(t)}</span>
+                  <span className="h-1.5 w-px bg-line-strong" />
+                </span>
+              ))}
+            </div>
+            {/* The recording: sound, with the trimmed ends shaded */}
+            <div className="relative h-12 overflow-hidden rounded-[10px] bg-[#3b82f6]/10 ring-1 ring-inset ring-[#3b82f6]/25 [&>canvas]:text-[#3b82f6]/70">
+              {peaks && <Waveform peaks={peaks} from={shown.start / (duration || 1)} to={shown.end / (duration || 1)} />}
+              <div className="absolute inset-y-0 left-0 bg-canvas/80" style={{ width: pct(edits.trim.start) }} />
+              <div className="absolute inset-y-0 right-0 bg-canvas/80" style={{ width: `calc(100% - ${pct(edits.trim.end)})` }} />
+              {(["start", "end"] as const).map((side) => (
+                <span
+                  key={side}
+                  role="slider"
+                  aria-label={side === "start" ? "Start" : "End"}
+                  aria-valuenow={edits.trim[side]}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    const el = e.currentTarget;
+                    el.setPointerCapture(e.pointerId);
+                    const move = (ev: PointerEvent) => {
+                      const t = at(ev.clientX);
+                      change((x) => ({
+                        ...x,
+                        trim: side === "start" ? { start: Math.min(t, x.trim.end - 0.5), end: x.trim.end } : { start: x.trim.start, end: Math.max(t, x.trim.start + 0.5) },
+                      }));
+                      seek(t);
+                    };
+                    const up = () => {
+                      el.removeEventListener("pointermove", move);
+                      el.removeEventListener("pointerup", up);
+                    };
+                    el.addEventListener("pointermove", move);
+                    el.addEventListener("pointerup", up);
+                  }}
+                  className="absolute inset-y-0 z-30 grid w-3 -translate-x-1/2 cursor-ew-resize place-items-center rounded-[4px] bg-[#f5b301]"
+                  style={{ left: pct(edits.trim[side]) }}
+                >
+                  <span className="h-4 w-0.5 rounded bg-black/40" />
+                </span>
+              ))}
+            </div>
+            {/* Zooms */}
+            <div className="relative mt-1.5 h-9 rounded-[10px] bg-sunken" onDoubleClick={(e) => addZoom(at(e.clientX))} title="Double-click to add a zoom">
+              {edits.zooms.map((z) => (
+                <PartBar
+                  key={z.id}
+                  part={z}
+                  duration={duration}
+                  at={at}
+                  pct={pct}
+                  len={len}
+                  picked={picked?.kind === "zoom" && picked.id === z.id}
+                  className="border-[#6d28d9] bg-gradient-to-b from-[#8b5cf6] to-[#7c3aed] text-white"
+                  label="Zoom"
+                  onPick={() => {
+                    setPicked({ kind: "zoom", id: z.id });
+                    setPanel("zoom");
+                  }}
+                  onChange={(r) => setZoom(z.id, r)}
+                  onDone={() => {}}
+                >
+                  {z.auto && ICONS.sparkle}
+                  {z.level.toFixed(1)}×
+                </PartBar>
+              ))}
+            </div>
+            {/* Cuts */}
+            <div className="relative mt-1.5 h-9 rounded-[10px] bg-sunken">
+              {edits.cuts.map((c) => (
+                <PartBar
+                  key={c.id}
+                  part={c}
+                  duration={duration}
+                  at={at}
+                  pct={pct}
+                  len={len}
+                  picked={picked?.kind === "cut" && picked.id === c.id}
+                  className="border-red-700/40 bg-[repeating-linear-gradient(135deg,#ef4444_0_6px,#dc2626_6px_12px)] text-white"
+                  label="Cut"
+                  onPick={() => setPicked({ kind: "cut", id: c.id })}
+                  onChange={(r) => change((x) => ({ ...x, cuts: x.cuts.map((y) => (y.id === c.id ? { ...y, ...r } : y)) }))}
+                  onDone={() => {}}
+                >
+                  Cut
+                </PartBar>
+              ))}
+            </div>
+            {/* Camera: the starting layout, then each change (drag to move it) */}
+            {hasCamera && (
+              <div className="relative mt-1.5 h-9 overflow-hidden rounded-[10px] bg-sunken">
+                {[{ id: -1, t: 0, layout: baseLayout(edits.camera) }, ...cameraChanges].map((c, i, all) => {
+                  const end = all[i + 1]?.t ?? duration;
+                  const isChange = c.id !== -1;
+                  const on = isChange && picked?.kind === "camera" && picked.id === c.id;
+                  return (
+                    <div
+                      key={c.id}
+                      className={`absolute inset-y-1 flex items-center gap-1 overflow-hidden rounded-[7px] px-2 text-[11px] font-semibold ${
+                        c.layout === "hidden" ? "bg-[#14b8a6]/15 text-[#0f766e] dark:text-[#5eead4]" : "bg-gradient-to-b from-[#2dd4bf] to-[#14b8a6] text-white"
+                      } ${on ? "ring-2 ring-text" : ""}`}
+                      style={{ left: pct(c.t), width: len(Math.max(0, end - c.t)) }}
+                      onPointerDown={(e) => {
+                        e.stopPropagation();
+                        setPanel("camera");
+                        if (!isChange) {
+                          setPicked(null);
+                          seek(0);
+                          return;
+                        }
+                        setPicked({ kind: "camera", id: c.id });
+                        seek(c.t);
+                        const el = e.currentTarget;
+                        el.setPointerCapture(e.pointerId);
+                        const startX = e.clientX;
+                        const from = c.t;
+                        const move = (ev: PointerEvent) => {
+                          const dt = at(ev.clientX) - at(startX);
+                          const t = Math.min(duration - 0.1, Math.max(0.1, from + dt));
+                          setCameraChange(c.id, { t });
+                          seek(t);
+                        };
+                        const up = () => {
+                          el.removeEventListener("pointermove", move);
+                          el.removeEventListener("pointerup", up);
+                        };
+                        el.addEventListener("pointermove", move);
+                        el.addEventListener("pointerup", up);
+                      }}
+                      title={isChange ? "Drag to move" : undefined}
+                    >
+                      {isChange && <span className="h-3.5 w-1 shrink-0 cursor-ew-resize rounded-full bg-black/25" />}
+                      <span className="truncate">{CAMERA_LAYOUTS.find((l) => l.value === c.layout)?.label}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            {/* Texts */}
+            <div className="relative mt-1.5 h-9 rounded-[10px] bg-sunken" onDoubleClick={addText} title="Double-click to add a text">
+              {texts.map((l) => (
+                <PartBar
+                  key={l.id}
+                  part={l}
+                  duration={duration}
+                  at={at}
+                  pct={pct}
+                  len={len}
+                  picked={picked?.kind === "text" && picked.id === l.id}
+                  className="border-[#db2777] bg-gradient-to-b from-[#f472b6] to-[#ec4899] text-white"
+                  label="Text"
+                  onPick={() => {
+                    setPicked({ kind: "text", id: l.id });
+                    setPanel("text");
+                  }}
+                  onChange={(r) => setText(l.id, r)}
+                  onDone={() => {}}
+                >
+                  <span className="truncate">{l.text.split("\n")[0] || "Text"}</span>
+                </PartBar>
+              ))}
+            </div>
+            {/* Blurs */}
+            <div className="relative mt-1.5 h-9 rounded-[10px] bg-sunken" onDoubleClick={addBlur} title="Double-click to add a blur">
+              {blurs.map((b) => (
+                <PartBar
+                  key={b.id}
+                  part={b}
+                  duration={duration}
+                  at={at}
+                  pct={pct}
+                  len={len}
+                  picked={picked?.kind === "blur" && picked.id === b.id}
+                  className="border-[#475569] bg-gradient-to-b from-[#94a3b8] to-[#64748b] text-white"
+                  label="Blur"
+                  onPick={() => {
+                    setPicked({ kind: "blur", id: b.id });
+                    setPanel("blur");
+                  }}
+                  onChange={(r) => setBlur(b.id, r)}
+                  onDone={() => {}}
+                >
+                  {b.style === "pixelate" ? "Pixelate" : "Blur"}
+                </PartBar>
+              ))}
+            </div>
+            {/* Playhead */}
+            <div className="pointer-events-none absolute bottom-0 top-3 z-40 w-0.5 -translate-x-1/2 bg-text" style={{ left: pct(time) }}>
+              <span className="absolute -left-[5px] -top-1 size-3 rounded-full bg-text ring-2 ring-surface" />
+            </div>
+          </div>
+        </div>
+        {/* Which part the timeline shows (when zoomed in) */}
+        <div className="flex px-3 pb-3">
+          <div className="w-[88px] shrink-0" />
+          <div ref={scrollerRef} onPointerDown={(e) => onScrollerDown(e, "track")} onDoubleClick={() => setView(null)} className={`relative h-2 flex-1 cursor-pointer rounded-full bg-sunken ${view ? "" : "opacity-0 hover:opacity-100"}`}>
+            <div
+              onPointerDown={(e) => onScrollerDown(e, "move")}
+              className="absolute inset-y-0 cursor-grab rounded-full bg-text/25 active:cursor-grabbing"
+              style={{ left: `${(shown.start / (duration || 1)) * 100}%`, width: `${(span / (duration || 1)) * 100}%` }}
+            >
+              <span onPointerDown={(e) => onScrollerDown(e, "start")} className="absolute inset-y-0 left-0 w-2.5 cursor-ew-resize rounded-l-full bg-text/40" />
+              <span onPointerDown={(e) => onScrollerDown(e, "end")} className="absolute inset-y-0 right-0 w-2.5 cursor-ew-resize rounded-r-full bg-text/40" />
+            </div>
+          </div>
+        </div>
+      </section>
+  );
+}
+
 export function StudioEditor({
   source,
   watermark,
@@ -627,7 +1097,7 @@ export function StudioEditor({
   const [title, setTitle] = useState(initialTitle ?? "");
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [picked, setPicked] = useState<{ kind: "zoom" | "cut" | "camera" | "text" | "blur"; id: number } | null>(null);
+  const [picked, setPicked] = useState<Picked>(null);
   const [placing, setPlacing] = useState(false);
   // Choosing the crop: the preview shows the whole recording, unzoomed, with the crop box on it.
   const [cropping, setCropping] = useState(false);
@@ -637,14 +1107,11 @@ export function StudioEditor({
   const screenRef = useRef<HTMLVideoElement>(null);
   const cameraRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const trackRef = useRef<HTMLDivElement>(null);
   const audioRef = useRef<{ ctx: AudioContext; nodes: AudioBufferSourceNode[] } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const nextId = useRef(1000);
   const stageRef = useRef<HTMLDivElement>(null);
-  const scrollerRef = useRef<HTMLDivElement>(null);
   // The part of the recording the timeline shows (zoomed in: a slice of it).
-  const [view, setView] = useState<{ start: number; end: number } | null>(null);
   // The preview is drawn at the size it's shown, in real pixels (sharp on Retina screens).
   const [preview, setPreview] = useState({ width: 1280, height: 720, css: 640 });
   // The chosen export size, by its name ("1080p"…), so it keeps applying when the shape changes.
@@ -1025,76 +1492,6 @@ export function StudioEditor({
     audioRef.current?.ctx.close().catch(() => {});
   }, [stopSound]);
 
-  // ---- Timeline ----
-  const shown = view ?? { start: 0, end: duration };
-  const span = Math.max(0.5, shown.end - shown.start);
-  const at = useCallback(
-    (clientX: number) => {
-      const el = trackRef.current;
-      if (!el || !duration) return 0;
-      const r = el.getBoundingClientRect();
-      return Math.min(duration, Math.max(0, shown.start + ((clientX - r.left) / r.width) * span));
-    },
-    [duration, shown.start, span],
-  );
-  const pct = (t: number) => `${((t - shown.start) / span) * 100}%`;
-  const len = (t: number) => `${(t / span) * 100}%`;
-  /** A window `length` seconds long from `start`, kept inside the video (null: the whole video). */
-  const windowFor = useCallback(
-    (start: number, length: number) => {
-      const l = Math.min(duration, Math.max(Math.min(2, duration), length));
-      const st = Math.min(Math.max(0, start), duration - l);
-      return l >= duration - 0.001 ? null : { start: st, end: st + l };
-    },
-    [duration],
-  );
-  const setWindow = useCallback((start: number, length: number) => setView(windowFor(start, length)), [windowFor]);
-  // Ctrl/⌘ + wheel (or a pinch) zooms the timeline around the mouse; a sideways scroll moves it.
-  // Wheel events come much faster than a long video's timeline can redraw, so each one builds on
-  // the last one (kept here), not on the last redraw, and the view is set once per frame.
-  // Otherwise most of them would start from the same old window and get lost ("resistance").
-  const wheelWindow = useRef<{ start: number; end: number } | null>(null);
-  const wheelFrame = useRef(0);
-  useEffect(() => {
-    // Something else moved the timeline (the slider, the scrollbar, playback): start from there.
-    if (!wheelFrame.current) wheelWindow.current = null;
-  }, [view]);
-  useEffect(() => {
-    const el = trackRef.current;
-    if (!el) return;
-    const onWheel = (e: WheelEvent) => {
-      const zooming = e.ctrlKey || e.metaKey;
-      const sideways = Math.abs(e.deltaX) > Math.abs(e.deltaY);
-      const cur = wheelWindow.current ?? (view ? { ...view } : { start: 0, end: duration });
-      const curSpan = Math.max(0.5, cur.end - cur.start);
-      let next: { start: number; end: number } | null;
-      if (zooming) {
-        e.preventDefault();
-        const r = el.getBoundingClientRect();
-        const around = cur.start + ((e.clientX - r.left) / r.width) * curSpan;
-        const length = curSpan * Math.exp(e.deltaY * 0.01);
-        next = windowFor(around - ((around - cur.start) / curSpan) * length, length);
-      } else if (sideways && (view || wheelWindow.current)) {
-        e.preventDefault();
-        next = windowFor(cur.start + (e.deltaX / el.clientWidth) * curSpan, curSpan);
-      } else return;
-      wheelWindow.current = next ?? { start: 0, end: duration };
-      if (!wheelFrame.current)
-        wheelFrame.current = requestAnimationFrame(() => {
-          wheelFrame.current = 0;
-          const w = wheelWindow.current;
-          setView(w && w.end - w.start < duration - 0.001 ? { ...w } : null);
-        });
-    };
-    el.addEventListener("wheel", onWheel, { passive: false });
-    return () => el.removeEventListener("wheel", onWheel);
-  }, [view, duration, windowFor]);
-  useEffect(() => () => cancelAnimationFrame(wheelFrame.current), []);
-  // While playing zoomed in, the timeline follows the playhead.
-  useEffect(() => {
-    if (!playing || !view) return;
-    if (time > view.end - span * 0.05 || time < view.start) setWindow(time - span * 0.1, span);
-  }, [time, playing, view, span, setWindow]);
   // The sound row: the voice and the tab sound together.
   const peaks = useMemo(() => {
     if (!sounds || !duration) return null;
@@ -1113,42 +1510,7 @@ export function StudioEditor({
     }
     return out;
   }, [sounds, duration]);
-  function onTrackDown(e: React.PointerEvent) {
-    if (e.button !== 0) return;
-    setPicked(null);
-    const el = e.currentTarget as HTMLElement;
-    el.setPointerCapture(e.pointerId);
-    seek(at(e.clientX));
-    const move = (ev: PointerEvent) => seek(at(ev.clientX));
-    const up = () => {
-      el.removeEventListener("pointermove", move);
-      el.removeEventListener("pointerup", up);
-    };
-    el.addEventListener("pointermove", move);
-    el.addEventListener("pointerup", up);
-  }
-  function onScrollerDown(e: React.PointerEvent, mode: "track" | "move" | "start" | "end") {
-    e.stopPropagation();
-    if (e.button !== 0 || !scrollerRef.current) return;
-    const el = e.currentTarget as HTMLElement;
-    el.setPointerCapture(e.pointerId);
-    const r = scrollerRef.current.getBoundingClientRect();
-    const timeAt = (x: number) => ((x - r.left) / r.width) * duration;
-    const begin = { start: shown.start, end: shown.end, grab: timeAt(e.clientX) };
-    if (mode === "track") setWindow(begin.grab - span / 2, span);
-    const move = (ev: PointerEvent) => {
-      const t = timeAt(ev.clientX);
-      if (mode === "move" || mode === "track") setWindow(begin.start + (t - begin.grab), span);
-      else if (mode === "start") setWindow(Math.min(t, begin.end - 2), begin.end - Math.min(t, begin.end - 2));
-      else setWindow(begin.start, Math.max(2, t - begin.start));
-    };
-    const up = () => {
-      el.removeEventListener("pointermove", move);
-      el.removeEventListener("pointerup", up);
-    };
-    el.addEventListener("pointermove", move);
-    el.addEventListener("pointerup", up);
-  }
+
 
   const addCut = () => {
     if (!edits) return;
@@ -1602,14 +1964,6 @@ export function StudioEditor({
   const hasCamera = Boolean(recording.files.camera);
   const busy = Boolean(job && !job.error && !job.url);
 
-  // The timeline's zoom as the slider shows it: 0 is the whole video, 1 is 2 seconds across. The
-  // same scale the slider sets (length = duration × (2 / duration)^level), so it never jumps.
-  const zoomRange = Math.log(Math.min(2, duration) / duration);
-  const zoomLevel = duration > 2 && zoomRange < 0 ? Math.min(1, Math.max(0, Math.log(span / duration) / zoomRange)) : 0;
-  const timelineWidth = trackRef.current?.clientWidth ?? 1000;
-  const tick = rulerStep(span, timelineWidth);
-  const ticks: number[] = [];
-  for (let t = Math.ceil(shown.start / tick) * tick; t <= shown.end + 1e-6; t += tick) ticks.push(Math.round(t * 1000) / 1000);
   const autoCount = edits.zooms.filter((z) => z.auto).length;
   const canUndo = history.current.past.length > 0;
   const canRedo = history.current.future.length > 0;
@@ -2121,281 +2475,36 @@ export function StudioEditor({
       </div>
 
       {/* Timeline */}
-      <section className="shrink-0 border-t border-line bg-surface" aria-label="Timeline">
-        <div className="flex items-center gap-1 border-b border-line px-3 py-2">
-          <button type="button" onClick={() => addZoom()} className={buttonClass("secondary", "sm")}>
-            {ICONS.addZoom}
-            Zoom
-          </button>
-          <button type="button" onClick={addCut} className={buttonClass("secondary", "sm")}>
-            {ICONS.cut}
-            Cut
-          </button>
-          <button type="button" onClick={addText} className={buttonClass("secondary", "sm")}>
-            {ICONS.addText}
-            Text
-          </button>
-          <button type="button" onClick={addBlur} className={buttonClass("secondary", "sm")}>
-            {ICONS.addBlur}
-            Blur
-          </button>
-          <span className="mx-1.5 h-5 w-px bg-line" />
-          <button type="button" onClick={removePicked} disabled={!picked} aria-label="Delete" title="Delete" className="grid size-9 place-items-center rounded-control text-muted hover:bg-sunken hover:text-text disabled:opacity-30">
-            {ICONS.trash}
-          </button>
-          <button type="button" onClick={undo} disabled={!canUndo} aria-label="Undo" title="Undo (⌘Z)" className="grid size-9 place-items-center rounded-control text-muted hover:bg-sunken hover:text-text disabled:opacity-30">
-            {ICONS.undo}
-          </button>
-          <button type="button" onClick={redo} disabled={!canRedo} aria-label="Redo" title="Redo (⇧⌘Z)" className="grid size-9 place-items-center rounded-control text-muted hover:bg-sunken hover:text-text disabled:opacity-30">
-            {ICONS.redo}
-          </button>
-          <span className="ml-3 text-[13px] text-muted">
-            Finished video <span className="font-semibold text-text">{clock(kept)}</span>
-          </span>
-          <span className="flex-1" />
-          <span className="text-muted">{icon(<path d="M5 12h14" />, 16)}</span>
-          <input
-            type="range"
-            aria-label="Timeline zoom"
-            min={0}
-            max={1}
-            step={0.01}
-            value={zoomLevel}
-            onChange={(e) => {
-              const k = Number(e.target.value);
-              const length = duration * Math.pow(Math.min(2, duration) / duration, k);
-              setWindow(Math.min(duration, Math.max(0, time)) - length / 2, length);
-            }}
-            className="studio-range w-32"
-            style={{ "--fill": `${zoomLevel * 100}%` } as React.CSSProperties}
-          />
-          <span className="text-muted">{icon(<path d="M5 12h14M12 5v14" />, 16)}</span>
-        </div>
-
-        <div className="flex px-3 pb-2 pt-1">
-          {/* Track names */}
-          <div className="w-[88px] shrink-0 select-none pr-2 text-[12px] font-semibold text-muted">
-            <div className="h-7" />
-            <div className="flex h-12 items-center gap-1.5"><span className="text-[#3b82f6]">{icon(<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2" />, 15)}</span> Video</div>
-            <div className="mt-1.5 flex h-9 items-center gap-1.5"><span className="text-[#7c3aed]">{icon(<><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></>, 15)}</span> Zoom</div>
-            <div className="mt-1.5 flex h-9 items-center gap-1.5"><span className="text-[#dc2626]">{icon(<><circle cx="6" cy="7" r="2.5" /><circle cx="6" cy="17" r="2.5" /><path d="M8.2 8.3L19 17M8.2 15.7L19 7" /></>, 15)}</span> Cuts</div>
-            {hasCamera && <div className="mt-1.5 flex h-9 items-center gap-1.5"><span className="text-[#14b8a6]">{icon(<><circle cx="12" cy="9" r="3.4" /><path d="M5.5 19c1.1-3 3.6-4.6 6.5-4.6s5.4 1.6 6.5 4.6" /></>, 15)}</span> Camera</div>}
-            <div className="mt-1.5 flex h-9 items-center gap-1.5"><span className="text-[#ec4899]">{icon(<path d="M5 6V5h14v1M12 5v14M9 19h6" />, 15)}</span> Text</div>
-            <div className="mt-1.5 flex h-9 items-center gap-1.5"><span className="text-[#64748b]">{ICONS.addBlur}</span> Blur</div>
-          </div>
-          {/* Tracks */}
-          <div ref={trackRef} className="relative min-w-0 flex-1 cursor-pointer touch-none select-none overflow-x-clip" onPointerDown={onTrackDown} data-testid="studio-timeline">
-            {/* Ruler */}
-            <div className="relative h-7 text-[11px] text-muted">
-              {ticks.map((t) => (
-                <span key={t} className="absolute bottom-0 flex -translate-x-px flex-col" style={{ left: pct(t) }}>
-                  <span className="pl-1 tabular-nums">{short(t)}</span>
-                  <span className="h-1.5 w-px bg-line-strong" />
-                </span>
-              ))}
-            </div>
-            {/* The recording: sound, with the trimmed ends shaded */}
-            <div className="relative h-12 overflow-hidden rounded-[10px] bg-[#3b82f6]/10 ring-1 ring-inset ring-[#3b82f6]/25 [&>canvas]:text-[#3b82f6]/70">
-              {peaks && <Waveform peaks={peaks} from={shown.start / (duration || 1)} to={shown.end / (duration || 1)} />}
-              <div className="absolute inset-y-0 left-0 bg-canvas/80" style={{ width: pct(edits.trim.start) }} />
-              <div className="absolute inset-y-0 right-0 bg-canvas/80" style={{ width: `calc(100% - ${pct(edits.trim.end)})` }} />
-              {(["start", "end"] as const).map((side) => (
-                <span
-                  key={side}
-                  role="slider"
-                  aria-label={side === "start" ? "Start" : "End"}
-                  aria-valuenow={edits.trim[side]}
-                  onPointerDown={(e) => {
-                    e.stopPropagation();
-                    const el = e.currentTarget;
-                    el.setPointerCapture(e.pointerId);
-                    const move = (ev: PointerEvent) => {
-                      const t = at(ev.clientX);
-                      change((x) => ({
-                        ...x,
-                        trim: side === "start" ? { start: Math.min(t, x.trim.end - 0.5), end: x.trim.end } : { start: x.trim.start, end: Math.max(t, x.trim.start + 0.5) },
-                      }));
-                      seek(t);
-                    };
-                    const up = () => {
-                      el.removeEventListener("pointermove", move);
-                      el.removeEventListener("pointerup", up);
-                    };
-                    el.addEventListener("pointermove", move);
-                    el.addEventListener("pointerup", up);
-                  }}
-                  className="absolute inset-y-0 z-30 grid w-3 -translate-x-1/2 cursor-ew-resize place-items-center rounded-[4px] bg-[#f5b301]"
-                  style={{ left: pct(edits.trim[side]) }}
-                >
-                  <span className="h-4 w-0.5 rounded bg-black/40" />
-                </span>
-              ))}
-            </div>
-            {/* Zooms */}
-            <div className="relative mt-1.5 h-9 rounded-[10px] bg-sunken" onDoubleClick={(e) => addZoom(at(e.clientX))} title="Double-click to add a zoom">
-              {edits.zooms.map((z) => (
-                <PartBar
-                  key={z.id}
-                  part={z}
-                  duration={duration}
-                  at={at}
-                  pct={pct}
-                  len={len}
-                  picked={picked?.kind === "zoom" && picked.id === z.id}
-                  className="border-[#6d28d9] bg-gradient-to-b from-[#8b5cf6] to-[#7c3aed] text-white"
-                  label="Zoom"
-                  onPick={() => {
-                    setPicked({ kind: "zoom", id: z.id });
-                    setPanel("zoom");
-                  }}
-                  onChange={(r) => setZoom(z.id, r)}
-                  onDone={() => {}}
-                >
-                  {z.auto && ICONS.sparkle}
-                  {z.level.toFixed(1)}×
-                </PartBar>
-              ))}
-            </div>
-            {/* Cuts */}
-            <div className="relative mt-1.5 h-9 rounded-[10px] bg-sunken">
-              {edits.cuts.map((c) => (
-                <PartBar
-                  key={c.id}
-                  part={c}
-                  duration={duration}
-                  at={at}
-                  pct={pct}
-                  len={len}
-                  picked={picked?.kind === "cut" && picked.id === c.id}
-                  className="border-red-700/40 bg-[repeating-linear-gradient(135deg,#ef4444_0_6px,#dc2626_6px_12px)] text-white"
-                  label="Cut"
-                  onPick={() => setPicked({ kind: "cut", id: c.id })}
-                  onChange={(r) => change((x) => ({ ...x, cuts: x.cuts.map((y) => (y.id === c.id ? { ...y, ...r } : y)) }))}
-                  onDone={() => {}}
-                >
-                  Cut
-                </PartBar>
-              ))}
-            </div>
-            {/* Camera: the starting layout, then each change (drag to move it) */}
-            {hasCamera && (
-              <div className="relative mt-1.5 h-9 overflow-hidden rounded-[10px] bg-sunken">
-                {[{ id: -1, t: 0, layout: baseLayout(edits.camera) }, ...cameraChanges].map((c, i, all) => {
-                  const end = all[i + 1]?.t ?? duration;
-                  const isChange = c.id !== -1;
-                  const on = isChange && picked?.kind === "camera" && picked.id === c.id;
-                  return (
-                    <div
-                      key={c.id}
-                      className={`absolute inset-y-1 flex items-center gap-1 overflow-hidden rounded-[7px] px-2 text-[11px] font-semibold ${
-                        c.layout === "hidden" ? "bg-[#14b8a6]/15 text-[#0f766e] dark:text-[#5eead4]" : "bg-gradient-to-b from-[#2dd4bf] to-[#14b8a6] text-white"
-                      } ${on ? "ring-2 ring-text" : ""}`}
-                      style={{ left: pct(c.t), width: len(Math.max(0, end - c.t)) }}
-                      onPointerDown={(e) => {
-                        e.stopPropagation();
-                        setPanel("camera");
-                        if (!isChange) {
-                          setPicked(null);
-                          seek(0);
-                          return;
-                        }
-                        setPicked({ kind: "camera", id: c.id });
-                        seek(c.t);
-                        const el = e.currentTarget;
-                        el.setPointerCapture(e.pointerId);
-                        const startX = e.clientX;
-                        const from = c.t;
-                        const move = (ev: PointerEvent) => {
-                          const dt = at(ev.clientX) - at(startX);
-                          const t = Math.min(duration - 0.1, Math.max(0.1, from + dt));
-                          setCameraChange(c.id, { t });
-                          seek(t);
-                        };
-                        const up = () => {
-                          el.removeEventListener("pointermove", move);
-                          el.removeEventListener("pointerup", up);
-                        };
-                        el.addEventListener("pointermove", move);
-                        el.addEventListener("pointerup", up);
-                      }}
-                      title={isChange ? "Drag to move" : undefined}
-                    >
-                      {isChange && <span className="h-3.5 w-1 shrink-0 cursor-ew-resize rounded-full bg-black/25" />}
-                      <span className="truncate">{CAMERA_LAYOUTS.find((l) => l.value === c.layout)?.label}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-            {/* Texts */}
-            <div className="relative mt-1.5 h-9 rounded-[10px] bg-sunken" onDoubleClick={addText} title="Double-click to add a text">
-              {texts.map((l) => (
-                <PartBar
-                  key={l.id}
-                  part={l}
-                  duration={duration}
-                  at={at}
-                  pct={pct}
-                  len={len}
-                  picked={picked?.kind === "text" && picked.id === l.id}
-                  className="border-[#db2777] bg-gradient-to-b from-[#f472b6] to-[#ec4899] text-white"
-                  label="Text"
-                  onPick={() => {
-                    setPicked({ kind: "text", id: l.id });
-                    setPanel("text");
-                  }}
-                  onChange={(r) => setText(l.id, r)}
-                  onDone={() => {}}
-                >
-                  <span className="truncate">{l.text.split("\n")[0] || "Text"}</span>
-                </PartBar>
-              ))}
-            </div>
-            {/* Blurs */}
-            <div className="relative mt-1.5 h-9 rounded-[10px] bg-sunken" onDoubleClick={addBlur} title="Double-click to add a blur">
-              {blurs.map((b) => (
-                <PartBar
-                  key={b.id}
-                  part={b}
-                  duration={duration}
-                  at={at}
-                  pct={pct}
-                  len={len}
-                  picked={picked?.kind === "blur" && picked.id === b.id}
-                  className="border-[#475569] bg-gradient-to-b from-[#94a3b8] to-[#64748b] text-white"
-                  label="Blur"
-                  onPick={() => {
-                    setPicked({ kind: "blur", id: b.id });
-                    setPanel("blur");
-                  }}
-                  onChange={(r) => setBlur(b.id, r)}
-                  onDone={() => {}}
-                >
-                  {b.style === "pixelate" ? "Pixelate" : "Blur"}
-                </PartBar>
-              ))}
-            </div>
-            {/* Playhead */}
-            <div className="pointer-events-none absolute bottom-0 top-3 z-40 w-0.5 -translate-x-1/2 bg-text" style={{ left: pct(time) }}>
-              <span className="absolute -left-[5px] -top-1 size-3 rounded-full bg-text ring-2 ring-surface" />
-            </div>
-          </div>
-        </div>
-        {/* Which part the timeline shows (when zoomed in) */}
-        <div className="flex px-3 pb-3">
-          <div className="w-[88px] shrink-0" />
-          <div ref={scrollerRef} onPointerDown={(e) => onScrollerDown(e, "track")} onDoubleClick={() => setView(null)} className={`relative h-2 flex-1 cursor-pointer rounded-full bg-sunken ${view ? "" : "opacity-0 hover:opacity-100"}`}>
-            <div
-              onPointerDown={(e) => onScrollerDown(e, "move")}
-              className="absolute inset-y-0 cursor-grab rounded-full bg-text/25 active:cursor-grabbing"
-              style={{ left: `${(shown.start / (duration || 1)) * 100}%`, width: `${(span / (duration || 1)) * 100}%` }}
-            >
-              <span onPointerDown={(e) => onScrollerDown(e, "start")} className="absolute inset-y-0 left-0 w-2.5 cursor-ew-resize rounded-l-full bg-text/40" />
-              <span onPointerDown={(e) => onScrollerDown(e, "end")} className="absolute inset-y-0 right-0 w-2.5 cursor-ew-resize rounded-r-full bg-text/40" />
-            </div>
-          </div>
-        </div>
-      </section>
+      <Timeline
+        addBlur={addBlur}
+        addCut={addCut}
+        addText={addText}
+        addZoom={addZoom}
+        blurs={blurs}
+        cameraChanges={cameraChanges}
+        canRedo={canRedo}
+        canUndo={canUndo}
+        change={change}
+        duration={duration}
+        edits={edits}
+        hasCamera={hasCamera}
+        kept={kept}
+        peaks={peaks}
+        picked={picked}
+        playing={playing}
+        redo={redo}
+        removePicked={removePicked}
+        seek={seek}
+        setBlur={setBlur}
+        setCameraChange={setCameraChange}
+        setPanel={setPanel}
+        setPicked={setPicked}
+        setText={setText}
+        setZoom={setZoom}
+        texts={texts}
+        time={time}
+        undo={undo}
+      />
 
       <Dialog open={Boolean(job)} onOpenChange={(open) => !open && !busy && setJob(null)}>
         <DialogContent>
