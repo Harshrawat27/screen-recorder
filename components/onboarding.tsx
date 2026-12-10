@@ -9,6 +9,7 @@ import { TeamSwitcher } from "@/components/team-ui";
 import { Logo } from "@/components/header";
 import { buttonClass, CheckIcon } from "@/components/ui";
 import { GuideVideo } from "@/components/hero-video";
+import { HeroShader } from "@/components/hero-shader";
 import { authClient } from "@/lib/auth-client";
 import { site } from "@/lib/site";
 
@@ -23,12 +24,45 @@ const R2 = "https://dash.cloudflare.com/?to=/:account/r2/overview";
 
 const external = { target: "_blank", rel: "noopener noreferrer" } as const;
 
-function Shot({ src, alt, ratio }: { src: string; alt: string; ratio: string }) {
+const WELCOME_POINTS = [
+  { title: "You keep your videos", body: "They stay yours, even if you stop using Showthrough." },
+  { title: "Nobody else sees them", body: "Not us, not anyone you don’t share a link with." },
+  { title: "Free up to 10 GB", body: "About 8 hours of recordings, at no cost." },
+];
+
+/** Above the welcome headline: what Showthrough does, one line at a time. */
+const WELCOME_LINES: { text: string; icon: React.ReactNode }[] = [
+  { text: "Record unlimited videos", icon: <path d="M7.5 9a3 3 0 1 0 0 6c2.5 0 6.5-6 9-6a3 3 0 1 1 0 6c-2.5 0-6.5-6-9-6z" /> },
+  { text: "Stay in your own Cloudflare", icon: <path d="M7 18a4 4 0 0 1-.6-7.96A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9H7z" /> },
+  { text: "Share with a link", icon: <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /> },
+  {
+    text: "Record cinematic videos",
+    icon: (
+      <>
+        <path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6z" />
+        <path d="M19 15l.7 1.8 1.8.7-1.8.7L19 20l-.7-1.8-1.8-.7 1.8-.7z" />
+      </>
+    ),
+  },
+];
+
+function WelcomeRotator() {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const id = window.setInterval(() => setI((n) => (n + 1) % WELCOME_LINES.length), 2400);
+    return () => window.clearInterval(id);
+  }, []);
+  const line = WELCOME_LINES[i];
   return (
-    <figure className="overflow-hidden rounded-[18px] border border-line bg-surface shadow-[0_30px_60px_-30px_rgba(0,0,0,.35)]" style={{ aspectRatio: ratio }}>
-      {/* eslint-disable-next-line @next/next/no-img-element -- static screenshots from the setup guide */}
-      <img src={`/guide/${src}.webp`} alt={alt} className="size-full object-cover object-top" />
-    </figure>
+    <p className="inline-flex h-10 items-center overflow-hidden rounded-full border border-line bg-surface/80 px-4 text-[15px] font-medium shadow-[0_1px_2px_rgb(0_0_0/0.05)] backdrop-blur" aria-live="polite">
+      <span key={line.text} className="welcome-line-in inline-flex items-center gap-2">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="size-4 shrink-0">
+          {line.icon}
+        </svg>
+        {line.text}
+      </span>
+    </p>
   );
 }
 
@@ -155,7 +189,7 @@ export function Onboarding({
   const router = useRouter();
   const [step, setStep] = useState<Step>(start);
   // The steps that have a how-to video on the right.
-  const hasVideo = step === "account" || step === "connect" || step === "extension";
+  const hasVideo = step === "account" || step === "r2" || step === "connect" || step === "extension";
   const [opened, setOpened] = useState<Record<string, boolean>>({});
   const [skipping, setSkipping] = useState(false);
   const [switching, setSwitching] = useState(false);
@@ -310,10 +344,11 @@ export function Onboarding({
       </>
     );
     picture = (
-      <div className="space-y-4">
-        <Shot src="r2-get-started" ratio="1600 / 800" alt="Cloudflare's R2 page with the Add R2 subscription button" />
-        <Shot src="r2-add-card" ratio="1600 / 982" alt="Cloudflare's Activate R2 page: $0 due today" />
-      </div>
+      <GuideVideo
+        src="https://assets.showthrough.com/r2active.mp4"
+        gif="https://assets.showthrough.com/r2active.gif"
+        label="Play the video: turning on R2"
+      />
     );
   } else if (step === "connect") {
     title = "Connect Cloudflare to Showthrough";
@@ -411,7 +446,7 @@ export function Onboarding({
             </div>
           </div>
         )}
-        {step !== "waiting-admin" && (
+        {step !== "waiting-admin" && step !== "welcome" && (
           <div className="ml-auto hidden items-center gap-3 sm:flex" aria-label={`Step ${current} of ${total}`}>
             <span className="text-sm text-muted">
               Step {current} of {total}
@@ -423,7 +458,7 @@ export function Onboarding({
             </span>
           </div>
         )}
-        <div className={`flex items-center gap-3 text-sm ${step === "waiting-admin" ? "ml-auto" : "ml-auto sm:ml-6"}`}>
+        <div className={`flex items-center gap-3 text-sm ${step === "waiting-admin" || step === "welcome" ? "ml-auto" : "ml-auto sm:ml-6"}`}>
           {/* Offline videos need no Cloudflare, so they're open from every step. */}
           <Link href="/dashboard/offline" className={buttonClass("secondary", "sm")}>
             <svg viewBox="0 0 20 20" fill="none" aria-hidden className="size-4">
@@ -448,6 +483,36 @@ export function Onboarding({
         </p>
       )}
 
+      {step === "welcome" ? (
+        <main className="relative isolate flex flex-1 items-center justify-center overflow-hidden px-5 py-16 sm:py-20">
+          <HeroShader />
+          <div className="mx-auto flex max-w-3xl flex-col items-center text-center">
+            <WelcomeRotator />
+            <h1 className="mt-7 text-[38px] leading-[1.05] sm:text-[60px]" style={{ letterSpacing: "-0.03em" }}>
+              {title}
+            </h1>
+            <p className="mx-auto mt-6 max-w-xl text-[17px] leading-relaxed text-muted">
+              Cloudflare runs a big part of the internet. Showthrough saves every recording in{" "}
+              <b className="font-semibold text-text">your own Cloudflare account</b>, not on our servers.
+            </p>
+            <ul className="mt-10 grid w-full gap-3 text-left sm:grid-cols-3">
+              {WELCOME_POINTS.map((pt) => (
+                <li key={pt.title} className="rounded-[16px] border border-line bg-surface/80 p-4 backdrop-blur">
+                  <span className="grid size-7 place-items-center rounded-full bg-text text-canvas">
+                    <CheckIcon className="size-3.5" />
+                  </span>
+                  <p className="mt-3 text-[15px] font-semibold">{pt.title}</p>
+                  <p className="mt-1 text-[14px] leading-snug text-muted">{pt.body}</p>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-10 flex flex-col items-center gap-3">
+              {actions}
+              <p className="text-sm text-muted">About 3 minutes, and you only do it once.</p>
+            </div>
+          </div>
+        </main>
+      ) : (
       <main className="grid flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <section className="flex flex-col justify-center px-5 py-10 sm:px-12 lg:px-16 xl:px-24">
           <div className="max-w-[520px]">
@@ -481,6 +546,7 @@ export function Onboarding({
           <div className="w-full max-w-[640px]">{(SHOW_PICTURES || hasVideo) && picture}</div>
         </aside>
       </main>
+      )}
     </div>
   );
 }

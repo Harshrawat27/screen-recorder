@@ -389,3 +389,20 @@ html {
 .onboard-row-in {
   animation: onboard-row-in 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
+
+/* Onboarding welcome: each line rises in, sharpening (components/onboarding.tsx). */
+@keyframes welcome-line-in {
+  from {
+    opacity: 0;
+    transform: translateY(70%);
+    filter: blur(4px);
+  }
+}
+.welcome-line-in {
+  animation: welcome-line-in 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .welcome-line-in {
+    animation: none;
+  }
+}
