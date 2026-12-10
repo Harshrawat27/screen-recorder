@@ -4,6 +4,7 @@ import { Dialog } from '@base-ui/react/dialog';
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import 'plyr/dist/plyr.css';
+import { LogoMark } from '@/components/ui';
 import { type Locale } from '@/lib/i18n';
 import { ui } from '@/lib/i18n/ui';
 
@@ -172,6 +173,12 @@ export function GuideVideo({ src, gif, label }: { src: string; gif: string; labe
           </span>
         </span>
       </button>
+      {/* Under the player: this video was made with Showthrough itself. */}
+      <p className='mt-4 flex items-center justify-center gap-2 text-[17px] text-muted' style={{ fontFamily: 'var(--font-display)' }}>
+        <span className='italic'>Made with</span>
+        <LogoMark className='size-[22px]' />
+        <span className='font-semibold tracking-[-0.01em] text-text'>Showthrough</span>
+      </p>
       <DemoDialog open={open} onOpenChange={setOpen} src={src} poster={gif} />
     </>
   );
