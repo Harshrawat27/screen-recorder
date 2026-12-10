@@ -325,7 +325,13 @@ export function Onboarding({
       </>
     );
     actions = <ConnectCloudflareButton label="Connect" />;
-    picture = <Shot src="authorize" ratio="1600 / 1008" alt="Cloudflare asking to authorize Showthrough" />;
+    picture = (
+      <GuideVideo
+        src="https://assets.showthrough.com/authorisation-step.mp4"
+        gif="https://assets.showthrough.com/authorisation-step.gif"
+        label="Play the video: connecting Cloudflare to Showthrough"
+      />
+    );
   } else if (step === "extension") {
     title = "Connect the Chrome extension";
     body = (
@@ -463,7 +469,7 @@ export function Onboarding({
           </div>
         </section>
         <aside className="flex items-center justify-center border-t border-line bg-sunken px-5 py-10 sm:px-12 lg:border-t-0 lg:border-l">
-          <div className="w-full max-w-[640px]">{(SHOW_PICTURES || step === "account") && picture}</div>
+          <div className="w-full max-w-[640px]">{(SHOW_PICTURES || step === "account" || step === "connect") && picture}</div>
         </aside>
       </main>
     </div>
