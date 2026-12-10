@@ -1579,6 +1579,10 @@ export function StudioEditor({
   const hasCamera = Boolean(recording.files.camera);
   const busy = Boolean(job && !job.error && !job.url);
 
+  // The timeline's zoom as the slider shows it: 0 is the whole video, 1 is 2 seconds across. The
+  // same scale the slider sets (length = duration × (2 / duration)^level), so it never jumps.
+  const zoomRange = Math.log(Math.min(2, duration) / duration);
+  const zoomLevel = duration > 2 && zoomRange < 0 ? Math.min(1, Math.max(0, Math.log(span / duration) / zoomRange)) : 0;
   const timelineWidth = trackRef.current?.clientWidth ?? 1000;
   const tick = rulerStep(span, timelineWidth);
   const ticks: number[] = [];
@@ -2133,14 +2137,14 @@ export function StudioEditor({
             min={0}
             max={1}
             step={0.01}
-            value={duration ? 1 - Math.log(span / duration) / Math.log(Math.min(2, duration) / duration || 1) : 0}
+            value={zoomLevel}
             onChange={(e) => {
               const k = Number(e.target.value);
               const length = duration * Math.pow(Math.min(2, duration) / duration, k);
               setWindow(Math.min(duration, Math.max(0, time)) - length / 2, length);
             }}
             className="studio-range w-32"
-            style={{ "--fill": `${duration ? (1 - Math.log(span / duration) / Math.log(Math.min(2, duration) / duration || 1)) * 100 : 0}%` } as React.CSSProperties}
+            style={{ "--fill": `${zoomLevel * 100}%` } as React.CSSProperties}
           />
           <span className="text-muted">{icon(<path d="M5 12h14M12 5v14" />, 16)}</span>
         </div>
