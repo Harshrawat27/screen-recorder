@@ -11,8 +11,8 @@ export const dynamic = "force-dynamic";
 
 const errors: Record<string, string> = {
   invalid: "That doesn't look like a Showthrough code. Copy it again from your AppSumo account.",
-  not_found: "We couldn't find that code. Check it against your AppSumo account, or email harshrawat.dev@gmail.com.",
-  used: "That code has already been redeemed on another account. Email harshrawat.dev@gmail.com if that wasn't you.",
+  not_found: "We couldn't find that code. Check it against your AppSumo account, or email harsh@showthrough.com.",
+  used: "That code has already been redeemed on another account. Email harsh@showthrough.com if that wasn't you.",
   refunded: "That code is no longer active, usually because the purchase was refunded.",
   failed: "Something went wrong on our side. Try again in a minute.",
 };

@@ -6,7 +6,7 @@ export const site = {
   tagline: "Screen recording you own.",
   description:
     "Free screen recording with no video limit and no time limit. Record your screen and share a link in seconds; videos live in your own free Cloudflare storage. Free forever, and paid is one payment, never per person, per month.",
-  contactEmail: "harshrawat.dev@gmail.com",
+  contactEmail: "harsh@showthrough.com",
   loom: {
     perUserPerMonth: 18,
     planName: "Loom Business, billed monthly",
