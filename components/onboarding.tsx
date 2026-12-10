@@ -8,6 +8,7 @@ import { ConnectCloudflareButton } from "@/components/connect-cloudflare";
 import { TeamSwitcher } from "@/components/team-ui";
 import { Logo } from "@/components/header";
 import { buttonClass, CheckIcon } from "@/components/ui";
+import { GuideVideo } from "@/components/hero-video";
 import { authClient } from "@/lib/auth-client";
 import { site } from "@/lib/site";
 
@@ -45,7 +46,8 @@ function Point({ title, children }: { title: string; children: React.ReactNode }
 }
 
 /** The welcome picture: your recordings going into your own Cloudflare, not ours. */
-// Off while recording the walkthrough videos: the right side stays empty. Set back to true after.
+// Off while recording the walkthrough videos: the right side stays empty (except the steps that
+// already have their video). Set back to true after.
 const SHOW_PICTURES = false;
 
 // A loop that plays out what happens after setup: you record, the video uploads on its own and lands
@@ -245,7 +247,13 @@ export function Onboarding({
         </button>
       </>
     );
-    picture = <Shot src="cloudflare-sign-up" ratio="1383 / 1123" alt="Cloudflare's sign-up page" />;
+    picture = (
+      <GuideVideo
+        src="https://assets.showthrough.com/first-video-onboarding.mp4"
+        gif="https://assets.showthrough.com/first-video-onboarding.gif"
+        label="Play the video: creating your Cloudflare account"
+      />
+    );
   } else if (step === "r2") {
     title = "Turn on R2, where your videos are stored";
     body = (
@@ -455,7 +463,7 @@ export function Onboarding({
           </div>
         </section>
         <aside className="flex items-center justify-center border-t border-line bg-sunken px-5 py-10 sm:px-12 lg:border-t-0 lg:border-l">
-          <div className="w-full max-w-[640px]">{SHOW_PICTURES && picture}</div>
+          <div className="w-full max-w-[640px]">{(SHOW_PICTURES || step === "account") && picture}</div>
         </aside>
       </main>
     </div>

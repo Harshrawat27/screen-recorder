@@ -22,7 +22,7 @@ const PlayIcon = ({ className = '' }: { className?: string }) => (
 );
 
 /** The player inside the popup. Plyr is loaded only when the popup opens. */
-function DemoPlayer() {
+function DemoPlayer({ src = DEMO_VIDEO, poster = POSTER, wide = true }: { src?: string; poster?: string; wide?: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
@@ -56,13 +56,26 @@ function DemoPlayer() {
 
   return (
     <div className='demo-player overflow-hidden rounded-[18px] bg-black'>
-      <video ref={ref} src={DEMO_VIDEO} poster={POSTER} playsInline muted autoPlay preload='auto' className='block aspect-video w-full' />
+      <video ref={ref} src={src} poster={poster} playsInline muted autoPlay preload='auto' className={wide ? 'block aspect-video w-full' : 'block max-h-[calc(100dvh-7rem)] w-full'} />
     </div>
   );
 }
 
 /** The demo in a large popup, playing with the sound off. Used by every "Watch the demo" / "See how it works". */
-export function DemoDialog({ open, onOpenChange, locale = 'en' }: { open: boolean; onOpenChange: (open: boolean) => void; locale?: Locale }) {
+export function DemoDialog({
+  open,
+  onOpenChange,
+  locale = 'en',
+  src,
+  poster,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  locale?: Locale;
+  /** Another video than the home page demo (its own shape, not forced to 16:9). */
+  src?: string;
+  poster?: string;
+}) {
   const t = ui[locale].demo;
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -78,7 +91,7 @@ export function DemoDialog({ open, onOpenChange, locale = 'en' }: { open: boolea
               <path d='M18 6 6 18M6 6l12 12' stroke='currentColor' strokeWidth='2' strokeLinecap='round' />
             </svg>
           </Dialog.Close>
-          {open && <DemoPlayer />}
+          {open && (src ? <DemoPlayer src={src} poster={poster} wide={false} /> : <DemoPlayer />)}
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>
@@ -133,6 +146,33 @@ export function HeroVideo({ locale = 'en' }: { locale?: Locale } = {}) {
       </button>
 
       <DemoDialog open={open} onOpenChange={setOpen} locale={locale} />
+    </>
+  );
+}
+
+/**
+ * A short how-to video: an animated GIF of it with a big play button; pressing it plays the
+ * video in the same large popup as the home page demo.
+ */
+export function GuideVideo({ src, gif, label }: { src: string; gif: string; label: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type='button'
+        onClick={() => setOpen(true)}
+        aria-label={label}
+        className='group relative mx-auto block w-full cursor-pointer overflow-hidden rounded-[18px] border border-line bg-black shadow-[0_30px_60px_-30px_rgb(0_0_0/0.45)] outline-none focus-visible:ring-2 focus-visible:ring-text'
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element -- an animated GIF, shown as is */}
+        <img src={gif} alt='' className='block h-auto w-full transition-transform duration-500 ease-out group-hover:scale-[1.015]' />
+        <span className='absolute inset-0 grid place-items-center bg-black/10 transition-colors group-hover:bg-black/20'>
+          <span className='grid size-20 place-items-center rounded-full bg-white text-[#18181b] shadow-[0_18px_40px_-10px_rgb(0_0_0/0.55)] ring-8 ring-white/25 transition-transform duration-300 group-hover:scale-105 sm:size-24'>
+            <PlayIcon className='ml-1 size-8 sm:size-10' />
+          </span>
+        </span>
+      </button>
+      <DemoDialog open={open} onOpenChange={setOpen} src={src} poster={gif} />
     </>
   );
 }
