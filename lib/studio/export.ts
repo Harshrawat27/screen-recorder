@@ -86,6 +86,11 @@ export function mixSounds(sounds: Sounds, edits: Edits): AudioBuffer | null {
   let at = 0;
   for (const r of keep) {
     const from = Math.round(r.start * rate);
+    // A sped-up part is silent, for as long as it lasts in the finished video.
+    if ((r.rate ?? 1) > 1) {
+      at += Math.round(((r.end - r.start) / (r.rate ?? 1)) * rate);
+      continue;
+    }
     const count = Math.round((r.end - r.start) * rate);
     for (const part of parts) {
       for (let c = 0; c < 2; c++) {

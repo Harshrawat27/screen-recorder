@@ -21,6 +21,8 @@ import {
   type CameraLayout,
   type CameraTransition,
   type BlurArea,
+  type SpeedPart,
+  SPEEDS,
   type TextAnim,
   type TextLayer,
   TEXT_ANIMS,
@@ -160,7 +162,6 @@ function BackgroundPicker({ value, onChange }: { value: Edits["background"]; onC
 
   const tile = (on: boolean) =>
     `relative aspect-[4/3] overflow-hidden rounded-[10px] transition-transform hover:scale-[1.04] ${on ? "ring-2 ring-text ring-offset-2 ring-offset-canvas" : "ring-1 ring-black/5"}`;
-  const screen = <span className="absolute inset-x-[18%] inset-y-[22%] rounded-[3px] bg-white/80 shadow-sm" />;
 
   async function upload(file: File | undefined) {
     if (!file || !file.type.startsWith("image/")) return;
@@ -201,9 +202,7 @@ function BackgroundPicker({ value, onChange }: { value: Edits["background"]; onC
               onClick={() => onChange({ kind: "gradient", preset: i })}
               className={tile(kind === "gradient" && value.preset === i)}
               style={{ background: `linear-gradient(${b.angle}deg, ${b.stops.join(", ")})` }}
-            >
-              {screen}
-            </button>
+            />
           ))}
         </div>
       )}
@@ -541,6 +540,7 @@ const ICONS = {
   text: icon(<path d="M5 6V5h14v1M12 5v14M9 19h6" />),
   addText: icon(<path d="M5 6V5h14v1M12 5v14M9 19h6" />, 16),
   blur: icon(<><rect x="4" y="5" width="16" height="14" rx="2.5" /><path d="M8 9h.01M12 9h.01M16 9h.01M10 12h.01M14 12h.01M8 15h.01M12 15h.01M16 15h.01" strokeWidth="2.6" /></>),
+  speed: icon(<path d="M5 17l5-5-5-5M12 17l5-5-5-5" />, 16),
   addBlur: icon(<><rect x="4" y="5" width="16" height="14" rx="2.5" /><path d="M8 9h.01M12 9h.01M16 9h.01M10 12h.01M14 12h.01M8 15h.01M12 15h.01M16 15h.01" strokeWidth="2.6" /></>, 16),
   play: icon(<path d="M8 5.5v13l10.5-6.5z" fill="currentColor" />, 18),
   pause: icon(
@@ -610,8 +610,11 @@ const short = (t: number) => {
 // ---- Timeline ----
 // Its own component, with its own zoom and scroll: zooming or scrolling it redraws only the
 // timeline, not the whole editor (which made zooming a long video choppy).
-type Picked = { kind: "zoom" | "cut" | "camera" | "text" | "blur"; id: number } | null;
+type Picked = { kind: "zoom" | "cut" | "camera" | "text" | "blur" | "speed"; id: number } | null;
 type TimelineProps = {
+  addSpeed: () => void;
+  speeds: SpeedPart[];
+  setSpeed: (id: number, patch: Partial<SpeedPart>) => void;
   addBlur: () => void;
   addCut: () => void;
   addText: () => void;
@@ -643,6 +646,9 @@ type TimelineProps = {
 };
 
 function Timeline({
+  addSpeed,
+  speeds,
+  setSpeed,
   addBlur,
   addCut,
   addText,
@@ -672,6 +678,7 @@ function Timeline({
   time,
   undo,
 }: TimelineProps) {
+  const speedPicked = picked?.kind === "speed" ? (speeds.find((s) => s.id === picked.id) ?? null) : null;
   const trackRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<{ start: number; end: number } | null>(null);
@@ -706,7 +713,7 @@ function Timeline({
     },
     [duration],
   );
-  const setWindow = useCallback((start: number, length: number) => setView(windowFor(start, length)), [windowFor]);
+  const setWindow = (start: number, length: number) => setView(windowFor(start, length));
   // Ctrl/⌘ + wheel (or a pinch) zooms the timeline around the mouse; a sideways scroll moves it.
   // Wheel events come much faster than a long video's timeline can redraw, so each one builds on
   // the last one (kept here), not on the last redraw, and the view is set once per frame.
@@ -817,6 +824,28 @@ function Timeline({
             {ICONS.addBlur}
             Blur
           </button>
+          <button type="button" onClick={addSpeed} className={buttonClass("secondary", "sm")}>
+            {ICONS.speed}
+            Speed
+          </button>
+          {speedPicked && (
+            <div role="radiogroup" aria-label="Speed" className="ml-1 flex gap-0.5 rounded-[10px] bg-sunken p-0.5">
+              {SPEEDS.map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  role="radio"
+                  aria-checked={speedPicked.rate === r}
+                  onClick={() => setSpeed(speedPicked.id, { rate: r })}
+                  className={`h-8 rounded-[8px] px-2.5 text-[13px] font-semibold tabular-nums transition-colors ${
+                    speedPicked.rate === r ? "bg-surface text-text shadow-sm ring-1 ring-line" : "text-muted hover:text-text"
+                  }`}
+                >
+                  {r}×
+                </button>
+              ))}
+            </div>
+          )}
           <span className="mx-1.5 h-5 w-px bg-line" />
           <button type="button" onClick={removePicked} disabled={!picked} aria-label="Delete" title="Delete" className="grid size-9 place-items-center rounded-control text-muted hover:bg-sunken hover:text-text disabled:opacity-30">
             {ICONS.trash}
@@ -877,6 +906,26 @@ function Timeline({
               {peaks && <Waveform peaks={peaks} from={shown.start / (duration || 1)} to={shown.end / (duration || 1)} />}
               <div className="absolute inset-y-0 left-0 bg-canvas/80" style={{ width: pct(edits.trim.start) }} />
               <div className="absolute inset-y-0 right-0 bg-canvas/80" style={{ width: `calc(100% - ${pct(edits.trim.end)})` }} />
+              {/* Sped-up parts sit on the clip itself */}
+              {speeds.map((sp) => (
+                <PartBar
+                  key={sp.id}
+                  part={sp}
+                  duration={duration}
+                  at={at}
+                  pct={pct}
+                  len={len}
+                  picked={picked?.kind === "speed" && picked.id === sp.id}
+                  className="border-[#d97706] bg-gradient-to-b from-[#fbbf24]/90 to-[#f59e0b]/90 text-[#422006]"
+                  label="Speed"
+                  onPick={() => setPicked({ kind: "speed", id: sp.id })}
+                  onChange={(r) => setSpeed(sp.id, r)}
+                  onDone={() => {}}
+                >
+                  {ICONS.speed}
+                  {sp.rate}×
+                </PartBar>
+              ))}
               {(["start", "end"] as const).map((side) => (
                 <span
                   key={side}
@@ -1374,6 +1423,8 @@ export function StudioEditor({
   }, [recording, ratio]);
 
   // ---- Playback ----
+  // Whether playback is in a sped-up part right now (its sound is off).
+  const fastRef = useRef(false);
   const stopSound = useCallback(() => {
     const a = audioRef.current;
     if (!a) return;
@@ -1441,6 +1492,7 @@ export function StudioEditor({
   const pause = useCallback(() => {
     screenRef.current?.pause();
     cameraRef.current?.pause();
+    fastRef.current = false;
     stopSound();
     setPlaying(false);
   }, [stopSound]);
@@ -1472,9 +1524,22 @@ export function StudioEditor({
         if (cut) {
           screen.currentTime = cut.end;
           if (cameraRef.current) cameraRef.current.currentTime = cut.end;
-          startSound(cut.end);
+          if (!fastRef.current) startSound(cut.end);
         } else if (t >= edits.trim.end || screen.ended) {
           pause();
+        }
+        // Sped-up parts: play faster, without sound (like the finished video).
+        const rate = (edits.speeds ?? []).find((s) => t >= s.start && t < s.end)?.rate ?? 1;
+        if (screen.playbackRate !== rate) {
+          screen.playbackRate = rate;
+          if (cameraRef.current) cameraRef.current.playbackRate = rate;
+        }
+        if (rate > 1 && !fastRef.current) {
+          fastRef.current = true;
+          stopSound();
+        } else if (rate === 1 && fastRef.current) {
+          fastRef.current = false;
+          startSound(t);
         }
         const camera = cameraRef.current;
         if (camera && Math.abs(camera.currentTime - t) > 0.12) camera.currentTime = t;
@@ -1485,7 +1550,7 @@ export function StudioEditor({
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [playing, edits, draw, pause, startSound]);
+  }, [playing, edits, draw, pause, startSound, stopSound]);
 
   useEffect(() => () => {
     stopSound();
@@ -1567,6 +1632,15 @@ export function StudioEditor({
     setPicked({ kind: "blur", id });
     setPanel("blur");
   };
+  const addSpeed = () => {
+    if (!edits) return;
+    const start = Math.max(0, Math.min(time - 0.05, duration - NEW_PART));
+    const id = nextId.current++;
+    const last = (edits.speeds ?? []).at(-1);
+    change((e) => ({ ...e, speeds: [...(e.speeds ?? []), { id, start, end: Math.min(duration, start + NEW_PART), rate: last?.rate ?? 2 }] }));
+    setPicked({ kind: "speed", id });
+  };
+  const setSpeed = (id: number, patch: Partial<SpeedPart>) => change((e) => ({ ...e, speeds: (e.speeds ?? []).map((s) => (s.id === id ? { ...s, ...patch } : s)) }));
   const setBlur = (id: number, patch: Partial<BlurArea>) => change((e) => ({ ...e, blurs: (e.blurs ?? []).map((b) => (b.id === id ? { ...b, ...patch } : b)) }));
   const setText = (id: number, patch: Partial<TextLayer>) => change((e) => ({ ...e, texts: (e.texts ?? []).map((l) => (l.id === id ? { ...l, ...patch } : l)) }));
   const removePicked = useCallback(() => {
@@ -1578,6 +1652,8 @@ export function StudioEditor({
           ? { ...e, texts: (e.texts ?? []).filter((l) => l.id !== picked.id) }
           : picked.kind === "blur"
             ? { ...e, blurs: (e.blurs ?? []).filter((b) => b.id !== picked.id) }
+            : picked.kind === "speed"
+              ? { ...e, speeds: (e.speeds ?? []).filter((s) => s.id !== picked.id) }
           : picked.kind === "camera"
           ? { ...e, camera: { ...e.camera, changes: (e.camera.changes ?? []).filter((c) => c.id !== picked.id) } }
           : { ...e, cuts: e.cuts.filter((c) => c.id !== picked.id) },
@@ -1588,6 +1664,7 @@ export function StudioEditor({
   const texts = useMemo(() => edits?.texts ?? [], [edits?.texts]);
   const textPicked = picked?.kind === "text" ? (texts.find((l) => l.id === picked.id) ?? null) : null;
   const blurs = useMemo(() => edits?.blurs ?? [], [edits?.blurs]);
+  const speeds = useMemo(() => edits?.speeds ?? [], [edits?.speeds]);
   const blurPicked = picked?.kind === "blur" ? (blurs.find((b) => b.id === picked.id) ?? null) : null;
   /** How the recording maps onto the preview right now (it moves with the zoom). */
   const previewMapping = () => {
@@ -2476,6 +2553,9 @@ export function StudioEditor({
 
       {/* Timeline */}
       <Timeline
+        addSpeed={addSpeed}
+        speeds={speeds}
+        setSpeed={setSpeed}
         addBlur={addBlur}
         addCut={addCut}
         addText={addText}

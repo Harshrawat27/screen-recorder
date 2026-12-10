@@ -40,6 +40,10 @@ export type CameraShape = "circle" | "rounded" | "squircle" | "square";
 export type CameraLayout = Corner | "bl-lg" | "br-lg" | "tl-lg" | "tr-lg" | "full" | "hidden";
 export type CameraTransition = "smooth" | "ease" | "quart" | "spring" | "fade" | "cut";
 /** From `t` (seconds of the recording) the camera goes to `layout`, moving for `duration`. */
+/** A part of the recording played faster. */
+export type SpeedPart = { id: number; start: number; end: number; rate: number };
+export const SPEEDS = [1, 2, 4, 8, 16] as const;
+
 /** A box on the recording that's blurred (or pixelated) from `start` to `end`. Its place is a share
  * of the recording's width and height, so it stays on the same spot when the picture zooms. */
 export type BlurArea = {
@@ -126,6 +130,8 @@ export type Edits = {
   offset?: { x: number; y: number; t?: number } | null;
   /** The part of the recording to keep, as shares of its width and height (null: all of it). It's centred in the frame. */
   crop?: { x: number; y: number; w: number; h: number } | null;
+  /** Parts played faster (2× to 16×), as parts of the recording. Their sound is muted. */
+  speeds?: SpeedPart[];
   /** Parts of the recording to hide (emails, names, keys). */
   blurs?: BlurArea[];
   /** Texts over the video (titles, captions, callouts). */
@@ -674,7 +680,10 @@ export function pathAt(paths: Paths, t: number) {
 // ---- Time ------------------------------------------------------------------------------------------
 
 /** What's kept: the trimmed range without the cuts. */
-export function keptRanges(edits: Edits): Range[] {
+/** A kept part of the recording, and how fast it plays (1 unless it's in a speed part). */
+export type KeptRange = Range & { rate?: number };
+
+export function keptRanges(edits: Edits): KeptRange[] {
   const out: Range[] = [];
   let at = edits.trim.start;
   for (const c of [...edits.cuts].sort((a, b) => a.start - b.start)) {
@@ -683,17 +692,34 @@ export function keptRanges(edits: Edits): Range[] {
     at = Math.max(at, c.end);
   }
   if (at < edits.trim.end) out.push({ start: at, end: edits.trim.end });
-  return out.filter((r) => r.end - r.start > 0.01);
+  const speeds = (edits.speeds ?? []).filter((s) => s.rate > 1 && s.end > s.start).sort((a, b) => a.start - b.start);
+  if (!speeds.length) return out.filter((r) => r.end - r.start > 0.01);
+  // Split the kept parts where the speed changes.
+  const res: KeptRange[] = [];
+  for (const r of out) {
+    let from = r.start;
+    for (const s of speeds) {
+      if (s.end <= from || s.start >= r.end) continue;
+      if (s.start > from) res.push({ start: from, end: s.start });
+      const to = Math.min(s.end, r.end);
+      res.push({ start: Math.max(from, s.start), end: to, rate: s.rate });
+      from = to;
+    }
+    if (from < r.end) res.push({ start: from, end: r.end });
+  }
+  return res.filter((r) => r.end - r.start > 0.01);
 }
 
-export const keptLength = (keep: Range[]) => keep.reduce((sum, r) => sum + r.end - r.start, 0);
+/** How long the finished video is (sped-up parts take less time). */
+export const keptLength = (keep: KeptRange[]) => keep.reduce((sum, r) => sum + (r.end - r.start) / (r.rate ?? 1), 0);
 
 /** A moment of the finished video, as a moment of the recording. */
-export function sourceTime(keep: Range[], t: number): number {
+export function sourceTime(keep: KeptRange[], t: number): number {
   let left = t;
   for (const r of keep) {
-    const len = r.end - r.start;
-    if (left < len) return r.start + left;
+    const rate = r.rate ?? 1;
+    const len = (r.end - r.start) / rate;
+    if (left < len) return r.start + left * rate;
     left -= len;
   }
   const last = keep[keep.length - 1];
