@@ -1129,10 +1129,13 @@ function Timeline({
 export function StudioEditor({
   source,
   watermark,
+  signInHref = null,
   backHref = "/dashboard",
   initialTitle,
 }: {
   source: StudioSource;
+  /** Not signed in: where to sign in before exporting (it comes back to this page). */
+  signInHref?: string | null;
   /** Free plan: a small Showthrough mark on the finished video. */
   watermark: boolean;
   backHref?: string;
@@ -1927,7 +1930,10 @@ export function StudioEditor({
   };
 
   // ---- Saving ----
+  // Not signed in: exporting needs an account. Edits are already kept in this browser.
+  const [askSignIn, setAskSignIn] = useState(false);
   async function download() {
+    if (signInHref) return setAskSignIn(true);
     if (!recording || !edits || !input || !sounds) return;
     const chosen = size ?? sizes[sizes.length - 1].size;
     pause();
@@ -1973,6 +1979,7 @@ export function StudioEditor({
   }
 
   async function saveToCloud() {
+    if (signInHref) return setAskSignIn(true);
     if (!recording || !edits || !input || !sounds) return;
     const chosen = size ?? sizes[sizes.length - 1].size;
     pause();
@@ -2585,6 +2592,23 @@ export function StudioEditor({
         time={time}
         undo={undo}
       />
+
+      <Dialog open={askSignIn} onOpenChange={setAskSignIn}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Sign in to export</DialogTitle>
+            <DialogDescription>Your edits are kept. After signing in you come right back here to download or save it.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <button type="button" onClick={() => setAskSignIn(false)} className={buttonClass("secondary", "md")}>
+              Keep editing
+            </button>
+            <a href={signInHref ?? "/login"} className={buttonClass("primary", "md")}>
+              Sign in with Google
+            </a>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={Boolean(job)} onOpenChange={(open) => !open && !busy && setJob(null)}>
         <DialogContent>
