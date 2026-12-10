@@ -45,8 +45,38 @@ function Point({ title, children }: { title: string; children: React.ReactNode }
 }
 
 /** The welcome picture: your recordings going into your own Cloudflare, not ours. */
+// A loop that plays out what happens after setup: you record, the video uploads on its own and lands
+// in your Cloudflare, and the storage counter ticks up. Nothing here is something you make yourself.
+const DEMO_FILES = [
+  { name: "Product demo.mp4", gb: 0.5 },
+  { name: "Bug report.mp4", gb: 0.3 },
+  { name: "Weekly update.mp4", gb: 0.4 },
+];
+const SLOT = 26; // tenths of a second per video: 0.9 s recording, then uploading, then saved
+const LOOP = SLOT * DEMO_FILES.length + 30; // then hold the full list for 3 s
+
 function OwnershipPicture() {
-  const files = ["Product demo.mp4", "Bug report.mp4", "Weekly update.mp4"];
+  const [tick, setTick] = useState(LOOP - 1); // start on the full list (and stay there with reduced motion)
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let n = -1;
+    const id = window.setInterval(() => {
+      n = (n + 1) % LOOP;
+      setTick(n);
+    }, 100);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const rows = DEMO_FILES.map((f, i) => {
+    const at = tick - i * SLOT;
+    if (at < 0) return null;
+    const phase = at < 9 ? "recording" : at < 21 ? "uploading" : "saved";
+    const progress = phase === "recording" ? 0 : phase === "uploading" ? (at - 9) / 12 : 1;
+    return { ...f, phase, progress, seconds: Math.min(9, at) };
+  }).filter((r) => r !== null);
+  const used = rows.reduce((sum, r) => sum + r.gb * r.progress, 0) + 0.0;
+  const latest = rows[rows.length - 1];
+
   return (
     <div className="mx-auto w-full max-w-md">
       <div className="rounded-[18px] border border-line bg-surface p-5 shadow-[0_30px_60px_-30px_rgba(0,0,0,.35)]">
@@ -59,24 +89,44 @@ function OwnershipPicture() {
           Your Cloudflare account
           <span className="ml-auto rounded-full bg-sunken px-2 py-0.5 text-[11px] text-muted">Only you</span>
         </div>
-        <ul className="mt-4 space-y-2">
-          {files.map((f) => (
-            <li key={f} className="flex items-center gap-3 rounded-lg border border-line bg-canvas px-3 py-2 text-sm">
-              <span className="grid size-7 place-items-center rounded-md bg-sunken">
-                <svg viewBox="0 0 24 24" className="size-3.5" fill="currentColor" aria-hidden>
-                  <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" />
-                </svg>
+        <ul className="mt-4 flex min-h-[148px] flex-col-reverse justify-end gap-2" aria-hidden>
+          {rows.map((r) => (
+            <li key={r.name} className="onboard-row-in flex items-center gap-3 rounded-lg border border-line bg-canvas px-3 py-2 text-sm">
+              <span className="grid size-7 shrink-0 place-items-center rounded-md bg-sunken">
+                {r.phase === "recording" ? (
+                  <span className="size-2.5 animate-pulse rounded-full bg-[#ef4444]" />
+                ) : (
+                  <svg viewBox="0 0 24 24" className="size-3.5" fill="currentColor" aria-hidden>
+                    <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" />
+                  </svg>
+                )}
               </span>
-              {f}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate">{r.name}</span>
+                {r.phase === "uploading" && (
+                  <span className="mt-1 block h-1 overflow-hidden rounded-full bg-sunken">
+                    <span className="block h-full rounded-full bg-text transition-[width] duration-100 ease-linear" style={{ width: `${r.progress * 100}%` }} />
+                  </span>
+                )}
+              </span>
+              <span className="shrink-0 text-xs tabular-nums text-muted">
+                {r.phase === "recording" ? `Recording 0:0${r.seconds}` : r.phase === "uploading" ? "Saving…" : "Saved"}
+              </span>
             </li>
           ))}
         </ul>
         <div className="mt-4 flex items-center justify-between rounded-lg bg-sunken px-3 py-2 text-xs text-muted">
-          <span>Storage used: 1.2 GB of 10 GB free</span>
+          <span className="tabular-nums">Storage used: {used.toFixed(1)} GB of 10 GB free</span>
           <span className="font-semibold text-text">$0</span>
         </div>
       </div>
-      <p className="mt-4 text-center text-sm text-muted">Showthrough records and shares. Cloudflare keeps the videos, in your account.</p>
+      <p className="mt-4 text-center text-sm text-muted">
+        {latest?.phase === "recording"
+          ? "You record."
+          : latest?.phase === "uploading"
+            ? "Showthrough saves it to your Cloudflare on its own."
+            : "Showthrough records and shares. Cloudflare keeps the videos, in your account."}
+      </p>
     </div>
   );
 }
