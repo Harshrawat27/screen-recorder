@@ -1039,34 +1039,57 @@ export function StudioEditor({
   );
   const pct = (t: number) => `${((t - shown.start) / span) * 100}%`;
   const len = (t: number) => `${(t / span) * 100}%`;
-  const setWindow = useCallback(
+  /** A window `length` seconds long from `start`, kept inside the video (null: the whole video). */
+  const windowFor = useCallback(
     (start: number, length: number) => {
       const l = Math.min(duration, Math.max(Math.min(2, duration), length));
       const st = Math.min(Math.max(0, start), duration - l);
-      setView(l >= duration - 0.001 ? null : { start: st, end: st + l });
+      return l >= duration - 0.001 ? null : { start: st, end: st + l };
     },
     [duration],
   );
+  const setWindow = useCallback((start: number, length: number) => setView(windowFor(start, length)), [windowFor]);
   // Ctrl/⌘ + wheel (or a pinch) zooms the timeline around the mouse; a sideways scroll moves it.
+  // Wheel events come much faster than a long video's timeline can redraw, so each one builds on
+  // the last one (kept here), not on the last redraw, and the view is set once per frame.
+  // Otherwise most of them would start from the same old window and get lost ("resistance").
+  const wheelWindow = useRef<{ start: number; end: number } | null>(null);
+  const wheelFrame = useRef(0);
+  useEffect(() => {
+    // Something else moved the timeline (the slider, the scrollbar, playback): start from there.
+    if (!wheelFrame.current) wheelWindow.current = null;
+  }, [view]);
   useEffect(() => {
     const el = trackRef.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
-      if (e.ctrlKey || e.metaKey) {
+      const zooming = e.ctrlKey || e.metaKey;
+      const sideways = Math.abs(e.deltaX) > Math.abs(e.deltaY);
+      const cur = wheelWindow.current ?? (view ? { ...view } : { start: 0, end: duration });
+      const curSpan = Math.max(0.5, cur.end - cur.start);
+      let next: { start: number; end: number } | null;
+      if (zooming) {
         e.preventDefault();
         const r = el.getBoundingClientRect();
-        const around = shown.start + ((e.clientX - r.left) / r.width) * span;
-        const factor = Math.exp(e.deltaY * 0.01);
-        const length = span * factor;
-        setWindow(around - ((around - shown.start) / span) * length, length);
-      } else if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && view) {
+        const around = cur.start + ((e.clientX - r.left) / r.width) * curSpan;
+        const length = curSpan * Math.exp(e.deltaY * 0.01);
+        next = windowFor(around - ((around - cur.start) / curSpan) * length, length);
+      } else if (sideways && (view || wheelWindow.current)) {
         e.preventDefault();
-        setWindow(shown.start + (e.deltaX / el.clientWidth) * span, span);
-      }
+        next = windowFor(cur.start + (e.deltaX / el.clientWidth) * curSpan, curSpan);
+      } else return;
+      wheelWindow.current = next ?? { start: 0, end: duration };
+      if (!wheelFrame.current)
+        wheelFrame.current = requestAnimationFrame(() => {
+          wheelFrame.current = 0;
+          const w = wheelWindow.current;
+          setView(w && w.end - w.start < duration - 0.001 ? { ...w } : null);
+        });
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [shown.start, span, view, setWindow]);
+  }, [view, duration, windowFor]);
+  useEffect(() => () => cancelAnimationFrame(wheelFrame.current), []);
   // While playing zoomed in, the timeline follows the playhead.
   useEffect(() => {
     if (!playing || !view) return;
