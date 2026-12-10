@@ -20,6 +20,7 @@ import {
   type CameraChange,
   type CameraLayout,
   type CameraTransition,
+  type BlurArea,
   type TextAnim,
   type TextLayer,
   TEXT_ANIMS,
@@ -39,7 +40,7 @@ import {
   shiftInput,
 } from "@/lib/studio/project";
 import { type Tracked, findCursorOffset, trackCursor } from "@/lib/studio/calibrate";
-import { BACKGROUNDS, drawFrame, screenRect } from "@/lib/studio/render";
+import { BACKGROUNDS, drawFrame, screenMapping, screenRect } from "@/lib/studio/render";
 import { WALLPAPERS, backgroundBlob, listUploads, loadBackground, removeUpload, saveUpload, wallpaperUrl } from "@/lib/studio/backgrounds";
 import type { Grant } from "@/lib/upload-video";
 
@@ -539,6 +540,8 @@ const ICONS = {
   sound: icon(<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2" />),
   text: icon(<path d="M5 6V5h14v1M12 5v14M9 19h6" />),
   addText: icon(<path d="M5 6V5h14v1M12 5v14M9 19h6" />, 16),
+  blur: icon(<><rect x="4" y="5" width="16" height="14" rx="2.5" /><path d="M8 9h.01M12 9h.01M16 9h.01M10 12h.01M14 12h.01M8 15h.01M12 15h.01M16 15h.01" strokeWidth="2.6" /></>),
+  addBlur: icon(<><rect x="4" y="5" width="16" height="14" rx="2.5" /><path d="M8 9h.01M12 9h.01M16 9h.01M10 12h.01M14 12h.01M8 15h.01M12 15h.01M16 15h.01" strokeWidth="2.6" /></>, 16),
   play: icon(<path d="M8 5.5v13l10.5-6.5z" fill="currentColor" />, 18),
   pause: icon(
     <>
@@ -581,13 +584,14 @@ const ICONS = {
   ),
   follow: icon(<path d="M5 3.5l13 6.2-5.6 1.8 3.6 6.6-2.6 1.4-3.6-6.6L5.5 16.9z" />, 16),
 };
-type Panel = "background" | "zoom" | "cursor" | "camera" | "text" | "sound";
+type Panel = "background" | "zoom" | "cursor" | "camera" | "text" | "blur" | "sound";
 const PANELS: { key: Panel; label: string }[] = [
   { key: "background", label: "Frame" },
   { key: "zoom", label: "Zoom" },
   { key: "cursor", label: "Cursor" },
   { key: "camera", label: "Camera" },
   { key: "text", label: "Text" },
+  { key: "blur", label: "Blur" },
   { key: "sound", label: "Sound" },
 ];
 
@@ -623,7 +627,7 @@ export function StudioEditor({
   const [title, setTitle] = useState(initialTitle ?? "");
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [picked, setPicked] = useState<{ kind: "zoom" | "cut" | "camera" | "text"; id: number } | null>(null);
+  const [picked, setPicked] = useState<{ kind: "zoom" | "cut" | "camera" | "text" | "blur"; id: number } | null>(null);
   const [placing, setPlacing] = useState(false);
   const [panel, setPanel] = useState<Panel>("background");
   const [job, setJob] = useState<{ kind: "download" | "cloud"; step: Step; progress: number; error?: string; url?: string } | null>(null);
@@ -1135,7 +1139,8 @@ export function StudioEditor({
   };
   const addText = () => {
     if (!edits) return;
-    const start = Math.min(time, Math.max(0, duration - NEW_PART));
+    // A touch before the playhead, so it shows on the frame you're looking at.
+    const start = Math.max(0, Math.min(time - 0.05, duration - NEW_PART));
     const id = nextId.current++;
     const last = (edits.texts ?? []).at(-1);
     // A new text takes the look of the last one, so a series of captions stays consistent.
@@ -1162,6 +1167,18 @@ export function StudioEditor({
     setPicked({ kind: "text", id });
     setPanel("text");
   };
+  const addBlur = () => {
+    if (!edits) return;
+    // A touch before the playhead, so it shows on the frame you're looking at.
+    const start = Math.max(0, Math.min(time - 0.05, duration - NEW_PART));
+    const id = nextId.current++;
+    const last = (edits.blurs ?? []).at(-1);
+    const area: BlurArea = { id, start, end: Math.min(duration, start + NEW_PART), x: 0.35, y: 0.38, w: 0.3, h: 0.16, style: last?.style ?? "blur", strength: last?.strength ?? 0.6 };
+    change((e) => ({ ...e, blurs: [...(e.blurs ?? []), area] }));
+    setPicked({ kind: "blur", id });
+    setPanel("blur");
+  };
+  const setBlur = (id: number, patch: Partial<BlurArea>) => change((e) => ({ ...e, blurs: (e.blurs ?? []).map((b) => (b.id === id ? { ...b, ...patch } : b)) }));
   const setText = (id: number, patch: Partial<TextLayer>) => change((e) => ({ ...e, texts: (e.texts ?? []).map((l) => (l.id === id ? { ...l, ...patch } : l)) }));
   const removePicked = useCallback(() => {
     if (!picked) return;
@@ -1170,6 +1187,8 @@ export function StudioEditor({
         ? { ...e, zooms: e.zooms.filter((z) => z.id !== picked.id) }
         : picked.kind === "text"
           ? { ...e, texts: (e.texts ?? []).filter((l) => l.id !== picked.id) }
+          : picked.kind === "blur"
+            ? { ...e, blurs: (e.blurs ?? []).filter((b) => b.id !== picked.id) }
           : picked.kind === "camera"
           ? { ...e, camera: { ...e.camera, changes: (e.camera.changes ?? []).filter((c) => c.id !== picked.id) } }
           : { ...e, cuts: e.cuts.filter((c) => c.id !== picked.id) },
@@ -1179,6 +1198,53 @@ export function StudioEditor({
   const zoomPicked = picked?.kind === "zoom" ? (edits?.zooms.find((z) => z.id === picked.id) ?? null) : null;
   const texts = useMemo(() => edits?.texts ?? [], [edits?.texts]);
   const textPicked = picked?.kind === "text" ? (texts.find((l) => l.id === picked.id) ?? null) : null;
+  const blurs = useMemo(() => edits?.blurs ?? [], [edits?.blurs]);
+  const blurPicked = picked?.kind === "blur" ? (blurs.find((b) => b.id === picked.id) ?? null) : null;
+  /** How the recording maps onto the preview right now (it moves with the zoom). */
+  const previewMapping = () => {
+    const canvas = canvasRef.current;
+    if (!canvas || !edits || !paths || !recording) return null;
+    const screen = screenRef.current;
+    const sw = screen?.videoWidth || recording.project.width || 1920;
+    const sh = screen?.videoHeight || recording.project.height || 1080;
+    return screenMapping(canvas.width, canvas.height, sw, sh, edits.background.padding, pathAt(paths, time));
+  };
+  /** The picked blur's box on the preview, in CSS pixels (while it's on screen). */
+  const blurOutline = (() => {
+    const canvas = canvasRef.current;
+    const m = previewMapping();
+    if (!blurPicked || !canvas || !m || time < blurPicked.start || time > blurPicked.end) return null;
+    const a = m.toCanvas(blurPicked.x, blurPicked.y);
+    const b = m.toCanvas(blurPicked.x + blurPicked.w, blurPicked.y + blurPicked.h);
+    const k = preview.css / canvas.width;
+    return { left: a.x * k, top: a.y * k, width: (b.x - a.x) * k, height: (b.y - a.y) * k };
+  })();
+  /** Moves (or, from its corner, resizes) a blur box by dragging on the preview. */
+  const dragBlur = (e: React.PointerEvent<HTMLElement>, area: BlurArea, mode: "move" | "resize") => {
+    const canvas = canvasRef.current;
+    const m = previewMapping();
+    if (!canvas || !m) return;
+    e.stopPropagation();
+    const r = canvas.getBoundingClientRect();
+    const el = e.currentTarget;
+    el.setPointerCapture(e.pointerId);
+    const toScreen = (cx: number, cy: number) => m.toScreen(((cx - r.left) / r.width) * canvas.width, ((cy - r.top) / r.height) * canvas.height);
+    const grab = toScreen(e.clientX, e.clientY);
+    const from = { ...area };
+    const move = (ev: PointerEvent) => {
+      const p = toScreen(ev.clientX, ev.clientY);
+      const dx = p.x - grab.x;
+      const dy = p.y - grab.y;
+      if (mode === "move") setBlur(area.id, { x: Math.min(1 - from.w, Math.max(0, from.x + dx)), y: Math.min(1 - from.h, Math.max(0, from.y + dy)) });
+      else setBlur(area.id, { w: Math.min(1 - from.x, Math.max(0.02, from.w + dx)), h: Math.min(1 - from.y, Math.max(0.02, from.h + dy)) });
+    };
+    const up = () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+  };
   // Fonts load when first used; the preview redraws once they're in.
   const fontKey = texts.map((l) => `${l.font}:${l.weight}`).join("|");
   useEffect(() => {
@@ -1213,7 +1279,18 @@ export function StudioEditor({
       const b = textBox(ctx, canvas.width, canvas.height, l);
       return px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h;
     });
-    if (!hit) return;
+    if (!hit) {
+      // No text there: a blur box, if one is under the pointer.
+      const m = previewMapping();
+      const spot = m?.toScreen(px, py);
+      const area = spot && [...blurs].reverse().find((b) => time >= b.start && time <= b.end && spot.x >= b.x && spot.x <= b.x + b.w && spot.y >= b.y && spot.y <= b.y + b.h);
+      if (area) {
+        setPicked({ kind: "blur", id: area.id });
+        setPanel("blur");
+        dragBlur(e, area, "move");
+      }
+      return;
+    }
     setPicked({ kind: "text", id: hit.id });
     setPanel("text");
     canvas.setPointerCapture(e.pointerId);
@@ -1730,6 +1807,46 @@ export function StudioEditor({
               </Group>
             ))}
 
+          {panel === "blur" &&
+            (blurPicked ? (
+              <Group title="Blur">
+                <Segmented
+                  label="Style"
+                  value={blurPicked.style}
+                  options={[
+                    { value: "blur", label: "Blur" },
+                    { value: "pixelate", label: "Pixelate" },
+                  ]}
+                  onChange={(style) => setBlur(blurPicked.id, { style })}
+                />
+                <Slider label="Strength" value={blurPicked.strength} min={0.1} max={1} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => setBlur(blurPicked.id, { strength: v })} />
+                <p className="text-[12px] text-muted">Drag the box on the preview to move it, and its corner to resize it.</p>
+              </Group>
+            ) : (
+              <Group title="Blurs">
+                <button type="button" onClick={addBlur} className={buttonClass("secondary", "md", "w-full")}>
+                  {ICONS.addBlur}
+                  Add blur
+                </button>
+                {blurs.map((b, i) => (
+                  <button
+                    key={b.id}
+                    type="button"
+                    onClick={() => {
+                      setPicked({ kind: "blur", id: b.id });
+                      seek(b.start + 0.01);
+                    }}
+                    className="flex w-full items-center justify-between gap-3 rounded-[10px] border border-line px-3 py-2 text-left text-[14px] hover:bg-sunken"
+                  >
+                    <span>
+                      {b.style === "pixelate" ? "Pixelate" : "Blur"} {i + 1}
+                    </span>
+                    <span className="shrink-0 font-mono text-[12px] tabular-nums text-muted">{clock(b.start)}</span>
+                  </button>
+                ))}
+              </Group>
+            ))}
+
           {panel === "sound" && (
             <Group title="Tracks">
               <Toggle label="Voice" on={edits.sound.voice} disabled={!sounds?.voice} onChange={(v) => change((e) => ({ ...e, sound: { ...e.sound, voice: v } }))} />
@@ -1762,6 +1879,20 @@ export function StudioEditor({
                 style={{ width: preview.css, height: Math.round(preview.css / ratio) }}
                 data-testid="studio-preview"
               />
+              {blurOutline && blurPicked && (
+                <span
+                  className="absolute cursor-move rounded-[4px] outline outline-2 outline-offset-2 outline-[#64748b]"
+                  style={blurOutline}
+                  onPointerDown={(e) => dragBlur(e, blurPicked, "move")}
+                  title="Drag to move"
+                >
+                  <span
+                    onPointerDown={(e) => dragBlur(e, blurPicked, "resize")}
+                    className="absolute -bottom-2 -right-2 size-4 cursor-nwse-resize rounded-full border-2 border-white bg-[#64748b] shadow"
+                    title="Drag to resize"
+                  />
+                </span>
+              )}
               {textOutline && (
                 <span
                   aria-hidden
@@ -1816,6 +1947,10 @@ export function StudioEditor({
             {ICONS.addText}
             Text
           </button>
+          <button type="button" onClick={addBlur} className={buttonClass("secondary", "sm")}>
+            {ICONS.addBlur}
+            Blur
+          </button>
           <span className="mx-1.5 h-5 w-px bg-line" />
           <button type="button" onClick={removePicked} disabled={!picked} aria-label="Delete" title="Delete" className="grid size-9 place-items-center rounded-control text-muted hover:bg-sunken hover:text-text disabled:opacity-30">
             {ICONS.trash}
@@ -1858,6 +1993,7 @@ export function StudioEditor({
             <div className="mt-1.5 flex h-9 items-center gap-1.5"><span className="text-[#dc2626]">{icon(<><circle cx="6" cy="7" r="2.5" /><circle cx="6" cy="17" r="2.5" /><path d="M8.2 8.3L19 17M8.2 15.7L19 7" /></>, 15)}</span> Cuts</div>
             {hasCamera && <div className="mt-1.5 flex h-9 items-center gap-1.5"><span className="text-[#14b8a6]">{icon(<><circle cx="12" cy="9" r="3.4" /><path d="M5.5 19c1.1-3 3.6-4.6 6.5-4.6s5.4 1.6 6.5 4.6" /></>, 15)}</span> Camera</div>}
             <div className="mt-1.5 flex h-9 items-center gap-1.5"><span className="text-[#ec4899]">{icon(<path d="M5 6V5h14v1M12 5v14M9 19h6" />, 15)}</span> Text</div>
+            <div className="mt-1.5 flex h-9 items-center gap-1.5"><span className="text-[#64748b]">{ICONS.addBlur}</span> Blur</div>
           </div>
           {/* Tracks */}
           <div ref={trackRef} className="relative min-w-0 flex-1 cursor-pointer touch-none select-none overflow-x-clip" onPointerDown={onTrackDown} data-testid="studio-timeline">
@@ -2024,6 +2160,30 @@ export function StudioEditor({
                   onDone={() => {}}
                 >
                   <span className="truncate">{l.text.split("\n")[0] || "Text"}</span>
+                </PartBar>
+              ))}
+            </div>
+            {/* Blurs */}
+            <div className="relative mt-1.5 h-9 rounded-[10px] bg-sunken" onDoubleClick={addBlur} title="Double-click to add a blur">
+              {blurs.map((b) => (
+                <PartBar
+                  key={b.id}
+                  part={b}
+                  duration={duration}
+                  at={at}
+                  pct={pct}
+                  len={len}
+                  picked={picked?.kind === "blur" && picked.id === b.id}
+                  className="border-[#475569] bg-gradient-to-b from-[#94a3b8] to-[#64748b] text-white"
+                  label="Blur"
+                  onPick={() => {
+                    setPicked({ kind: "blur", id: b.id });
+                    setPanel("blur");
+                  }}
+                  onChange={(r) => setBlur(b.id, r)}
+                  onDone={() => {}}
+                >
+                  {b.style === "pixelate" ? "Pixelate" : "Blur"}
                 </PartBar>
               ))}
             </div>

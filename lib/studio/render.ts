@@ -2,7 +2,7 @@
 // and a shadow), the smooth cursor, the camera and, on the free plan, "Created using Showthrough".
 // The same drawing is used for the editor's preview and for the exported video.
 
-import { type CameraLayout, type CameraTransition, type Edits, type Input, baseLayout } from "@/lib/studio/project";
+import { type BlurArea, type CameraLayout, type CameraTransition, type Edits, type Input, baseLayout } from "@/lib/studio/project";
 import { backgroundBitmap } from "@/lib/studio/backgrounds";
 import { drawTexts } from "@/lib/studio/text";
 
@@ -37,6 +37,65 @@ function roundRect(ctx: Ctx, x: number, y: number, w: number, h: number, r: numb
 }
 
 /** Where the screen sits on the canvas. */
+let pixelCanvas: OffscreenCanvas | null = null;
+
+/** Blurred or pixelated boxes on the recording (drawn inside the zoom, so they follow it). */
+function drawBlurs(ctx: Ctx, screen: CanvasImageSource, sw: number, sh: number, rect: { x: number; y: number; w: number; h: number }, blurs: BlurArea[], t: number) {
+  for (const b of blurs) {
+    if (t < b.start || t > b.end || b.w <= 0 || b.h <= 0) continue;
+    const dx = rect.x + b.x * rect.w;
+    const dy = rect.y + b.y * rect.h;
+    const dw = b.w * rect.w;
+    const dh = b.h * rect.h;
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(dx, dy, dw, dh, Math.min(dw, dh) * 0.08);
+    ctx.clip();
+    if (b.style === "pixelate") {
+      // Shrink the box to a few blocks, then draw it back up without smoothing.
+      const block = Math.max(4, (0.006 + 0.03 * b.strength) * rect.w);
+      const cw = Math.max(1, Math.round(dw / block));
+      const chh = Math.max(1, Math.round(dh / block));
+      pixelCanvas ??= new OffscreenCanvas(cw, chh);
+      if (pixelCanvas.width !== cw || pixelCanvas.height !== chh) {
+        pixelCanvas.width = cw;
+        pixelCanvas.height = chh;
+      }
+      const g = pixelCanvas.getContext("2d")!;
+      g.drawImage(screen, b.x * sw, b.y * sh, b.w * sw, b.h * sh, 0, 0, cw, chh);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(pixelCanvas, 0, 0, cw, chh, dx, dy, dw, dh);
+    } else {
+      // A blur, drawn from a slightly larger area so the edges don't fade to the background.
+      const r = (0.004 + 0.02 * b.strength) * rect.w;
+      const m = r * 2;
+      ctx.filter = `blur(${r.toFixed(2)}px)`;
+      const sx = Math.max(0, (dx - m - rect.x) / rect.w) * sw;
+      const sy = Math.max(0, (dy - m - rect.y) / rect.h) * sh;
+      const ex = Math.min(1, (dx + dw + m - rect.x) / rect.w) * sw;
+      const ey = Math.min(1, (dy + dh + m - rect.y) / rect.h) * sh;
+      ctx.drawImage(screen, sx, sy, ex - sx, ey - sy, rect.x + (sx / sw) * rect.w, rect.y + (sy / sh) * rect.h, ((ex - sx) / sw) * rect.w, ((ey - sy) / sh) * rect.h);
+    }
+    ctx.restore();
+  }
+}
+
+/** Maps a point of the recording (0 to 1) to the canvas at this zoom, and back. */
+export function screenMapping(W: number, H: number, sw: number, sh: number, padding: number, view: { zoom: number; centerX: number; centerY: number }) {
+  const rect = screenRect(W, H, sw, sh, padding);
+  const { zoom, centerX, centerY } = view;
+  const ax = rect.x + rect.w / 2;
+  const ay = rect.y + rect.h / 2;
+  const fx = rect.x + centerX * rect.w;
+  const fy = rect.y + centerY * rect.h;
+  return {
+    scale: zoom,
+    rect,
+    toCanvas: (x: number, y: number) => ({ x: ax + zoom * (rect.x + x * rect.w - fx), y: ay + zoom * (rect.y + y * rect.h - fy) }),
+    toScreen: (cx: number, cy: number) => ({ x: ((cx - ax) / zoom + fx - rect.x) / rect.w, y: ((cy - ay) / zoom + fy - rect.y) / rect.h }),
+  };
+}
+
 export function screenRect(W: number, H: number, sw: number, sh: number, padding: number) {
   const pad = padding * Math.min(W, H);
   const aw = W - pad * 2;
@@ -137,6 +196,7 @@ export function drawFrame(ctx: Ctx, W: number, H: number, edits: Edits, input: I
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(frame.screen, 0, 0, sw, sh, rect.x, rect.y, rect.w, rect.h);
+    if (edits.blurs?.length) drawBlurs(ctx, frame.screen, sw, sh, rect, edits.blurs, frame.t);
   }
   // Where a point of the recording is in the picture (the zoom is applied on top).
   const toCanvas = (x: number, y: number) => ({ x: rect.x + x * rect.w, y: rect.y + y * rect.h });

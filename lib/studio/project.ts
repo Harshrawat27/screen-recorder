@@ -40,6 +40,20 @@ export type CameraShape = "circle" | "rounded" | "squircle" | "square";
 export type CameraLayout = Corner | "bl-lg" | "br-lg" | "tl-lg" | "tr-lg" | "full" | "hidden";
 export type CameraTransition = "smooth" | "ease" | "quart" | "spring" | "fade" | "cut";
 /** From `t` (seconds of the recording) the camera goes to `layout`, moving for `duration`. */
+/** A box on the recording that's blurred (or pixelated) from `start` to `end`. Its place is a share
+ * of the recording's width and height, so it stays on the same spot when the picture zooms. */
+export type BlurArea = {
+  id: number;
+  start: number;
+  end: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  style: "blur" | "pixelate";
+  /** 0 to 1. */
+  strength: number;
+};
 /** How a text comes in (or goes out): from a side, fading, popping, sharpening, or typed. */
 export type TextAnim = "none" | "fade" | "left" | "right" | "top" | "bottom" | "pop" | "blur" | "type";
 export const TEXT_ANIMS: { value: TextAnim; label: string }[] = [
@@ -110,6 +124,8 @@ export type Edits = {
   cursor: { show: boolean; size: number; smooth: number; clicks: boolean; shadow?: boolean };
   /** How far the noted spots are from the cursor in the picture (found once, by lining them up). */
   offset?: { x: number; y: number; t?: number } | null;
+  /** Parts of the recording to hide (emails, names, keys). */
+  blurs?: BlurArea[];
   /** Texts over the video (titles, captions, callouts). */
   texts?: TextLayer[];
   camera: {
