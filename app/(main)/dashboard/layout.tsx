@@ -19,6 +19,7 @@ import { VideoUploads } from '@/components/video-upload';
 import { markSeen } from '@/lib/last-seen';
 import { after } from 'next/server';
 import { redirect } from 'next/navigation';
+import { headers } from 'next/headers';
 import { readyForDashboard } from '@/lib/onboarding';
 
 // The dashboard frame. The sidebar is exactly the height of the window and stays put;
@@ -36,7 +37,10 @@ export default async function DashboardLayout({
     getTeamContext(user),
   ]);
   // Not ready to record yet (no Cloudflare, or no extension): the full-page setup first.
-  if (!(await readyForDashboard(team))) redirect('/onboarding');
+  // Offline videos are the exception: they need no Cloudflare, so that page opens anyway.
+  const ready = await readyForDashboard(team);
+  const offline = (await headers()).get('x-pathname') === '/dashboard/offline';
+  if (!ready && !offline) redirect('/onboarding');
   const member = team.role === 'member';
   // Everyone has their own (free or paid) space, plus any teams they're on.
   const choices = await teamChoices(user, true);
@@ -61,7 +65,7 @@ export default async function DashboardLayout({
         </div>
         {choices.length > 1 && <div className='px-3 pb-4'>{switcher}</div>}
         <div className='min-h-0 flex-1 overflow-y-auto px-3'>
-          <SidebarNav member={member} />
+          <SidebarNav member={member} limited={!ready} />
         </div>
         {update && <UpdateBox {...update} />}
         {adminBehind && (
@@ -101,7 +105,7 @@ export default async function DashboardLayout({
           </div>
         </div>
         {choices.length > 1 && <div className='pb-3'>{switcher}</div>}
-        <MobileNav member={member} />
+        <MobileNav member={member} limited={!ready} />
       </header>
 
       <div className='min-w-0 flex-1'>

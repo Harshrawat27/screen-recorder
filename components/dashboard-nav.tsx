@@ -15,6 +15,23 @@ const icon = (path: React.ReactNode) => (
   </svg>
 );
 
+const OFFLINE: Item = {
+  href: "/dashboard/offline",
+  label: "Offline videos",
+  icon: icon(
+    <>
+      <rect x="2.8" y="4" width="14.4" height="9.6" rx="1.8" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M1.8 16h16.4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </>,
+  ),
+};
+/** Before Cloudflare is connected: offline videos, and the way back to setup. */
+const SETUP: Item = {
+  href: "/onboarding",
+  label: "Finish setup",
+  icon: icon(<path d="M5 10.5l3.2 3.2L15 6.8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />),
+};
+
 const library: Item[] = [
   {
     href: "/dashboard",
@@ -41,6 +58,7 @@ const library: Item[] = [
     label: "Watch later",
     icon: icon(<path d="M6 3.5h8a1 1 0 0 1 1 1v12l-5-3.2-5 3.2v-12a1 1 0 0 1 1-1z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />),
   },
+  OFFLINE,
 ];
 
 const workspace: Item[] = [
@@ -121,8 +139,16 @@ function NavLink({ item, pathname, compact = false }: { item: Item; pathname: st
   );
 }
 
-export function SidebarNav({ member = false }: { member?: boolean }) {
+export function SidebarNav({ member = false, limited = false }: { member?: boolean; limited?: boolean }) {
   const pathname = usePathname();
+  if (limited)
+    return (
+      <nav aria-label="Dashboard" className="space-y-0.5">
+        {[OFFLINE, SETUP].map((item) => (
+          <NavLink key={item.href} item={item} pathname={pathname} />
+        ))}
+      </nav>
+    );
   return (
     <nav aria-label="Dashboard" className="space-y-6">
       <div className="space-y-0.5">
@@ -142,7 +168,7 @@ export function SidebarNav({ member = false }: { member?: boolean }) {
   );
 }
 
-export function MobileNav({ member = false }: { member?: boolean }) {
+export function MobileNav({ member = false, limited = false }: { member?: boolean; limited?: boolean }) {
   const pathname = usePathname();
   const ref = useRef<HTMLElement>(null);
   // Keep the current page's tab in view when it sits past the edge of the screen.
@@ -151,7 +177,7 @@ export function MobileNav({ member = false }: { member?: boolean }) {
   }, [pathname]);
   return (
     <nav ref={ref} aria-label="Dashboard" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
-      {[...library, ...workspaceItems(member)].map((item) => (
+      {(limited ? [OFFLINE, SETUP] : [...library, ...workspaceItems(member)]).map((item) => (
         <NavLink key={item.href} item={item} pathname={pathname} compact />
       ))}
     </nav>

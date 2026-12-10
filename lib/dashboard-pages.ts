@@ -4,6 +4,7 @@ export const pages = {
   library: { title: "My library", description: "All your recordings, stored in your own Cloudflare." },
   recent: { title: "Recent", description: "The last 25 videos you watched, newest first." },
   watchLater: { title: "Watch later", description: "Videos you saved to come back to." },
+  offline: { title: "Offline videos", description: "Studio recordings kept in this browser. No Cloudflare needed." },
   team: { title: "Manage team", description: "Invite people to record into your shared library." },
   billing: { title: "Billing", description: "Your plan, receipts and updates." },
   profile: { title: "Profile", description: "The photo viewers see when you record without your camera." },

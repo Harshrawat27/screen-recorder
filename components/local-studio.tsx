@@ -138,3 +138,18 @@ export function LocalStudioGrid({ items, ext, onDelete }: { items: LocalStudio[]
     </div>
   );
 }
+
+/** The Offline videos page: this browser's Studio recordings, or a note when there are none. */
+export function OfflineVideos() {
+  const { items, ext, remove } = useLocalStudio(true);
+  // The extension answers within a moment; no answer means it isn't in this browser.
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => setWaited(true), 2500);
+    return () => window.clearTimeout(id);
+  }, []);
+  if (items === null)
+    return <p className='text-muted'>{waited ? 'Open this page in Chrome with the Showthrough extension to see your offline videos.' : 'Looking for offline videos…'}</p>;
+  if (!items.length) return <p className='text-muted'>No offline videos in this browser yet. Record in Studio mode and they appear here.</p>;
+  return <LocalStudioGrid items={items} ext={ext} onDelete={remove} />;
+}
