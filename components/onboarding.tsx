@@ -45,6 +45,9 @@ function Point({ title, children }: { title: string; children: React.ReactNode }
 }
 
 /** The welcome picture: your recordings going into your own Cloudflare, not ours. */
+// Off while recording the walkthrough videos: the right side stays empty. Set back to true after.
+const SHOW_PICTURES = false;
+
 // A loop that plays out what happens after setup: you record, the video uploads on its own and lands
 // in your Cloudflare, and the storage counter ticks up. Nothing here is something you make yourself.
 const DEMO_FILES = [
@@ -443,7 +446,7 @@ export function Onboarding({
           </div>
         </section>
         <aside className="flex items-center justify-center border-t border-line bg-sunken px-5 py-10 sm:px-12 lg:border-t-0 lg:border-l">
-          <div className="w-full max-w-[640px]">{picture}</div>
+          <div className="w-full max-w-[640px]">{SHOW_PICTURES && picture}</div>
         </aside>
       </main>
     </div>
