@@ -55,16 +55,16 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-[22px] border border-line bg-surface p-6 text-text shadow-pop outline-none transition-[opacity,scale] duration-150 ease-out data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0 sm:p-7",
+          // Never taller than the window: the content scrolls inside it while the close button stays put.
+          "fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[22px] border border-line bg-surface text-text shadow-pop outline-none transition-[opacity,scale] duration-150 ease-out data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0",
           className,
         )}
         {...props}
       >
-        {children}
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
-            className="absolute right-4 top-4 grid size-8 place-items-center rounded-full text-muted outline-none transition-colors hover:bg-sunken hover:text-text focus-visible:ring-2 focus-visible:ring-text/20"
+            className="absolute right-4 top-4 grid size-8 place-items-center rounded-full bg-surface text-muted outline-none transition-colors hover:bg-sunken hover:text-text focus-visible:ring-2 focus-visible:ring-text/20"
           >
             <svg viewBox="0 0 16 16" fill="none" aria-hidden className="size-4">
               <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
@@ -72,6 +72,8 @@ function DialogContent({
             <span className="sr-only">Close</span>
           </DialogPrimitive.Close>
         )}
+        {/* After the close button, so a tall popup opens at its top (focus goes to the first button). */}
+        <div className="min-h-0 overflow-y-auto overscroll-contain p-6 sm:p-7">{children}</div>
       </DialogPrimitive.Popup>
     </DialogPortal>
   );
