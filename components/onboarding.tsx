@@ -402,6 +402,15 @@ export function Onboarding({
           </div>
         )}
         <div className={`flex items-center gap-3 text-sm ${step === "waiting-admin" ? "ml-auto" : "ml-auto sm:ml-6"}`}>
+          {/* Offline videos need no Cloudflare, so they're open from every step. */}
+          <Link href="/dashboard/offline" className={buttonClass("secondary", "sm")}>
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden className="size-4">
+              <rect x="2.8" y="4" width="14.4" height="9.6" rx="1.8" stroke="currentColor" strokeWidth="1.6" />
+              <path d="M1.8 16h16.4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+            </svg>
+            <span className="hidden sm:inline">Access offline videos</span>
+            <span className="sm:hidden">Offline videos</span>
+          </Link>
           <span className="hidden max-w-[200px] truncate text-muted md:inline" title={user.email}>
             {user.email}
           </span>
@@ -420,14 +429,6 @@ export function Onboarding({
       <main className="grid flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <section className="flex flex-col justify-center px-5 py-10 sm:px-12 lg:px-16 xl:px-24">
           <div className="max-w-[520px]">
-            {/* Offline videos need no Cloudflare, so they're open from every step. */}
-            <Link href="/dashboard/offline" className={buttonClass("secondary", "sm", "mb-8")}>
-              <svg viewBox="0 0 20 20" fill="none" aria-hidden className="size-4">
-                <rect x="2.8" y="4" width="14.4" height="9.6" rx="1.8" stroke="currentColor" strokeWidth="1.6" />
-                <path d="M1.8 16h16.4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-              </svg>
-              Access offline videos
-            </Link>
             {!member && step !== "waiting-admin" && <p className="text-sm font-semibold text-brand">Step {current}</p>}
             <h1 className="mt-2 text-[34px] leading-[1.08] sm:text-[42px]" style={{ letterSpacing: "-0.02em" }}>
               {title}
