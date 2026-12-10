@@ -154,6 +154,8 @@ export function Onboarding({
 }) {
   const router = useRouter();
   const [step, setStep] = useState<Step>(start);
+  // The steps that have a how-to video on the right.
+  const hasVideo = step === "account" || step === "connect" || step === "extension";
   const [opened, setOpened] = useState<Record<string, boolean>>({});
   const [skipping, setSkipping] = useState(false);
   const [switching, setSwitching] = useState(false);
@@ -363,7 +365,13 @@ export function Onboarding({
         </a>
       </>
     );
-    picture = <Shot src="record-panel" ratio="1600 / 872" alt="The Showthrough recording panel in Chrome" />;
+    picture = (
+      <GuideVideo
+        src="https://assets.showthrough.com/step-5.mp4"
+        gif="https://assets.showthrough.com/step-5.gif"
+        label="Play the video: connecting the Chrome extension"
+      />
+    );
   } else {
     title = `Waiting for ${member?.admin ?? "your admin"}`;
     body = (
@@ -460,16 +468,17 @@ export function Onboarding({
                   {skipping ? "One moment…" : "Not using Chrome? Skip for now"}
                 </button>
               )}
-              {(step === "account" || step === "r2" || step === "connect") && (
-                <Link href="/guide" {...external} className="text-muted underline-offset-2 hover:text-text hover:underline">
-                  Stuck? See the setup guide
-                </Link>
+              {hasVideo && (
+                <span className="text-muted">
+                  Stuck? Watch the video <span aria-hidden className="lg:hidden">👇</span>
+                  <span aria-hidden className="hidden lg:inline">👉</span>
+                </span>
               )}
             </div>
           </div>
         </section>
         <aside className="flex items-center justify-center border-t border-line bg-sunken px-5 py-10 sm:px-12 lg:border-t-0 lg:border-l">
-          <div className="w-full max-w-[640px]">{(SHOW_PICTURES || step === "account" || step === "connect") && picture}</div>
+          <div className="w-full max-w-[640px]">{(SHOW_PICTURES || hasVideo) && picture}</div>
         </aside>
       </main>
     </div>
