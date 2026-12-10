@@ -1,5 +1,5 @@
 // Draws one moment of a Studio video: the background, the screen (zoomed, with rounded corners
-// and a shadow), the smooth cursor, the camera and, on the free plan, "Created using Showthrough".
+// and a shadow), the smooth cursor, the camera and, on the free plan, a small Showthrough mark.
 // The same drawing is used for the editor's preview and for the exported video.
 
 import { type BlurArea, type CameraLayout, type CameraTransition, type Edits, type Input, baseLayout } from "@/lib/studio/project";
@@ -255,7 +255,6 @@ export function drawFrame(ctx: Ctx, W: number, H: number, edits: Edits, input: I
   ctx.restore(); // the zoom
 
   // The camera: where its layout puts it at this moment (moving between layouts as set).
-  let cameraCorner: string | null = null;
   if (edits.camera.show && frame.camera && frame.cameraW && frame.cameraH) {
     let draws = cameraAt(edits, frame.t, W, H, unit);
     // Zoomed in: the camera gets a bit smaller (toward its corner), so the screen has more room.
@@ -269,40 +268,60 @@ export function drawFrame(ctx: Ctx, W: number, H: number, edits: Edits, input: I
       });
     }
     for (const d of draws) drawCamera(ctx, d, edits, frame, unit);
-    cameraCorner = draws.length ? draws[draws.length - 1].corner : null;
   }
 
   // Texts, over everything but the badge.
   if (edits.texts?.length) drawTexts(ctx, W, H, edits.texts, frame.t);
 
-  // Free plan: who made it, small, in the bottom corner of the recording itself (not on the
-  // padding, which could simply be cropped off). Bottom left when the camera is bottom right.
-  if (watermark) {
-    const font = 16 * unit;
-    const margin = 12 * unit;
-    ctx.save();
-    ctx.beginPath();
-    ctx.roundRect(rect.x, rect.y, rect.w, rect.h, radius);
-    ctx.clip();
-    ctx.font = `600 ${font}px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif`;
-    ctx.textBaseline = "bottom";
-    const text = "Created using Showthrough";
-    const width = ctx.measureText(text).width;
-    const padX = 10 * unit;
-    const padY = 6 * unit;
-    const pillW = width + padX * 2;
-    const pillH = font + padY * 2;
-    const left = cameraCorner === "br";
-    const x = left ? rect.x + margin : rect.x + rect.w - margin - pillW;
-    const y = rect.y + rect.h - margin - pillH;
-    ctx.fillStyle = "rgba(0,0,0,0.5)";
-    roundRect(ctx, x, y, pillW, pillH, pillH / 2);
-    ctx.fill();
-    ctx.fillStyle = "#fff";
-    ctx.textAlign = "left";
-    ctx.fillText(text, x + padX, y + pillH - padY + font * 0.08);
-    ctx.restore();
-  }
+  // Free plan: a small Showthrough mark in the very bottom-right corner of the picture, like a
+  // channel's mark on TV: the logo and the name in white, with a soft shadow so it reads on
+  // any background.
+  if (watermark) drawMark(ctx, W, H, unit);
+}
+
+function drawMark(ctx: Ctx, W: number, H: number, unit: number) {
+  const edge = 10 * unit;
+  const logo = 28 * unit;
+  const font = 18 * unit;
+  const gap = 7 * unit;
+  ctx.save();
+  ctx.font = `650 ${font}px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif`;
+  const name = "Showthrough";
+  const textW = ctx.measureText(name).width;
+  const x = W - edge - textW - gap - logo;
+  const y = H - edge - logo;
+  ctx.globalAlpha = 0.92;
+  ctx.shadowColor = "rgba(0,0,0,0.45)";
+  ctx.shadowBlur = 8 * unit;
+  ctx.shadowOffsetY = 1 * unit;
+  // The logo: an orange rounded square with a white dot in a soft ring.
+  ctx.fillStyle = "#F35733";
+  roundRect(ctx, x, y, logo, logo, logo * 0.25);
+  ctx.fill();
+  ctx.shadowColor = "transparent";
+  // A thin white edge, so it stands out on an orange or busy background too.
+  ctx.strokeStyle = "rgba(255,255,255,0.9)";
+  ctx.lineWidth = 1.6 * unit;
+  roundRect(ctx, x, y, logo, logo, logo * 0.25);
+  ctx.stroke();
+  const cx = x + logo / 2;
+  const cy = y + logo / 2;
+  ctx.fillStyle = "rgba(255,255,255,0.28)";
+  ctx.beginPath();
+  ctx.arc(cx, cy, logo * 0.305, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#fff";
+  ctx.beginPath();
+  ctx.arc(cx, cy, logo * 0.235, 0, Math.PI * 2);
+  ctx.fill();
+  // The name, beside it.
+  ctx.shadowColor = "rgba(0,0,0,0.55)";
+  ctx.shadowBlur = 6 * unit;
+  ctx.fillStyle = "#fff";
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "left";
+  ctx.fillText(name, x + logo + gap, cy + font * 0.04);
+  ctx.restore();
 }
 
 // ---- The camera -------------------------------------------------------------------------------

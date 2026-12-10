@@ -614,7 +614,7 @@ export function StudioEditor({
   initialTitle,
 }: {
   source: StudioSource;
-  /** Free plan: "Created using Showthrough" on the finished video. */
+  /** Free plan: a small Showthrough mark on the finished video. */
   watermark: boolean;
   backHref?: string;
   initialTitle?: string;
@@ -1856,7 +1856,7 @@ export function StudioEditor({
 
           {watermark && (
             <p className="border-t border-line px-5 py-4 text-[12px] leading-relaxed text-muted">
-              Free plan videos show “Created using Showthrough”.{" "}
+              Free plan videos show a small Showthrough mark.{" "}
               <Link href="/pricing" className="font-semibold text-text underline underline-offset-2">
                 Remove it
               </Link>

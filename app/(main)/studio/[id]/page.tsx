@@ -22,7 +22,7 @@ export default async function StudioPage({
   if (!STUDIO_ID.test(id)) notFound();
   const { user } = await requireSession();
   const team = await getTeamContext(user);
-  // The paid plan has no "Created using Showthrough" on the video.
+  // The paid plan has no Showthrough mark on the video.
   const paid = (await ownerFeatures(team.ownerId)).editor;
   return <StudioEditor source={{ kind: "local", id, extensionId: ext && /^[a-p]{32}$/.test(ext) ? ext : null }} watermark={!paid} />;
 }
