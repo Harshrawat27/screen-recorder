@@ -4,6 +4,7 @@
 
 import { type CameraLayout, type CameraTransition, type Edits, type Input, baseLayout } from "@/lib/studio/project";
 import { backgroundBitmap } from "@/lib/studio/backgrounds";
+import { drawTexts } from "@/lib/studio/text";
 
 export const BACKGROUNDS: { name: string; stops: string[]; angle: number }[] = [
   { name: "Sunset", stops: ["#ff7a59", "#f35733", "#b8326a"], angle: 135 },
@@ -210,6 +211,9 @@ export function drawFrame(ctx: Ctx, W: number, H: number, edits: Edits, input: I
     for (const d of draws) drawCamera(ctx, d, edits, frame, unit);
     cameraCorner = draws.length ? draws[draws.length - 1].corner : null;
   }
+
+  // Texts, over everything but the badge.
+  if (edits.texts?.length) drawTexts(ctx, W, H, edits.texts, frame.t);
 
   // Free plan: who made it, small, in the bottom corner of the recording itself (not on the
   // padding, which could simply be cropped off). Bottom left when the camera is bottom right.

@@ -9,6 +9,7 @@ import type { StreamTargetChunk } from "mediabunny";
 import { IMMUTABLE, PLAYLIST_TYPE, Uploader, type Grant } from "@/lib/upload-video";
 import { type CloudStudio, type CursorFixes, type Edits, type Input, type StudioRecording, aspectRatio, buildPaths, keptLength, keptRanges, pathAt, sourceTime } from "@/lib/studio/project";
 import { drawFrame } from "@/lib/studio/render";
+import { loadTextFonts } from "@/lib/studio/text";
 
 export type Step = "preparing" | "rendering" | "uploading" | "sources" | "finishing";
 export type Sounds = { voice: AudioBuffer | null; sound: AudioBuffer | null; sampleRate: number };
@@ -131,6 +132,7 @@ async function renderFrames({
   const { fps } = OUTPUT;
   // A picture background must be ready before the first frame is drawn.
   if (edits.background.kind === "image") await loadBackground(edits.background.image);
+  await loadTextFonts(edits.texts);
   const keep = keptRanges(edits);
   const total = keptLength(keep);
   const frames = Math.max(1, Math.round(total * fps));
@@ -186,6 +188,7 @@ async function renderFrames({
 export async function stillJpeg(recording: StudioRecording, input: Input, edits: Edits, watermark: boolean, at: number, width: number, fixes?: CursorFixes | null): Promise<Uint8Array<ArrayBuffer>> {
   const mb = await mediabunny();
   if (edits.background.kind === "image") await loadBackground(edits.background.image);
+  await loadTextFonts(edits.texts);
   const ratio = aspectRatio(edits);
   const height = Math.round(width / ratio / 2) * 2;
   const canvas = new OffscreenCanvas(width, height);

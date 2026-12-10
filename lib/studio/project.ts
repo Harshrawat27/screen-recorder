@@ -40,6 +40,42 @@ export type CameraShape = "circle" | "rounded" | "squircle" | "square";
 export type CameraLayout = Corner | "bl-lg" | "br-lg" | "tl-lg" | "tr-lg" | "full" | "hidden";
 export type CameraTransition = "smooth" | "ease" | "quart" | "spring" | "fade" | "cut";
 /** From `t` (seconds of the recording) the camera goes to `layout`, moving for `duration`. */
+/** How a text comes in (or goes out): from a side, fading, popping, sharpening, or typed. */
+export type TextAnim = "none" | "fade" | "left" | "right" | "top" | "bottom" | "pop" | "blur" | "type";
+export const TEXT_ANIMS: { value: TextAnim; label: string }[] = [
+  { value: "none", label: "None" },
+  { value: "fade", label: "Fade" },
+  { value: "pop", label: "Pop" },
+  { value: "left", label: "Left" },
+  { value: "right", label: "Right" },
+  { value: "top", label: "Top" },
+  { value: "bottom", label: "Bottom" },
+  { value: "blur", label: "Blur" },
+  { value: "type", label: "Type" },
+];
+/** A text on the video, shown from `start` to `end` (seconds of the recording). */
+export type TextLayer = {
+  id: number;
+  start: number;
+  end: number;
+  text: string;
+  /** Its centre, as a share of the picture's width and height. */
+  x: number;
+  y: number;
+  font: string;
+  weight: number;
+  /** Height of a line, as a share of the picture's height. */
+  size: number;
+  color: string;
+  align: "left" | "center" | "right";
+  italic?: boolean;
+  background?: { on: boolean; color: string };
+  shadow?: boolean;
+  in: TextAnim;
+  out: TextAnim;
+  /** Seconds each animation takes. */
+  animDuration: number;
+};
 export type CameraChange = { id: number; t: number; layout: CameraLayout; transition: CameraTransition; duration: number };
 
 export const CAMERA_LAYOUTS: { value: CameraLayout; label: string }[] = [
@@ -74,6 +110,8 @@ export type Edits = {
   cursor: { show: boolean; size: number; smooth: number; clicks: boolean; shadow?: boolean };
   /** How far the noted spots are from the cursor in the picture (found once, by lining them up). */
   offset?: { x: number; y: number; t?: number } | null;
+  /** Texts over the video (titles, captions, callouts). */
+  texts?: TextLayer[];
   camera: {
     show: boolean;
     /** Where the small camera sits (older saves); `layout` takes over when set. */

@@ -7,6 +7,7 @@ import { buttonClass } from "@/components/ui";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PartBar, Waveform } from "@/components/video-editor";
 import "./studio-editor.css";
+import { TEXT_FONTS, fontOf, loadTextFonts, textBox } from "@/lib/studio/text";
 import { type Size, type Sounds, type Step, OUTPUT, decodeSounds, exportMp4, exportToCloud, sizesFor } from "@/lib/studio/export";
 import {
   type Corner,
@@ -19,6 +20,9 @@ import {
   type CameraChange,
   type CameraLayout,
   type CameraTransition,
+  type TextAnim,
+  type TextLayer,
+  TEXT_ANIMS,
   aspectRatio,
   baseLayout,
   autoZooms,
@@ -364,6 +368,135 @@ function EaseCurve({ kind }: { kind: CameraTransition }) {
   );
 }
 
+// ---- Text settings ----
+const WEIGHT_NAMES: Record<number, string> = { 400: "Regular", 500: "Medium", 600: "Semibold", 700: "Bold", 800: "Black" };
+const TEXT_COLORS = ["#ffffff", "#18181b", "#f35733", "#facc15", "#22c55e", "#3b82f6", "#a855f7", "#ec4899"];
+
+function ColorRow({ value, onChange, label }: { value: string; onChange: (c: string) => void; label: string }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label={label}>
+      {TEXT_COLORS.map((c) => (
+        <button
+          key={c}
+          type="button"
+          aria-label={c}
+          onClick={() => onChange(c)}
+          className={`size-7 rounded-full ${value.toLowerCase() === c ? "ring-2 ring-text ring-offset-2 ring-offset-canvas" : "ring-1 ring-black/10"}`}
+          style={{ background: c }}
+        />
+      ))}
+      <span className="relative size-7 overflow-hidden rounded-full ring-1 ring-black/10" style={{ background: "conic-gradient(red, yellow, lime, cyan, blue, magenta, red)" }}>
+        <input type="color" aria-label="Pick any color" value={value} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 size-full cursor-pointer opacity-0" />
+      </span>
+    </div>
+  );
+}
+
+function AnimGrid({ value, onChange, label }: { value: TextAnim; onChange: (a: TextAnim) => void; label: string }) {
+  return (
+    <div>
+      <span className="text-[13px] text-muted">{label}</span>
+      <div role="radiogroup" aria-label={label} className="mt-2 grid grid-cols-3 gap-1 rounded-[11px] bg-sunken p-1">
+        {TEXT_ANIMS.map((a) => (
+          <button
+            key={a.value}
+            type="button"
+            role="radio"
+            aria-checked={value === a.value}
+            onClick={() => onChange(a.value)}
+            className={`h-8 rounded-[8px] text-[12px] font-semibold transition-colors ${value === a.value ? "bg-surface text-text shadow-sm ring-1 ring-line" : "text-muted hover:text-text"}`}
+          >
+            {a.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const selectClass = "h-9 w-full rounded-[10px] border border-line bg-surface px-2.5 text-[14px] outline-none focus-visible:ring-2 focus-visible:ring-text";
+
+function TextSettings({ layer, onChange }: { layer: TextLayer; onChange: (patch: Partial<TextLayer>) => void }) {
+  const font = fontOf(layer.font);
+  return (
+    <>
+      <Group title="Text">
+        <textarea
+          value={layer.text}
+          onChange={(e) => onChange({ text: e.target.value })}
+          rows={3}
+          aria-label="Text"
+          className="w-full resize-y rounded-[10px] border border-line bg-surface px-3 py-2 text-[14px] leading-snug outline-none focus-visible:ring-2 focus-visible:ring-text"
+        />
+      </Group>
+      <Group title="Font">
+        <select
+          aria-label="Font"
+          value={layer.font}
+          onChange={(e) => {
+            const f = fontOf(e.target.value);
+            // Keep the weight if the new font has it, else the closest one it has.
+            const weight = f.weights.includes(layer.weight) ? layer.weight : f.weights.reduce((a, b) => (Math.abs(b - layer.weight) < Math.abs(a - layer.weight) ? b : a));
+            onChange({ font: f.name, weight });
+          }}
+          className={selectClass}
+        >
+          {TEXT_FONTS.map((f) => (
+            <option key={f.name} value={f.name}>
+              {f.name}
+            </option>
+          ))}
+        </select>
+        <select aria-label="Weight" value={layer.weight} onChange={(e) => onChange({ weight: Number(e.target.value) })} className={selectClass} disabled={font.weights.length < 2}>
+          {font.weights.map((w) => (
+            <option key={w} value={w}>
+              {WEIGHT_NAMES[w] ?? w}
+            </option>
+          ))}
+        </select>
+        <Slider label="Size" value={layer.size} min={0.025} max={0.2} step={0.005} format={(v) => `${Math.round(v * 1000) / 10}%`} onChange={(v) => onChange({ size: v })} />
+        <Segmented
+          label="Align"
+          value={layer.align}
+          options={[
+            { value: "left", label: "Left" },
+            { value: "center", label: "Center" },
+            { value: "right", label: "Right" },
+          ]}
+          onChange={(align) => onChange({ align })}
+        />
+        <Toggle label="Italic" on={Boolean(layer.italic)} onChange={(italic) => onChange({ italic })} />
+      </Group>
+      <Group title="Color">
+        <ColorRow label="Text color" value={layer.color} onChange={(color) => onChange({ color })} />
+      </Group>
+      <Group title="Style">
+        <Toggle label="Shadow" on={Boolean(layer.shadow)} onChange={(shadow) => onChange({ shadow })} />
+        <Toggle label="Background" on={Boolean(layer.background?.on)} onChange={(on) => onChange({ background: { color: "#18181b", ...layer.background, on } })} />
+        {layer.background?.on && <ColorRow label="Background color" value={layer.background.color} onChange={(color) => onChange({ background: { on: true, color } })} />}
+      </Group>
+      <Group title="Animation">
+        <AnimGrid label="Comes in" value={layer.in} onChange={(a) => onChange({ in: a })} />
+        <AnimGrid label="Goes out" value={layer.out} onChange={(a) => onChange({ out: a })} />
+        <Slider label="Speed" value={layer.animDuration} min={0.15} max={1.5} step={0.05} format={(v) => `${v.toFixed(2)} s`} onChange={(v) => onChange({ animDuration: v })} />
+      </Group>
+      <Group title="Position">
+        <Segmented
+          label="Position"
+          value={layer.x === 0.5 && [0.16, 0.5, 0.84].includes(layer.y) ? (layer.y === 0.16 ? "top" : layer.y === 0.5 ? "middle" : "bottom") : ("" as "top")}
+          options={[
+            { value: "top", label: "Top" },
+            { value: "middle", label: "Middle" },
+            { value: "bottom", label: "Bottom" },
+          ]}
+          onChange={(p) => onChange({ x: 0.5, y: p === "top" ? 0.16 : p === "middle" ? 0.5 : 0.84 })}
+        />
+        <p className="text-[12px] text-muted">Or drag it on the preview.</p>
+      </Group>
+    </>
+  );
+}
+
 function Group({ title, children, aside }: { title: string; children: React.ReactNode; aside?: React.ReactNode }) {
   return (
     <section className="space-y-3.5 border-t border-line px-5 py-5 first:border-t-0">
@@ -404,6 +537,8 @@ const ICONS = {
     </>,
   ),
   sound: icon(<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2" />),
+  text: icon(<path d="M5 6V5h14v1M12 5v14M9 19h6" />),
+  addText: icon(<path d="M5 6V5h14v1M12 5v14M9 19h6" />, 16),
   play: icon(<path d="M8 5.5v13l10.5-6.5z" fill="currentColor" />, 18),
   pause: icon(
     <>
@@ -446,12 +581,13 @@ const ICONS = {
   ),
   follow: icon(<path d="M5 3.5l13 6.2-5.6 1.8 3.6 6.6-2.6 1.4-3.6-6.6L5.5 16.9z" />, 16),
 };
-type Panel = "background" | "zoom" | "cursor" | "camera" | "sound";
+type Panel = "background" | "zoom" | "cursor" | "camera" | "text" | "sound";
 const PANELS: { key: Panel; label: string }[] = [
   { key: "background", label: "Frame" },
   { key: "zoom", label: "Zoom" },
   { key: "cursor", label: "Cursor" },
   { key: "camera", label: "Camera" },
+  { key: "text", label: "Text" },
   { key: "sound", label: "Sound" },
 ];
 
@@ -487,7 +623,7 @@ export function StudioEditor({
   const [title, setTitle] = useState(initialTitle ?? "");
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [picked, setPicked] = useState<{ kind: "zoom" | "cut" | "camera"; id: number } | null>(null);
+  const [picked, setPicked] = useState<{ kind: "zoom" | "cut" | "camera" | "text"; id: number } | null>(null);
   const [placing, setPlacing] = useState(false);
   const [panel, setPanel] = useState<Panel>("background");
   const [job, setJob] = useState<{ kind: "download" | "cloud"; step: Step; progress: number; error?: string; url?: string } | null>(null);
@@ -997,18 +1133,106 @@ export function StudioEditor({
     change((e) => ({ ...e, zooms: [...e.zooms, { id, start: s, end: Math.min(duration, s + NEW_PART), level: 1.8, auto: false, x: null, y: null }] }));
     setPicked({ kind: "zoom", id });
   };
+  const addText = () => {
+    if (!edits) return;
+    const start = Math.min(time, Math.max(0, duration - NEW_PART));
+    const id = nextId.current++;
+    const last = (edits.texts ?? []).at(-1);
+    // A new text takes the look of the last one, so a series of captions stays consistent.
+    const layer: TextLayer = {
+      id,
+      start,
+      end: Math.min(duration, start + NEW_PART),
+      text: "Your text",
+      x: 0.5,
+      y: 0.16,
+      font: last?.font ?? "Inter",
+      weight: last?.weight ?? 700,
+      size: last?.size ?? 0.07,
+      color: last?.color ?? "#ffffff",
+      align: last?.align ?? "center",
+      italic: last?.italic,
+      background: last?.background,
+      shadow: last?.shadow ?? true,
+      in: last?.in ?? "bottom",
+      out: last?.out ?? "fade",
+      animDuration: last?.animDuration ?? 0.5,
+    };
+    change((e) => ({ ...e, texts: [...(e.texts ?? []), layer] }));
+    setPicked({ kind: "text", id });
+    setPanel("text");
+  };
+  const setText = (id: number, patch: Partial<TextLayer>) => change((e) => ({ ...e, texts: (e.texts ?? []).map((l) => (l.id === id ? { ...l, ...patch } : l)) }));
   const removePicked = useCallback(() => {
     if (!picked) return;
     change((e) =>
       picked.kind === "zoom"
         ? { ...e, zooms: e.zooms.filter((z) => z.id !== picked.id) }
-        : picked.kind === "camera"
+        : picked.kind === "text"
+          ? { ...e, texts: (e.texts ?? []).filter((l) => l.id !== picked.id) }
+          : picked.kind === "camera"
           ? { ...e, camera: { ...e.camera, changes: (e.camera.changes ?? []).filter((c) => c.id !== picked.id) } }
           : { ...e, cuts: e.cuts.filter((c) => c.id !== picked.id) },
     );
     setPicked(null);
   }, [picked, change]);
   const zoomPicked = picked?.kind === "zoom" ? (edits?.zooms.find((z) => z.id === picked.id) ?? null) : null;
+  const texts = useMemo(() => edits?.texts ?? [], [edits?.texts]);
+  const textPicked = picked?.kind === "text" ? (texts.find((l) => l.id === picked.id) ?? null) : null;
+  // Fonts load when first used; the preview redraws once they're in.
+  const fontKey = texts.map((l) => `${l.font}:${l.weight}`).join("|");
+  useEffect(() => {
+    if (!fontKey) return;
+    let cancelled = false;
+    loadTextFonts(edits?.texts).then(() => !cancelled && setPictureTick((n) => n + 1));
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fontKey]);
+  /** The picked text's box on the preview, in CSS pixels (while it's on screen). */
+  const textOutline = (() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    if (!textPicked || !canvas || !ctx || time < textPicked.start || time > textPicked.end) return null;
+    const b = textBox(ctx, canvas.width, canvas.height, textPicked);
+    const k = preview.css / canvas.width;
+    return { left: b.x * k, top: b.y * k, width: b.w * k, height: b.h * k };
+  })();
+  // Texts on the preview: press one to pick it, drag to move it (snaps to the middle).
+  const onPreviewDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (placing) return;
+    const canvas = e.currentTarget;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const r = canvas.getBoundingClientRect();
+    const px = ((e.clientX - r.left) / r.width) * canvas.width;
+    const py = ((e.clientY - r.top) / r.height) * canvas.height;
+    const hit = [...texts].reverse().find((l) => {
+      if (time < l.start || time > l.end) return false;
+      const b = textBox(ctx, canvas.width, canvas.height, l);
+      return px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h;
+    });
+    if (!hit) return;
+    setPicked({ kind: "text", id: hit.id });
+    setPanel("text");
+    canvas.setPointerCapture(e.pointerId);
+    const grabX = e.clientX;
+    const grabY = e.clientY;
+    const from = { x: hit.x, y: hit.y };
+    const move = (ev: PointerEvent) => {
+      let x = Math.min(1, Math.max(0, from.x + (ev.clientX - grabX) / r.width));
+      const y = Math.min(1, Math.max(0, from.y + (ev.clientY - grabY) / r.height));
+      if (Math.abs(x - 0.5) < 0.015) x = 0.5;
+      setText(hit.id, { x, y });
+    };
+    const up = () => {
+      canvas.removeEventListener("pointermove", move);
+      canvas.removeEventListener("pointerup", up);
+    };
+    canvas.addEventListener("pointermove", move);
+    canvas.addEventListener("pointerup", up);
+  };
 
   // ---- Camera layouts over time ----
   // The change in effect at the playhead (the picked one, if a camera change is picked).
@@ -1480,6 +1704,32 @@ export function StudioEditor({
               </Group>
             ))}
 
+          {panel === "text" &&
+            (textPicked ? (
+              <TextSettings layer={textPicked} onChange={(patch) => setText(textPicked.id, patch)} />
+            ) : (
+              <Group title="Texts">
+                <button type="button" onClick={addText} className={buttonClass("secondary", "md", "w-full")}>
+                  {ICONS.addText}
+                  Add text
+                </button>
+                {texts.map((l) => (
+                  <button
+                    key={l.id}
+                    type="button"
+                    onClick={() => {
+                      setPicked({ kind: "text", id: l.id });
+                      seek(l.start + 0.01);
+                    }}
+                    className="flex w-full items-center justify-between gap-3 rounded-[10px] border border-line px-3 py-2 text-left text-[14px] hover:bg-sunken"
+                  >
+                    <span className="truncate">{l.text.split("\n")[0] || "Text"}</span>
+                    <span className="shrink-0 font-mono text-[12px] tabular-nums text-muted">{clock(l.start)}</span>
+                  </button>
+                ))}
+              </Group>
+            ))}
+
           {panel === "sound" && (
             <Group title="Tracks">
               <Toggle label="Voice" on={edits.sound.voice} disabled={!sounds?.voice} onChange={(v) => change((e) => ({ ...e, sound: { ...e.sound, voice: v } }))} />
@@ -1501,15 +1751,25 @@ export function StudioEditor({
         <div className="flex min-w-0 flex-1 flex-col bg-sunken/60">
           <div ref={stageRef} className="relative grid min-h-0 flex-1 place-items-center p-6">
             <div className="flex flex-col items-center">
+              <div className="relative">
               <canvas
                 ref={canvasRef}
                 width={preview.width}
                 height={preview.height}
                 onClick={onPreviewClick}
+                onPointerDown={onPreviewDown}
                 className={`rounded-[10px] shadow-[0_1px_2px_rgba(0,0,0,.06),0_12px_32px_-12px_rgba(0,0,0,.25)] ${placing ? "cursor-crosshair" : ""}`}
                 style={{ width: preview.css, height: Math.round(preview.css / ratio) }}
                 data-testid="studio-preview"
               />
+              {textOutline && (
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute rounded-[4px] outline outline-2 outline-offset-4 outline-[#ec4899]"
+                  style={textOutline}
+                />
+              )}
+              </div>
               {/* Transport */}
               <div className="mt-3 flex items-center gap-1 rounded-full border border-line bg-surface px-2 py-1 shadow-sm">
                 <button type="button" onClick={() => seek(edits.trim.start)} aria-label="To the start" className="grid size-8 place-items-center rounded-full text-muted hover:bg-sunken hover:text-text">
@@ -1552,6 +1812,10 @@ export function StudioEditor({
             {ICONS.cut}
             Cut
           </button>
+          <button type="button" onClick={addText} className={buttonClass("secondary", "sm")}>
+            {ICONS.addText}
+            Text
+          </button>
           <span className="mx-1.5 h-5 w-px bg-line" />
           <button type="button" onClick={removePicked} disabled={!picked} aria-label="Delete" title="Delete" className="grid size-9 place-items-center rounded-control text-muted hover:bg-sunken hover:text-text disabled:opacity-30">
             {ICONS.trash}
@@ -1593,6 +1857,7 @@ export function StudioEditor({
             <div className="mt-1.5 flex h-9 items-center gap-1.5"><span className="text-[#7c3aed]">{icon(<><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></>, 15)}</span> Zoom</div>
             <div className="mt-1.5 flex h-9 items-center gap-1.5"><span className="text-[#dc2626]">{icon(<><circle cx="6" cy="7" r="2.5" /><circle cx="6" cy="17" r="2.5" /><path d="M8.2 8.3L19 17M8.2 15.7L19 7" /></>, 15)}</span> Cuts</div>
             {hasCamera && <div className="mt-1.5 flex h-9 items-center gap-1.5"><span className="text-[#14b8a6]">{icon(<><circle cx="12" cy="9" r="3.4" /><path d="M5.5 19c1.1-3 3.6-4.6 6.5-4.6s5.4 1.6 6.5 4.6" /></>, 15)}</span> Camera</div>}
+            <div className="mt-1.5 flex h-9 items-center gap-1.5"><span className="text-[#ec4899]">{icon(<path d="M5 6V5h14v1M12 5v14M9 19h6" />, 15)}</span> Text</div>
           </div>
           {/* Tracks */}
           <div ref={trackRef} className="relative min-w-0 flex-1 cursor-pointer touch-none select-none overflow-x-clip" onPointerDown={onTrackDown} data-testid="studio-timeline">
@@ -1738,6 +2003,30 @@ export function StudioEditor({
                 })}
               </div>
             )}
+            {/* Texts */}
+            <div className="relative mt-1.5 h-9 rounded-[10px] bg-sunken" onDoubleClick={addText} title="Double-click to add a text">
+              {texts.map((l) => (
+                <PartBar
+                  key={l.id}
+                  part={l}
+                  duration={duration}
+                  at={at}
+                  pct={pct}
+                  len={len}
+                  picked={picked?.kind === "text" && picked.id === l.id}
+                  className="border-[#db2777] bg-gradient-to-b from-[#f472b6] to-[#ec4899] text-white"
+                  label="Text"
+                  onPick={() => {
+                    setPicked({ kind: "text", id: l.id });
+                    setPanel("text");
+                  }}
+                  onChange={(r) => setText(l.id, r)}
+                  onDone={() => {}}
+                >
+                  <span className="truncate">{l.text.split("\n")[0] || "Text"}</span>
+                </PartBar>
+              ))}
+            </div>
             {/* Playhead */}
             <div className="pointer-events-none absolute bottom-0 top-3 z-40 w-0.5 -translate-x-1/2 bg-text" style={{ left: pct(time) }}>
               <span className="absolute -left-[5px] -top-1 size-3 rounded-full bg-text ring-2 ring-surface" />
