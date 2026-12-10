@@ -80,10 +80,40 @@ function drawBlurs(ctx: Ctx, screen: CanvasImageSource, sw: number, sh: number, 
   }
 }
 
+type Crop = { x: number; y: number; w: number; h: number };
+const NO_CROP: Crop = { x: 0, y: 0, w: 1, h: 1 };
+
+/** A crop that's usable (inside the recording, not too small), or none. */
+export function cropOf(crop: Crop | null | undefined): Crop {
+  if (!crop || !(crop.w > 0.02) || !(crop.h > 0.02)) return NO_CROP;
+  const x = Math.min(Math.max(0, crop.x), 0.98);
+  const y = Math.min(Math.max(0, crop.y), 0.98);
+  return { x, y, w: Math.min(crop.w, 1 - x), h: Math.min(crop.h, 1 - y) };
+}
+
+/**
+ * Where the screen goes: the kept part of the recording centred in the frame (`rect`), where the
+ * whole recording would be at that size (`full`), and the zoom's centre in the kept part (kept
+ * inside it, so zooming never shows what was cropped off).
+ */
+export function layoutFor(W: number, H: number, sw: number, sh: number, padding: number, cropIn: Crop | null | undefined, view: { zoom: number; centerX: number; centerY: number }) {
+  const crop = cropOf(cropIn);
+  const rect = screenRect(W, H, sw * crop.w, sh * crop.h, padding);
+  const full = { x: rect.x - (crop.x / crop.w) * rect.w, y: rect.y - (crop.y / crop.h) * rect.h, w: rect.w / crop.w, h: rect.h / crop.h };
+  const zoom = view.zoom;
+  let centerX = view.centerX;
+  let centerY = view.centerY;
+  if (crop !== NO_CROP) {
+    const half = zoom > 1 ? 0.5 / zoom : 0.5;
+    centerX = Math.min(1 - half, Math.max(half, (centerX - crop.x) / crop.w));
+    centerY = Math.min(1 - half, Math.max(half, (centerY - crop.y) / crop.h));
+  }
+  return { rect, full, crop, zoom, centerX, centerY };
+}
+
 /** Maps a point of the recording (0 to 1) to the canvas at this zoom, and back. */
-export function screenMapping(W: number, H: number, sw: number, sh: number, padding: number, view: { zoom: number; centerX: number; centerY: number }) {
-  const rect = screenRect(W, H, sw, sh, padding);
-  const { zoom, centerX, centerY } = view;
+export function screenMapping(W: number, H: number, sw: number, sh: number, padding: number, view: { zoom: number; centerX: number; centerY: number }, crop?: Crop | null) {
+  const { rect, full, zoom, centerX, centerY } = layoutFor(W, H, sw, sh, padding, crop, view);
   const ax = rect.x + rect.w / 2;
   const ay = rect.y + rect.h / 2;
   const fx = rect.x + centerX * rect.w;
@@ -91,8 +121,8 @@ export function screenMapping(W: number, H: number, sw: number, sh: number, padd
   return {
     scale: zoom,
     rect,
-    toCanvas: (x: number, y: number) => ({ x: ax + zoom * (rect.x + x * rect.w - fx), y: ay + zoom * (rect.y + y * rect.h - fy) }),
-    toScreen: (cx: number, cy: number) => ({ x: ((cx - ax) / zoom + fx - rect.x) / rect.w, y: ((cy - ay) / zoom + fy - rect.y) / rect.h }),
+    toCanvas: (x: number, y: number) => ({ x: ax + zoom * (full.x + x * full.w - fx), y: ay + zoom * (full.y + y * full.h - fy) }),
+    toScreen: (cx: number, cy: number) => ({ x: ((cx - ax) / zoom + fx - full.x) / full.w, y: ((cy - ay) / zoom + fy - full.y) / full.h }),
   };
 }
 
@@ -163,9 +193,10 @@ export function drawFrame(ctx: Ctx, W: number, H: number, edits: Edits, input: I
   // everything around it grows with it. The camera bubble and the badge stay put on top.
   const sw = frame.screenW || 16;
   const sh = frame.screenH || 9;
-  const rect = screenRect(W, H, sw, sh, edits.background.padding);
+  // `rect` is where the kept (cropped) part sits; `full` is where the whole recording would be,
+  // so points of the recording (cursor, clicks, blurs) land in the right place.
+  const { rect, full, crop, zoom, centerX, centerY } = layoutFor(W, H, sw, sh, edits.background.padding, edits.crop, frame.view);
   const radius = edits.background.padding > 0 ? edits.background.radius * Math.min(W, H) : 0;
-  const { zoom, centerX, centerY } = frame.view;
   ctx.save();
   if (zoom !== 1 || centerX !== 0.5 || centerY !== 0.5) {
     ctx.translate(rect.x + rect.w / 2, rect.y + rect.h / 2);
@@ -195,11 +226,11 @@ export function drawFrame(ctx: Ctx, W: number, H: number, edits: Edits, input: I
   if (frame.screen) {
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(frame.screen, 0, 0, sw, sh, rect.x, rect.y, rect.w, rect.h);
-    if (edits.blurs?.length) drawBlurs(ctx, frame.screen, sw, sh, rect, edits.blurs, frame.t);
+    ctx.drawImage(frame.screen, crop.x * sw, crop.y * sh, crop.w * sw, crop.h * sh, rect.x, rect.y, rect.w, rect.h);
+    if (edits.blurs?.length) drawBlurs(ctx, frame.screen, sw, sh, full, edits.blurs, frame.t);
   }
   // Where a point of the recording is in the picture (the zoom is applied on top).
-  const toCanvas = (x: number, y: number) => ({ x: rect.x + x * rect.w, y: rect.y + y * rect.h });
+  const toCanvas = (x: number, y: number) => ({ x: full.x + x * full.w, y: full.y + y * full.h });
 
   // Clicks: a ring that grows and fades (it grows less than the picture does when zoomed).
   if (edits.cursor.show && edits.cursor.clicks) {
@@ -223,7 +254,7 @@ export function drawFrame(ctx: Ctx, W: number, H: number, edits: Edits, input: I
     const p = toCanvas(frame.view.cursorX, frame.view.cursorY);
     const shape = SHAPES[frame.view.cursorShape] ?? SHAPES[0];
     // One page pixel in the picture, times the chosen size (the zoom makes it bigger too).
-    const scale = Math.max(1.2, edits.cursor.size) * input.unit * rect.w;
+    const scale = Math.max(1.2, edits.cursor.size) * input.unit * full.w;
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.scale(scale, scale);

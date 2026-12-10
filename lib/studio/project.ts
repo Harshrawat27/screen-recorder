@@ -124,6 +124,8 @@ export type Edits = {
   cursor: { show: boolean; size: number; smooth: number; clicks: boolean; shadow?: boolean };
   /** How far the noted spots are from the cursor in the picture (found once, by lining them up). */
   offset?: { x: number; y: number; t?: number } | null;
+  /** The part of the recording to keep, as shares of its width and height (null: all of it). It's centred in the frame. */
+  crop?: { x: number; y: number; w: number; h: number } | null;
   /** Parts of the recording to hide (emails, names, keys). */
   blurs?: BlurArea[];
   /** Texts over the video (titles, captions, callouts). */

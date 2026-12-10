@@ -40,7 +40,7 @@ import {
   shiftInput,
 } from "@/lib/studio/project";
 import { type Tracked, findCursorOffset, trackCursor } from "@/lib/studio/calibrate";
-import { BACKGROUNDS, drawFrame, screenMapping, screenRect } from "@/lib/studio/render";
+import { BACKGROUNDS, drawFrame, screenMapping } from "@/lib/studio/render";
 import { WALLPAPERS, backgroundBlob, listUploads, loadBackground, removeUpload, saveUpload, wallpaperUrl } from "@/lib/studio/backgrounds";
 import type { Grant } from "@/lib/upload-video";
 
@@ -629,6 +629,9 @@ export function StudioEditor({
   const [playing, setPlaying] = useState(false);
   const [picked, setPicked] = useState<{ kind: "zoom" | "cut" | "camera" | "text" | "blur"; id: number } | null>(null);
   const [placing, setPlacing] = useState(false);
+  // Choosing the crop: the preview shows the whole recording, unzoomed, with the crop box on it.
+  const [cropping, setCropping] = useState(false);
+  const [cropAspect, setCropAspect] = useState<"free" | "16:9" | "4:3" | "1:1" | "9:16">("free");
   const [panel, setPanel] = useState<Panel>("background");
   const [job, setJob] = useState<{ kind: "download" | "cloud"; step: Step; progress: number; error?: string; url?: string } | null>(null);
   const screenRef = useRef<HTMLVideoElement>(null);
@@ -856,11 +859,12 @@ export function StudioEditor({
     if (!ctx) return;
     const t = screen.currentTime;
     const camera = cameraRef.current;
+    const view = pathAt(paths, t);
     drawFrame(
       ctx,
       canvas.width,
       canvas.height,
-      edits,
+      cropping ? { ...edits, crop: null } : edits,
       input,
       {
         screen: screen.readyState >= 2 ? screen : null,
@@ -870,11 +874,11 @@ export function StudioEditor({
         cameraW: camera?.videoWidth ?? 0,
         cameraH: camera?.videoHeight ?? 0,
         t,
-        view: pathAt(paths, t),
+        view: cropping ? { ...view, zoom: 1, centerX: 0.5, centerY: 0.5 } : view,
       },
       watermark,
     );
-  }, [edits, input, paths, recording, watermark]);
+  }, [edits, input, paths, recording, watermark, cropping]);
 
   useEffect(() => {
     draw();
@@ -1207,7 +1211,8 @@ export function StudioEditor({
     const screen = screenRef.current;
     const sw = screen?.videoWidth || recording.project.width || 1920;
     const sh = screen?.videoHeight || recording.project.height || 1080;
-    return screenMapping(canvas.width, canvas.height, sw, sh, edits.background.padding, pathAt(paths, time));
+    if (cropping) return screenMapping(canvas.width, canvas.height, sw, sh, edits.background.padding, { zoom: 1, centerX: 0.5, centerY: 0.5 });
+    return screenMapping(canvas.width, canvas.height, sw, sh, edits.background.padding, pathAt(paths, time), edits.crop);
   };
   /** The picked blur's box on the preview, in CSS pixels (while it's on screen). */
   const blurOutline = (() => {
@@ -1219,6 +1224,83 @@ export function StudioEditor({
     const k = preview.css / canvas.width;
     return { left: a.x * k, top: a.y * k, width: (b.x - a.x) * k, height: (b.y - a.y) * k };
   })();
+  // ---- Crop ----
+  const crop = edits?.crop ?? null;
+  const cropBox = crop ?? { x: 0, y: 0, w: 1, h: 1 };
+  /** The crop box on the preview while choosing it, in CSS pixels. */
+  const cropOutline = (() => {
+    const canvas = canvasRef.current;
+    const m = cropping ? previewMapping() : null;
+    if (!canvas || !m) return null;
+    const a = m.toCanvas(cropBox.x, cropBox.y);
+    const b = m.toCanvas(cropBox.x + cropBox.w, cropBox.y + cropBox.h);
+    const k = preview.css / canvas.width;
+    return { left: a.x * k, top: a.y * k, width: (b.x - a.x) * k, height: (b.y - a.y) * k };
+  })();
+  const recW = screenRef.current?.videoWidth || recording?.project.width || 1920;
+  const recH = screenRef.current?.videoHeight || recording?.project.height || 1080;
+  const ASPECT_VALUES = { "16:9": 16 / 9, "4:3": 4 / 3, "1:1": 1, "9:16": 9 / 16 } as const;
+  /** Fits a crop to a shape (width ÷ height in pixels), as large as it can be around its centre. */
+  const fitAspect = (c: { x: number; y: number; w: number; h: number }, ratio: number) => {
+    let w = c.w;
+    let h = (w * recW) / (recH * ratio);
+    if (h > c.h) {
+      h = c.h;
+      w = (h * recH * ratio) / recW;
+    }
+    const cx = c.x + c.w / 2;
+    const cy = c.y + c.h / 2;
+    return { x: Math.min(1 - w, Math.max(0, cx - w / 2)), y: Math.min(1 - h, Math.max(0, cy - h / 2)), w, h };
+  };
+  const setCrop = (c: { x: number; y: number; w: number; h: number } | null) => change((e) => ({ ...e, crop: c }));
+  /** Drags the crop box: its middle moves it, a corner resizes it (keeping the shape, if one is chosen). */
+  const dragCrop = (e: React.PointerEvent<HTMLElement>, corner: "move" | "tl" | "tr" | "bl" | "br") => {
+    const canvas = canvasRef.current;
+    const m = previewMapping();
+    if (!canvas || !m) return;
+    e.stopPropagation();
+    const r = canvas.getBoundingClientRect();
+    const el = e.currentTarget;
+    el.setPointerCapture(e.pointerId);
+    const toScreen = (cx: number, cy: number) => m.toScreen(((cx - r.left) / r.width) * canvas.width, ((cy - r.top) / r.height) * canvas.height);
+    const grab = toScreen(e.clientX, e.clientY);
+    const from = { ...cropBox };
+    const ratio = cropAspect === "free" ? null : ASPECT_VALUES[cropAspect];
+    const MIN = 0.05;
+    const move = (ev: PointerEvent) => {
+      const p = toScreen(ev.clientX, ev.clientY);
+      const dx = p.x - grab.x;
+      const dy = p.y - grab.y;
+      if (corner === "move") {
+        setCrop({ ...from, x: Math.min(1 - from.w, Math.max(0, from.x + dx)), y: Math.min(1 - from.h, Math.max(0, from.y + dy)) });
+        return;
+      }
+      // The opposite corner stays put.
+      const ax = corner.endsWith("l") ? from.x + from.w : from.x;
+      const ay = corner.startsWith("t") ? from.y + from.h : from.y;
+      const px = Math.min(1, Math.max(0, (corner.endsWith("l") ? from.x : from.x + from.w) + dx));
+      const py = Math.min(1, Math.max(0, (corner.startsWith("t") ? from.y : from.y + from.h) + dy));
+      let w = Math.max(MIN, Math.abs(px - ax));
+      let h = Math.max(MIN, Math.abs(py - ay));
+      if (ratio) {
+        h = (w * recW) / (recH * ratio);
+        const room = corner.startsWith("t") ? ay : 1 - ay;
+        if (h > room) {
+          h = room;
+          w = (h * recH * ratio) / recW;
+        }
+      }
+      const x = corner.endsWith("l") ? ax - w : ax;
+      const y = corner.startsWith("t") ? ay - h : ay;
+      setCrop({ x: Math.max(0, x), y: Math.max(0, y), w: Math.min(w, 1 - Math.max(0, x)), h: Math.min(h, 1 - Math.max(0, y)) });
+    };
+    const up = () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+  };
   /** Moves (or, from its corner, resizes) a blur box by dragging on the preview. */
   const dragBlur = (e: React.PointerEvent<HTMLElement>, area: BlurArea, mode: "move" | "resize") => {
     const canvas = canvasRef.current;
@@ -1267,7 +1349,7 @@ export function StudioEditor({
   })();
   // Texts on the preview: press one to pick it, drag to move it (snaps to the middle).
   const onPreviewDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (placing) return;
+    if (placing || cropping) return;
     const canvas = e.currentTarget;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
@@ -1357,6 +1439,7 @@ export function StudioEditor({
       } else if (e.key === "Escape") {
         setPicked(null);
         setPlacing(false);
+        setCropping(false);
       } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
         e.preventDefault();
         if (e.shiftKey) redo();
@@ -1375,8 +1458,9 @@ export function StudioEditor({
     const H = e.currentTarget.height;
     const x = ((e.clientX - r.left) / r.width) * W;
     const y = ((e.clientY - r.top) / r.height) * H;
-    const rect = screenRect(W, H, recording.project.width || 1920, recording.project.height || 1080, edits!.background.padding);
-    setZoom(zoomPicked.id, { x: Math.min(1, Math.max(0, (x - rect.x) / rect.w)), y: Math.min(1, Math.max(0, (y - rect.y) / rect.h)) });
+    const spot = previewMapping()?.toScreen(x, y);
+    if (!spot) return;
+    setZoom(zoomPicked.id, { x: Math.min(1, Math.max(0, spot.x)), y: Math.min(1, Math.max(0, spot.y)) });
     setPlacing(false);
   };
 
@@ -1502,7 +1586,10 @@ export function StudioEditor({
   const autoCount = edits.zooms.filter((z) => z.auto).length;
   const canUndo = history.current.past.length > 0;
   const canRedo = history.current.future.length > 0;
-  const choose = (key: Panel) => setPanel(key);
+  const choose = (key: Panel) => {
+    setPanel(key);
+    if (key !== "background") setCropping(false);
+  };
 
   return (
     <main className="flex h-dvh flex-col bg-canvas text-text">
@@ -1571,6 +1658,56 @@ export function StudioEditor({
                   onChange={(v) => change((e) => ({ ...e, aspect: v }))}
                   options={ASPECTS.map((a) => ({ value: a.value, label: a.label, title: a.title }))}
                 />
+              </Group>
+              <Group title="Crop">
+                {cropping ? (
+                  <>
+                    <Segmented
+                      label="Crop shape"
+                      value={cropAspect}
+                      options={[
+                        { value: "free", label: "Free" },
+                        { value: "16:9", label: "16:9" },
+                        { value: "4:3", label: "4:3" },
+                        { value: "1:1", label: "1:1" },
+                        { value: "9:16", label: "9:16" },
+                      ]}
+                      onChange={(v) => {
+                        setCropAspect(v);
+                        if (v !== "free") setCrop(fitAspect(cropBox, ASPECT_VALUES[v]));
+                      }}
+                    />
+                    <p className="text-[12px] text-muted">Drag the box on the preview, or its corners to resize it.</p>
+                    <div className="flex gap-2">
+                      <button type="button" onClick={() => setCropping(false)} className={buttonClass("primary", "md", "flex-1")}>
+                        Done
+                      </button>
+                      <button type="button" onClick={() => setCrop(null)} className={buttonClass("secondary", "md")}>
+                        Reset
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        pause();
+                        setPicked(null);
+                        setPlacing(false);
+                        setCropping(true);
+                      }}
+                      className={buttonClass("secondary", "md", "flex-1")}
+                    >
+                      {crop ? "Change crop" : "Crop video"}
+                    </button>
+                    {crop && (
+                      <button type="button" onClick={() => setCrop(null)} className={buttonClass("secondary", "md")}>
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                )}
               </Group>
               <Group title="Background">
                 <BackgroundPicker value={edits.background} onChange={(next) => change((e) => ({ ...e, background: { ...e.background, ...next } }))} />
@@ -1879,6 +2016,30 @@ export function StudioEditor({
                 style={{ width: preview.css, height: Math.round(preview.css / ratio) }}
                 data-testid="studio-preview"
               />
+              {cropping && cropOutline && (
+                <span className="pointer-events-none absolute inset-0 overflow-hidden rounded-[10px]">
+                  <span
+                    className="pointer-events-auto absolute cursor-move outline outline-2 outline-white"
+                    style={{ ...cropOutline, boxShadow: "0 0 0 9999px rgba(0,0,0,0.55)" }}
+                    onPointerDown={(e) => dragCrop(e, "move")}
+                  >
+                    {/* Thirds, to help line things up */}
+                    <span className="pointer-events-none absolute inset-y-0 left-1/3 w-px bg-white/35" />
+                    <span className="pointer-events-none absolute inset-y-0 left-2/3 w-px bg-white/35" />
+                    <span className="pointer-events-none absolute inset-x-0 top-1/3 h-px bg-white/35" />
+                    <span className="pointer-events-none absolute inset-x-0 top-2/3 h-px bg-white/35" />
+                    {(["tl", "tr", "bl", "br"] as const).map((c) => (
+                      <span
+                        key={c}
+                        onPointerDown={(e) => dragCrop(e, c)}
+                        className={`absolute size-4 rounded-[3px] border-2 border-white bg-[#18181b] ${c[0] === "t" ? "-top-2" : "-bottom-2"} ${c[1] === "l" ? "-left-2" : "-right-2"} ${
+                          c === "tl" || c === "br" ? "cursor-nwse-resize" : "cursor-nesw-resize"
+                        }`}
+                      />
+                    ))}
+                  </span>
+                </span>
+              )}
               {blurOutline && blurPicked && (
                 <span
                   className="absolute cursor-move rounded-[4px] outline outline-2 outline-offset-2 outline-[#64748b]"
