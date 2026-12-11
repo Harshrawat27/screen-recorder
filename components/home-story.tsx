@@ -115,6 +115,18 @@ function Avatar() {
   );
 }
 
+/** A product name as a small chip in the text, with its logo when there is one. */
+function Chip({ icon, children }: { icon?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <span
+      className={`mx-0.5 inline-flex -translate-y-px items-center gap-1.5 rounded-full border border-line bg-surface py-0.5 pr-2.5 align-middle text-[15px] font-semibold leading-6 text-text ${icon ? "pl-1.5" : "pl-2.5"}`}
+    >
+      {icon}
+      {children}
+    </span>
+  );
+}
+
 export function FounderNote() {
   return (
     <section id="story" className="mx-auto max-w-2xl scroll-mt-20 px-5 pt-24 sm:px-8 sm:pt-32">
@@ -123,17 +135,20 @@ export function FounderNote() {
       </h2>
       <div className="mt-8 space-y-5 text-[17px] leading-[1.75] text-muted [&_b]:font-semibold [&_b]:text-text">
         <p>
-          Hi, I&rsquo;m <Avatar /> <b>Harsh</b>, an indie developer from Delhi.
+          Hi, I&rsquo;m <Avatar /> <b>Harsh</b>. I build products on the internet.
         </p>
         <p>
-          For five years I freelanced in design and frontend development, and <b>Loom</b> was the tool I used most. Almost every client update was a
-          video.
+          Before that, I was a freelance designer and developer, and <Chip icon={<Image src="/loom.png" alt="" width={16} height={16} className="size-4 rounded-[4px]" />}>Loom</Chip> was the tool I used most. Almost every client update was a
+          video, and it saved me a lot of time.
         </p>
         <p>
           On the free plan, the <b>5-minute limit</b> meant recording two or three videos to explain one thing. So I paid. Then two or three people
           started working with me, and because Loom charges <b>per person, every month</b>, the bill kept growing.
         </p>
-        <p>So I built Showthrough with three things in mind:</p>
+        <p>
+          So I built{" "}
+          <Chip icon={<LogoMark className="size-4" />}>Showthrough</Chip> with three things in mind:
+        </p>
         <ol className="list-decimal space-y-3 pl-6 marker:font-semibold marker:text-text">
           <li>
             <b>Pay once.</b> One price, even for your whole team. No seats, no monthly bill.

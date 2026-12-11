@@ -431,6 +431,12 @@ export function HeroModes() {
 const STAND_IN =
   'https://assets.showthrough.com/landing%20page/instant%20mode.mp4';
 const square = <rect x='7' y='7' width='10' height='10' rx='2' />;
+const camOff = (
+  <>
+    <path d='M14.5 9.5V8a1.5 1.5 0 0 0-1.5-1.5H8M4.6 6.8A1.5 1.5 0 0 0 3.5 8.2v7.3A1.5 1.5 0 0 0 5 17h8a1.5 1.5 0 0 0 1.5-1.5v-1.8l5 3V7.3l-5 3' />
+    <path d='m3 3 18 18' />
+  </>
+);
 const STEPS: Record<string, ClipTab[]> = {
   instant: [
     { id: 'record', label: 'Record', icon: I.record, clip: STAND_IN },
@@ -447,9 +453,7 @@ const STEPS: Record<string, ClipTab[]> = {
 };
 
 // A mode section that shows one clip, playing on a loop, instead of its steps (for now).
-const SECTION_CLIPS: Record<string, string> = {
-  studio: 'https://assets.showthrough.com/landing%20page/studio-mode.mp4',
-};
+const SECTION_CLIPS: Record<string, string> = {};
 
 // A mode section that shows one video split into chapters, with the timeline under it. `start` is
 // in seconds; each chapter runs until the next one starts (the last, to the end of the video).
@@ -461,6 +465,18 @@ const SECTION_CHAPTERS: Record<string, { src: string; chapters: Chapter[] }> = {
       { id: 'record', label: 'Record', icon: I.record, start: 0 },
       { id: 'stop', label: 'Stop & copy', icon: square, start: 11 },
       { id: 'share', label: 'Paste & share', icon: I.link, start: 23 },
+    ],
+  },
+  studio: {
+    src: 'https://assets.showthrough.com/landing%20page/studio-mode.mp4',
+    chapters: [
+      { id: 'background', label: 'Background', icon: I.image, start: 0 },
+      { id: 'zoom', label: 'Auto zoom', icon: I.zoom, start: 8 },
+      { id: 'text', label: 'Add text', icon: I.text, start: 13 },
+      { id: 'cursor', label: 'Smooth cursor', icon: I.cursor, start: 16 },
+      { id: 'camera', label: 'Camera switch', icon: I.person, start: 22 },
+      { id: 'blur', label: 'Blur', icon: I.blur, start: 31 },
+      { id: 'nocam', label: 'No camera', icon: camOff, start: 36 },
     ],
   },
 };
