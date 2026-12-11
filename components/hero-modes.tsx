@@ -114,6 +114,67 @@ const I = {
       <path d='M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2' />
     </>
   ),
+  bell: <path d='M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0' />,
+  eye: (
+    <>
+      <path d='M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z' />
+      <circle cx='12' cy='12' r='3' />
+    </>
+  ),
+  users: (
+    <>
+      <circle cx='9' cy='8.5' r='3' />
+      <path d='M3.5 19c.8-3 3-4.5 5.5-4.5s4.7 1.5 5.5 4.5' />
+      <circle cx='17' cy='9.5' r='2.3' />
+      <path d='M16 14.6c2.4-.2 4.2 1.1 4.7 3.9' />
+    </>
+  ),
+  folder: <path d='M3.5 7.5a2 2 0 0 1 2-2h4l2 2.2h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z' />,
+  button: (
+    <>
+      <rect x='3.5' y='7' width='17' height='10' rx='5' />
+      <path d='M9 12h6M13 10l2 2-2 2' />
+    </>
+  ),
+  upload: <path d='M12 15V4M7.5 8.5 12 4l4.5 4.5M4.5 15v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3' />,
+  search: (
+    <>
+      <circle cx='11' cy='11' r='6.5' />
+      <path d='m16 16 4 4' />
+    </>
+  ),
+  lock: (
+    <>
+      <rect x='5' y='10.5' width='14' height='9.5' rx='2' />
+      <path d='M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5' />
+    </>
+  ),
+  crop: <path d='M7 3v14h14M3 7h14v14' />,
+  fast: <path d='M4 6.5v11l7-5.5zM12.5 6.5v11l7-5.5z' />,
+  ring: (
+    <>
+      <circle cx='12' cy='12' r='3' />
+      <circle cx='12' cy='12' r='8' />
+    </>
+  ),
+  shapes: (
+    <>
+      <circle cx='8' cy='8' r='4' />
+      <rect x='12.5' y='12.5' width='8' height='8' rx='2.5' />
+    </>
+  ),
+  offline: (
+    <>
+      <rect x='3.5' y='5' width='17' height='11' rx='2' />
+      <path d='M2.5 19.5h19' />
+    </>
+  ),
+  globe: (
+    <>
+      <circle cx='12' cy='12' r='8.5' />
+      <path d='M3.5 12h17M12 3.5c2.5 2.5 3.5 5.5 3.5 8.5s-1 6-3.5 8.5c-2.5-2.5-3.5-5.5-3.5-8.5s1-6 3.5-8.5z' />
+    </>
+  ),
   grid: (
     <>
       <rect x='4' y='4' width='7' height='7' rx='1.5' />
@@ -157,15 +218,12 @@ const MODES: {
         title: 'Link ready when you stop.',
         body: 'It uploads while you talk and lands on your clipboard.',
       },
-      {
-        icon: I.text,
-        title: 'Title, summary and captions.',
-        body: 'AI writes them for every video. Nothing to press.',
-      },
+      // Hidden for now:
+      // { icon: I.text, title: 'Title, summary and captions.', body: 'AI writes them for every video. Nothing to press.' },
       {
         icon: I.chat,
         title: 'Comments and reactions.',
-        body: 'Feedback lands on the exact second it is about.',
+        body: 'Feedback lands on the exact second it is about, and you see the views.',
       },
       {
         icon: I.scissors,
@@ -176,6 +234,56 @@ const MODES: {
         icon: I.cloud,
         title: 'Stored in your Cloudflare.',
         body: 'Your videos never sit on our servers.',
+      },
+      {
+        icon: I.bell,
+        title: 'Live notifications.',
+        body: 'Know the moment someone watches, comments or reacts.',
+      },
+      {
+        icon: I.globe,
+        title: 'Anyone can watch.',
+        body: 'Viewers open the link in any browser or phone, no account.',
+      },
+      {
+        icon: I.users,
+        title: 'Your whole team.',
+        body: 'One shared library everyone records into, no per-seat pricing.',
+      },
+      {
+        icon: I.lock,
+        title: 'Choose who sees it.',
+        body: 'Share a video with the whole team or only the people you pick.',
+      },
+      {
+        icon: I.folder,
+        title: 'Folders.',
+        body: 'Keep clients and projects apart.',
+      },
+      {
+        icon: I.button,
+        title: 'Buttons under videos.',
+        body: 'Book a call, open a doc or try your product.',
+      },
+      {
+        icon: I.upload,
+        title: 'Upload your own videos.',
+        body: 'Add MP4s you already have and share them like recordings.',
+      },
+      {
+        icon: I.person,
+        title: 'Your photo instead of the camera.',
+        body: 'Camera off? Your face still shows in the corner.',
+      },
+      {
+        icon: I.search,
+        title: 'Search and Watch later.',
+        body: 'Find any video fast, and save the ones to come back to.',
+      },
+      {
+        icon: I.download,
+        title: 'Download as MP4.',
+        body: 'Keep a copy of any recording on your computer.',
       },
     ],
   },
@@ -207,7 +315,7 @@ const MODES: {
       {
         icon: I.person,
         title: 'Camera layouts.',
-        body: 'Corner, large or full frame, switching mid-video.',
+        body: 'Corner, large, side by side or full frame, switching mid-video.',
       },
       {
         icon: I.ratio,
@@ -218,6 +326,51 @@ const MODES: {
         icon: I.download,
         title: 'Export or share.',
         body: 'Download an MP4 or save it to your Cloudflare as a link.',
+      },
+      {
+        icon: I.text,
+        title: 'Text on the video.',
+        body: 'Titles, captions and callouts, placed where you want them.',
+      },
+      {
+        icon: I.blur,
+        title: 'Blur private details.',
+        body: 'Blur or pixelate emails, names and keys, for as long as they show.',
+      },
+      {
+        icon: I.scissors,
+        title: 'Trim and cut.',
+        body: 'Drop the start, the end and the mistakes in between.',
+      },
+      {
+        icon: I.fast,
+        title: 'Speed up the slow parts.',
+        body: 'Play any part at 2× up to 16×, like waiting for a page to load.',
+      },
+      {
+        icon: I.crop,
+        title: 'Crop.',
+        body: 'Keep only the part of the screen that matters.',
+      },
+      {
+        icon: I.ring,
+        title: 'Click rings.',
+        body: 'Every click shows, so viewers never lose the cursor.',
+      },
+      {
+        icon: I.shapes,
+        title: 'Camera shapes.',
+        body: 'Circle, rounded or square, with a border and shadow.',
+      },
+      {
+        icon: I.offline,
+        title: 'Works without Cloudflare.',
+        body: 'Recordings stay in your browser until you export them.',
+      },
+      {
+        icon: I.pen,
+        title: 'Edit before you sign up.',
+        body: 'Try the whole editor first. Sign in only to export.',
       },
     ],
   },
