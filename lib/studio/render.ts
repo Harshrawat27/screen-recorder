@@ -2,7 +2,7 @@
 // and a shadow), the smooth cursor, the camera and, on the free plan, a small Showthrough mark.
 // The same drawing is used for the editor's preview and for the exported video.
 
-import { type BlurArea, type CameraLayout, type CameraTransition, type Edits, type Input, baseLayout } from "@/lib/studio/project";
+import { type BlurArea, type CameraLayout, type CameraTransition, type Edits, type Input, baseLayout, isSplit } from "@/lib/studio/project";
 import { backgroundBitmap } from "@/lib/studio/backgrounds";
 import { drawTexts } from "@/lib/studio/text";
 
@@ -26,6 +26,8 @@ export type Frame = {
   cameraH: number;
   /** Seconds of the recording (for clicks). */
   t: number;
+  /** Keep the whole recording in view (while cropping): no filling a side-by-side layout. */
+  fit?: boolean;
   view: { cursorX: number; cursorY: number; cursorShow: number; cursorShape: number; zoom: number; centerX: number; centerY: number };
 };
 
@@ -96,9 +98,36 @@ export function cropOf(crop: Crop | null | undefined): Crop {
  * whole recording would be at that size (`full`), and the zoom's centre in the kept part (kept
  * inside it, so zooming never shows what was cropped off).
  */
-export function layoutFor(W: number, H: number, sw: number, sh: number, padding: number, cropIn: Crop | null | undefined, view: { zoom: number; centerX: number; centerY: number }) {
-  const crop = cropOf(cropIn);
-  const rect = screenRect(W, H, sw * crop.w, sh * crop.h, padding);
+export function layoutFor(
+  W: number,
+  H: number,
+  sw: number,
+  sh: number,
+  padding: number,
+  cropIn: Crop | null | undefined,
+  view: { zoom: number; centerX: number; centerY: number },
+  place?: ScreenPlace,
+) {
+  const area = place?.area ?? { x: 0, y: 0, w: W, h: H };
+  let crop = cropOf(cropIn);
+  // Filling its side: trim the recording's edges to the side's shape (eased in and out).
+  if (place && place.fill > 0) {
+    const pad = padding * Math.min(W, H);
+    const target = Math.max(1, area.w - pad * 2) / Math.max(1, area.h - pad * 2);
+    const kw = crop.w * sw;
+    const kh = crop.h * sh;
+    const cover = { ...crop };
+    if (kw / kh > target) {
+      cover.w = (kh * target) / sw;
+      cover.x = crop.x + (crop.w - cover.w) / 2;
+    } else {
+      cover.h = kw / target / sh;
+      cover.y = crop.y + (crop.h - cover.h) / 2;
+    }
+    const f = place.fill;
+    crop = { x: crop.x + (cover.x - crop.x) * f, y: crop.y + (cover.y - crop.y) * f, w: crop.w + (cover.w - crop.w) * f, h: crop.h + (cover.h - crop.h) * f };
+  }
+  const rect = screenRect(W, H, sw * crop.w, sh * crop.h, padding, area);
   const full = { x: rect.x - (crop.x / crop.w) * rect.w, y: rect.y - (crop.y / crop.h) * rect.h, w: rect.w / crop.w, h: rect.h / crop.h };
   const zoom = view.zoom;
   let centerX = view.centerX;
@@ -112,8 +141,17 @@ export function layoutFor(W: number, H: number, sw: number, sh: number, padding:
 }
 
 /** Maps a point of the recording (0 to 1) to the canvas at this zoom, and back. */
-export function screenMapping(W: number, H: number, sw: number, sh: number, padding: number, view: { zoom: number; centerX: number; centerY: number }, crop?: Crop | null) {
-  const { rect, full, zoom, centerX, centerY } = layoutFor(W, H, sw, sh, padding, crop, view);
+export function screenMapping(
+  W: number,
+  H: number,
+  sw: number,
+  sh: number,
+  padding: number,
+  view: { zoom: number; centerX: number; centerY: number },
+  crop?: Crop | null,
+  place?: ScreenPlace,
+) {
+  const { rect, full, zoom, centerX, centerY } = layoutFor(W, H, sw, sh, padding, crop, view, place);
   const ax = rect.x + rect.w / 2;
   const ay = rect.y + rect.h / 2;
   const fx = rect.x + centerX * rect.w;
@@ -126,14 +164,58 @@ export function screenMapping(W: number, H: number, sw: number, sh: number, padd
   };
 }
 
-export function screenRect(W: number, H: number, sw: number, sh: number, padding: number) {
+export function screenRect(W: number, H: number, sw: number, sh: number, padding: number, area: Box = { x: 0, y: 0, w: W, h: H }) {
   const pad = padding * Math.min(W, H);
-  const aw = W - pad * 2;
-  const ah = H - pad * 2;
+  const aw = area.w - pad * 2;
+  const ah = area.h - pad * 2;
   const scale = Math.min(aw / sw, ah / sh);
   const w = sw * scale;
   const h = sh * scale;
-  return { x: (W - w) / 2, y: (H - h) / 2, w, h };
+  return { x: area.x + (area.w - w) / 2, y: area.y + (area.h - h) / 2, w, h };
+}
+
+type Box = { x: number; y: number; w: number; h: number };
+/** Where the screen goes in the frame (all of it, or the side beside the camera), and how much it fills it. */
+export type ScreenPlace = { area: Box; fill: number };
+
+/** Side by side: the camera's column and the screen's side, for a split layout. */
+function splitBoxes(layout: CameraLayout, edits: Edits, W: number, H: number) {
+  const short = Math.min(W, H);
+  const m = edits.background.padding * short;
+  const col = W * Math.min(0.5, Math.max(0.2, edits.camera.splitSize ?? 0.32));
+  const left = layout === "split-l";
+  const area = { x: left ? col : 0, y: 0, w: W - col, h: H };
+  const r = m > 0 ? edits.background.radius * short : 0;
+  const cam = { x: left ? m : W - col, y: m, w: col - m, h: H - m * 2, r };
+  return { area, cam };
+}
+
+/** Where the screen goes at `t`: the whole frame, or its side of a split layout (moving with the camera). */
+export function screenPlaceAt(edits: Edits, t: number, W: number, H: number, fit = false): ScreenPlace {
+  const whole = { x: 0, y: 0, w: W, h: H };
+  if (!edits.camera.show) return { area: whole, fill: 0 };
+  const placeOf = (l: CameraLayout) => (isSplit(l) ? { area: splitBoxes(l, edits, W, H).area, fill: edits.camera.splitFill && !fit ? 1 : 0 } : { area: whole, fill: 0 });
+  const changes = [...(edits.camera.changes ?? [])].sort((a, b) => a.t - b.t);
+  let from: CameraLayout = baseLayout(edits.camera);
+  for (let i = 0; i < changes.length; i++) {
+    const c = changes[i];
+    if (t < c.t) break;
+    const k = c.transition === "cut" || c.duration <= 0 ? 1 : Math.min(1, (t - c.t) / c.duration);
+    const next = changes[i + 1];
+    if (k >= 1 || (next && t >= next.t)) {
+      from = c.layout;
+      continue;
+    }
+    const a = placeOf(from);
+    const b = placeOf(c.layout);
+    // The screen moves smoothly even when the camera fades (a spring would overshoot the frame).
+    const e = c.transition === "fade" || c.transition === "spring" ? EASE.smooth(k) : EASE[c.transition as keyof typeof EASE](k);
+    return {
+      area: { x: mix(a.area.x, b.area.x, e), y: mix(a.area.y, b.area.y, e), w: mix(a.area.w, b.area.w, e), h: mix(a.area.h, b.area.h, e) },
+      fill: mix(a.fill, b.fill, e),
+    };
+  }
+  return placeOf(from);
 }
 
 // The cursors, the same shapes the extension draws on the page while recording (lib: overlay.js),
@@ -195,7 +277,8 @@ export function drawFrame(ctx: Ctx, W: number, H: number, edits: Edits, input: I
   const sh = frame.screenH || 9;
   // `rect` is where the kept (cropped) part sits; `full` is where the whole recording would be,
   // so points of the recording (cursor, clicks, blurs) land in the right place.
-  const { rect, full, crop, zoom, centerX, centerY } = layoutFor(W, H, sw, sh, edits.background.padding, edits.crop, frame.view);
+  const place = screenPlaceAt(edits, frame.t, W, H, frame.fit);
+  const { rect, full, crop, zoom, centerX, centerY } = layoutFor(W, H, sw, sh, edits.background.padding, edits.crop, frame.view, place);
   const radius = edits.background.padding > 0 ? edits.background.radius * Math.min(W, H) : 0;
   ctx.save();
   if (zoom !== 1 || centerX !== 0.5 || centerY !== 0.5) {
@@ -292,7 +375,7 @@ export function drawFrame(ctx: Ctx, W: number, H: number, edits: Edits, input: I
     if (edits.camera.shrinkOnZoom !== false && zoom > 1) {
       const s = 1 - 0.3 * Math.min(1, (zoom - 1) / 1.2);
       draws = draws.map((d) => {
-        if (d.w >= W * 0.98 && d.h >= H * 0.98) return d; // full frame stays full
+        if (d.fixed || (d.w >= W * 0.98 && d.h >= H * 0.98)) return d; // full frame and side by side stay as they are
         const ax = d.x + d.w / 2 < W / 2 ? d.x : d.x + d.w;
         const ay = d.y + d.h / 2 < H / 2 ? d.y : d.y + d.h;
         return { ...d, x: ax + (d.x - ax) * s, y: ay + (d.y - ay) * s, w: d.w * s, h: d.h * s, r: d.r * s };
@@ -357,7 +440,7 @@ function drawMark(ctx: Ctx, W: number, H: number, unit: number) {
 
 // ---- The camera -------------------------------------------------------------------------------
 
-type CamBox = { x: number; y: number; w: number; h: number; r: number; alpha: number; corner: string | null };
+type CamBox = { x: number; y: number; w: number; h: number; r: number; alpha: number; corner: string | null; fixed?: boolean };
 
 const EASE: Record<Exclude<CameraTransition, "fade" | "cut">, (k: number) => number> = {
   smooth: (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2),
@@ -374,6 +457,7 @@ const EASE: Record<Exclude<CameraTransition, "fade" | "cut">, (k: number) => num
 function layoutBox(layout: CameraLayout, edits: Edits, W: number, H: number, unit: number): CamBox {
   const short = Math.min(W, H);
   if (layout === "full") return { x: 0, y: 0, w: W, h: H, r: 0, alpha: 1, corner: null };
+  if (isSplit(layout)) return { ...splitBoxes(layout, edits, W, H).cam, alpha: 1, corner: null, fixed: true };
   const large = layout.endsWith("-lg");
   const corner = (layout === "hidden" ? (edits.camera.corner ?? "bl") : layout.slice(0, 2)) as "bl" | "br" | "tl" | "tr";
   const size = Math.min(short * 0.62, edits.camera.size * short * (large ? 1.9 : 1));
@@ -423,6 +507,7 @@ export function cameraAt(edits: Edits, t: number, W: number, H: number, unit: nu
       r: Math.max(0, mix(a.r, b.r, e)),
       alpha: Math.min(1, Math.max(0, mix(a.alpha, b.alpha, Math.min(1, e)))),
       corner: k < 0.5 ? a.corner : b.corner,
+      fixed: a.fixed && b.fixed,
     };
     return box.alpha > 0.001 ? [box] : [];
   }

@@ -28,6 +28,7 @@ import {
   TEXT_ANIMS,
   aspectRatio,
   baseLayout,
+  isSplit,
   autoZooms,
   buildPaths,
   defaultEdits,
@@ -42,7 +43,7 @@ import {
   shiftInput,
 } from "@/lib/studio/project";
 import { type Tracked, findCursorOffset, trackCursor } from "@/lib/studio/calibrate";
-import { BACKGROUNDS, drawFrame, screenMapping } from "@/lib/studio/render";
+import { BACKGROUNDS, drawFrame, screenMapping, screenPlaceAt } from "@/lib/studio/render";
 import { WALLPAPERS, backgroundBlob, listUploads, loadBackground, removeUpload, saveUpload, wallpaperUrl } from "@/lib/studio/backgrounds";
 import type { Grant } from "@/lib/upload-video";
 
@@ -321,6 +322,15 @@ function LayoutThumb({ layout, shape, ratio }: { layout: CameraLayout; shape: st
   const cam = shape === "circle" ? { w: large ? 38 : 22, h: large ? 38 : 22 } : { w: large ? 46 : 28, h: large ? 34 : 21 };
   const radius = shape === "circle" ? "9999px" : shape === "square" ? "2px" : shape === "squircle" ? "30%" : "18%";
   const pos = layout.slice(0, 2);
+  if (isSplit(layout)) {
+    const left = layout === "split-l";
+    return (
+      <span className="relative block w-full overflow-hidden rounded-[7px] bg-sunken" style={{ aspectRatio: String(ratio) }}>
+        <span className="absolute inset-y-[24%] rounded-[3px] bg-surface shadow-sm ring-1 ring-black/5" style={{ [left ? "left" : "right"]: "40%", [left ? "right" : "left"]: "6%" }} />
+        <span className="absolute inset-y-[8%] w-[30%] rounded-[3px] bg-text/70 shadow-sm" style={{ [left ? "left" : "right"]: "6%" }} />
+      </span>
+    );
+  }
   return (
     <span className="relative block w-full overflow-hidden rounded-[7px] bg-sunken" style={{ aspectRatio: String(ratio) }}>
       {layout !== "full" && <span className="absolute inset-[16%] rounded-[3px] bg-surface shadow-sm ring-1 ring-black/5" />}
@@ -1393,6 +1403,7 @@ export function StudioEditor({
         cameraW: camera?.videoWidth ?? 0,
         cameraH: camera?.videoHeight ?? 0,
         t,
+        fit: cropping,
         view: cropping ? { ...view, zoom: 1, centerX: 0.5, centerY: 0.5 } : view,
       },
       watermark,
@@ -1676,8 +1687,9 @@ export function StudioEditor({
     const screen = screenRef.current;
     const sw = screen?.videoWidth || recording.project.width || 1920;
     const sh = screen?.videoHeight || recording.project.height || 1080;
-    if (cropping) return screenMapping(canvas.width, canvas.height, sw, sh, edits.background.padding, { zoom: 1, centerX: 0.5, centerY: 0.5 });
-    return screenMapping(canvas.width, canvas.height, sw, sh, edits.background.padding, pathAt(paths, time), edits.crop);
+    const place = screenPlaceAt(edits, time, canvas.width, canvas.height, cropping);
+    if (cropping) return screenMapping(canvas.width, canvas.height, sw, sh, edits.background.padding, { zoom: 1, centerX: 0.5, centerY: 0.5 }, null, place);
+    return screenMapping(canvas.width, canvas.height, sw, sh, edits.background.padding, pathAt(paths, time), edits.crop, place);
   };
   /** The picked blur's box on the preview, in CSS pixels (while it's on screen). */
   const blurOutline = (() => {
@@ -1864,13 +1876,15 @@ export function StudioEditor({
   const cameraHere: CameraChange | null =
     (picked?.kind === "camera" ? cameraChanges.find((c) => c.id === picked.id) : null) ?? [...cameraChanges].reverse().find((c) => c.t <= time + 0.02) ?? null;
   const layoutHere: CameraLayout | null = edits ? (cameraHere?.layout ?? baseLayout(edits.camera)) : null;
+  /** Side by side is used somewhere: show its width and fill settings. */
+  const usesSplit = edits ? isSplit(baseLayout(edits.camera)) || (edits.camera.changes ?? []).some((c) => isSplit(c.layout)) : false;
   const lastTransition = useRef<{ transition: CameraTransition; duration: number }>({ transition: "smooth", duration: 0.6 });
   /** Puts the camera in `layout` from the playhead on (at the very start: the starting layout). */
   const applyLayout = (layout: CameraLayout) => {
     if (!edits) return;
     const atStart = time <= edits.trim.start + 0.15;
     if (atStart) {
-      const corner = layout === "full" || layout === "hidden" ? edits.camera.corner : (layout.slice(0, 2) as Corner);
+      const corner = layout === "full" || layout === "hidden" || isSplit(layout) ? edits.camera.corner : (layout.slice(0, 2) as Corner);
       change((e) => ({ ...e, camera: { ...e.camera, layout, corner } }));
       return;
     }
@@ -2275,6 +2289,20 @@ export function StudioEditor({
                       </button>
                     ))}
                   </div>
+                  {usesSplit && (
+                    <>
+                      <Slider
+                        label="Camera width"
+                        value={edits.camera.splitSize ?? 0.32}
+                        min={0.2}
+                        max={0.5}
+                        step={0.01}
+                        format={(v) => `${Math.round(v * 100)}%`}
+                        onChange={(v) => change((e) => ({ ...e, camera: { ...e.camera, splitSize: v } }))}
+                      />
+                      <Toggle label="Fill the screen's side" on={edits.camera.splitFill === true} onChange={(v) => change((e) => ({ ...e, camera: { ...e.camera, splitFill: v } }))} />
+                    </>
+                  )}
                 </Group>
                 {cameraHere && (
                   <Group

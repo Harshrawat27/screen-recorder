@@ -36,8 +36,9 @@ export type Point = { t: number; x: number; y: number; /** click or key */ k?: "
 export type Zoom = { id: number; start: number; end: number; level: number; auto: boolean; x: number | null; y: number | null; targets?: Point[] | null };
 export type Corner = "bl" | "br" | "tl" | "tr";
 export type CameraShape = "circle" | "rounded" | "squircle" | "square";
-/** Where the camera is: a corner (small or large), filling the frame, or hidden. */
-export type CameraLayout = Corner | "bl-lg" | "br-lg" | "tl-lg" | "tr-lg" | "full" | "hidden";
+/** Where the camera is: a corner (small or large), a full-height column beside the screen, filling the frame, or hidden. */
+export type CameraLayout = Corner | "bl-lg" | "br-lg" | "tl-lg" | "tr-lg" | "split-l" | "split-r" | "full" | "hidden";
+export const isSplit = (layout: CameraLayout) => layout === "split-l" || layout === "split-r";
 export type CameraTransition = "smooth" | "ease" | "quart" | "spring" | "fade" | "cut";
 /** From `t` (seconds of the recording) the camera goes to `layout`, moving for `duration`. */
 /** A part of the recording played faster. */
@@ -105,6 +106,8 @@ export const CAMERA_LAYOUTS: { value: CameraLayout; label: string }[] = [
   { value: "tr-lg", label: "Top right, large" },
   { value: "bl-lg", label: "Bottom left, large" },
   { value: "br-lg", label: "Bottom right, large" },
+  { value: "split-l", label: "Camera on the left" },
+  { value: "split-r", label: "Camera on the right" },
   { value: "full", label: "Camera only" },
   { value: "hidden", label: "Hidden" },
 ];
@@ -150,6 +153,10 @@ export type Edits = {
     /** The layout from the start; `changes` switch it later on, each with its transition. */
     layout?: CameraLayout;
     changes?: CameraChange[];
+    /** Side by side: the camera column's share of the width (0.32 unless set). */
+    splitSize?: number;
+    /** Side by side: the screen fills its side (cropping its edges) instead of fitting inside it. */
+    splitFill?: boolean;
   };
   /**
    * What's behind the screen: a gradient (`preset`, from BACKGROUNDS), a plain colour (`color`)
