@@ -185,8 +185,7 @@ const MODES: {
     suffix: ' mode',
     icon: I.sparkle,
     wallpaper: 'neon-sunset-highway-through-the-mountains',
-    // For now the Instant clip stands in until this mode has its own.
-    clip: 'https://assets.showthrough.com/landing%20page/instant%20mode.mp4',
+    clip: 'https://assets.showthrough.com/landing%20page/studio-mode-first-section.mp4',
     title: 'The demo that sells.',
     body: 'Zooms, a smooth cursor and a background, added for you. Polish it, then export.',
     features: [
@@ -302,6 +301,11 @@ const STEPS: Record<string, ClipTab[]> = {
     { id: 'camera', label: 'Camera', icon: I.person, clip: STAND_IN },
     { id: 'text', label: 'Text & blur', icon: I.text, clip: STAND_IN },
   ],
+};
+
+// A mode section that shows one clip, playing on a loop, instead of its steps (for now).
+const SECTION_CLIPS: Record<string, string> = {
+  studio: 'https://assets.showthrough.com/landing%20page/studio-mode.mp4',
 };
 
 type ClipTab = {
@@ -709,7 +713,11 @@ export function ModeSections({ locale = 'en' }: { locale?: Locale }) {
             </p>
           </div>
 
-          {STEPS[m.id] ? (
+          {SECTION_CLIPS[m.id] ? (
+            <div className='mx-auto mt-12 max-w-6xl sm:mt-14'>
+              <ModeClip src={SECTION_CLIPS[m.id]} play={0} loop />
+            </div>
+          ) : STEPS[m.id] ? (
             <div className='mt-12 sm:mt-14'>
               <StepTimeline name={`${m.label} steps`} items={STEPS[m.id]} />
             </div>
