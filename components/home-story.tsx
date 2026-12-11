@@ -115,15 +115,12 @@ function Avatar() {
   );
 }
 
-/** A product name as a small chip in the text, with its logo when there is one. */
+/** A product's logo and name in the text, like the photo and name at the start. */
 function Chip({ icon, children }: { icon?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <span
-      className={`mx-0.5 inline-flex -translate-y-px items-center gap-1.5 rounded-full border border-line bg-surface py-0.5 pr-2.5 align-middle text-[15px] font-semibold leading-6 text-text ${icon ? "pl-1.5" : "pl-2.5"}`}
-    >
-      {icon}
-      {children}
-    </span>
+    <>
+      <span className="mx-0.5 inline-block -translate-y-px align-middle">{icon}</span> <b>{children}</b>
+    </>
   );
 }
 
@@ -138,7 +135,7 @@ export function FounderNote() {
           Hi, I&rsquo;m <Avatar /> <b>Harsh</b>. I build products on the internet.
         </p>
         <p>
-          Before that, I was a freelance designer and developer, and <Chip icon={<Image src="/loom.png" alt="" width={16} height={16} className="size-4 rounded-[4px]" />}>Loom</Chip> was the tool I used most. Almost every client update was a
+          Before that, I was a freelance designer and developer, and <Chip icon={<Image src="/loom.png" alt="" width={24} height={24} className="size-6 rounded-[6px]" />}>Loom</Chip> was the tool I used most. Almost every client update was a
           video, and it saved me a lot of time.
         </p>
         <p>
@@ -147,7 +144,7 @@ export function FounderNote() {
         </p>
         <p>
           So I built{" "}
-          <Chip icon={<LogoMark className="size-4" />}>Showthrough</Chip> with three things in mind:
+          <Chip icon={<LogoMark className="size-6" />}>Showthrough</Chip> with three things in mind:
         </p>
         <ol className="list-decimal space-y-3 pl-6 marker:font-semibold marker:text-text">
           <li>
