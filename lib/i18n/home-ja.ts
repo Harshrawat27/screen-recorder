@@ -132,6 +132,8 @@ export const ja: HomeCopy = {
     ],
     macs: "Macアプリ用ライセンス{n}台分（近日公開）",
     launch: { in: "Macアプリ公開まで", live: "Macアプリ公開中", d: "日", h: "時間", m: "分", s: "秒" },
+    launchBadge: "リリース記念価格",
+    launchNote: "Macアプリ公開まで。公開後は${was}。",
     updatesBefore: "",
     updatesLink: "今後のアップデート",
     updatesAfter: "はどちらのプランにもずっと含まれます。Individualから始めて、あとから${upgrade}でチームを追加できます。",

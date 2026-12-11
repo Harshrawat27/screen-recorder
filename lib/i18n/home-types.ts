@@ -93,6 +93,8 @@ export type HomeCopy = {
     teamIncluded: string[];
     macs: string; // {n}
     launch: { in: string; live: string; d: string; h: string; m: string; s: string }; // the Mac app countdown
+    launchBadge: string;
+    launchNote: string; // {was}: the price after the Mac app launches
     updatesAfter: string; // {upgrade}
     footnote: string;
   };

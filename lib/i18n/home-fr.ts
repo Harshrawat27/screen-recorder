@@ -132,6 +132,8 @@ export const fr: HomeCopy = {
     ],
     macs: "{n} licences Mac pour l’app Mac (bientôt disponible)",
     launch: { in: "L’app Mac arrive dans", live: "L’app Mac est disponible", d: " j", h: " h", m: " min", s: " s" },
+    launchBadge: "Prix de lancement",
+    launchNote: "Jusqu’au lancement de l’app Mac. Ensuite {was} $.",
     updatesBefore: "",
     updatesLink: "Toutes les mises à jour futures",
     updatesAfter: " sont incluses dans les deux formules, à vie. Commencez avec Individual et ajoutez votre équipe plus tard pour {upgrade} $.",

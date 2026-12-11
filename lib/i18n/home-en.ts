@@ -134,6 +134,8 @@ export const en: HomeCopy = {
     ],
     macs: "{n} Mac licenses for the Mac app (coming soon)",
     launch: { in: "Mac app launches in", live: "The Mac app is live", d: "d", h: "h", m: "m", s: "s" },
+    launchBadge: "Launch price",
+    launchNote: "Until the Mac app launches. Then ${was}.",
     updatesBefore: "",
     updatesLink: "Every future update",
     updatesAfter: " is included on both plans, for life. Start with Individual and add your team later for ${upgrade}.",

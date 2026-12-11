@@ -320,6 +320,7 @@ function PlanCard({
   badge,
   price,
   was,
+  deal,
   unit,
   note,
   button,
@@ -332,6 +333,8 @@ function PlanCard({
   price: number;
   /** An earlier price, shown struck through before this one. */
   was?: number;
+  /** A short line under the price, e.g. how long it lasts. */
+  deal?: string;
   unit: string;
   note: string;
   button: React.ReactNode;
@@ -365,6 +368,7 @@ function PlanCard({
         </span>
         <span className="text-muted">{unit}</span>
       </p>
+      {deal && <p className="mt-2 text-[14px] font-medium text-[#D9451F] dark:text-[#FF8A68]">{deal}</p>}
       <p className="mt-2 min-h-[3em] text-muted">{note}</p>
       <div className="mt-6">{button}</div>
       <ul className="mt-7 space-y-3 border-t border-line pt-6 text-[15px]">
@@ -408,9 +412,10 @@ export function PlanCards({ locale = "en", className = "" }: { locale?: Locale; 
         />
         <PlanCard
           name={t.tiers.individual.name}
-          badge={t.badges.open}
+          badge={t.launchBadge}
           price={INDIVIDUAL_PRICE}
           was={WAS_PRICE.individual}
+        deal={fill(t.launchNote, { was: WAS_PRICE.individual })}
           unit={t.once}
           note={t.tiers.individual.note}
           highlight
@@ -427,9 +432,10 @@ export function PlanCards({ locale = "en", className = "" }: { locale?: Locale; 
         />
         <PlanCard
           name={t.tiers.team.name}
-          badge={t.badges.open}
+          badge={t.launchBadge}
           price={TEAM_PRICE}
           was={WAS_PRICE.team}
+        deal={fill(t.launchNote, { was: WAS_PRICE.team })}
           unit={t.once}
           note={t.tiers.team.note}
           button={
