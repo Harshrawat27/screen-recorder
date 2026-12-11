@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { languageAlternates } from "@/lib/i18n";
 import { FinalCta, SiteFooter } from "@/components/home-sections";
 import { PricingPage as PricingContent, pricingQuestions } from "@/components/pricing-page";
 import { JsonLd } from "@/components/json-ld";
@@ -11,7 +12,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Pricing: free forever, or pay once",
   description: "Showthrough is free forever: unlimited screen recordings with no time limit. Pay once for every feature: $39 for you, or $79 for your whole team. No per-seat fee, no subscription.",
-  alternates: { canonical: "/pricing" },
+  alternates: { canonical: "/pricing", languages: languageAlternates("/pricing") },
 };
 
 function Notice({ children }: { children: React.ReactNode }) {
@@ -41,7 +42,7 @@ export default async function PricingPage({ searchParams }: PageProps<"/pricing"
             breadcrumbSchema([["Pricing", "/pricing"]]),
             {
               "@type": "FAQPage",
-              mainEntity: pricingQuestions.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+              mainEntity: pricingQuestions().map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
             },
           ],
         }}

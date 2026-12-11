@@ -9,7 +9,7 @@ import { site } from "@/lib/site";
 import { languageAlternates, localePath, otherLocales } from "@/lib/i18n";
 
 // Pages that exist in every language, listed with their hreflang alternates.
-const translated = ["/", "/privacy", "/terms", "/guide"];
+const translated = ["/", "/pricing", "/privacy", "/terms", "/guide"];
 const abs = (path: string) => `${site.url}${path === "/" ? "" : path}`;
 const languages = (path: string) =>
   Object.fromEntries(Object.entries(languageAlternates(path)).map(([lang, p]) => [lang, abs(p)]));

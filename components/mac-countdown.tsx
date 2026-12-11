@@ -37,7 +37,15 @@ export function useMacLive() {
 }
 
 /** The Mac section's big countdown: days, hours, minutes and seconds in boxes. */
-export function MacCountdownBig({ live = "The Mac app is live", labels = EN }: { live?: string; labels?: Labels }) {
+export function MacCountdownBig({
+  live = "The Mac app is live",
+  labels = EN,
+  timer = "Time until the Mac app launches",
+}: {
+  live?: string;
+  labels?: Labels;
+  timer?: string;
+}) {
   const left = useLeft();
   if (left === 0)
     return (
@@ -48,7 +56,7 @@ export function MacCountdownBig({ live = "The Mac app is live", labels = EN }: {
     );
   const p = left === null ? null : parts(left);
   return (
-    <div className="mt-8 flex justify-center gap-2.5 sm:gap-3" role="timer" aria-label="Time until the Mac app launches">
+    <div className="mt-8 flex justify-center gap-2.5 sm:gap-3" role="timer" aria-label={timer}>
       {(["d", "h", "m", "s"] as const).map((k) => (
         <div key={k} className="w-[4.6rem] rounded-[16px] border border-line bg-canvas py-3 text-center sm:w-24 sm:py-4">
           <p className="font-display text-[34px] leading-none tabular-nums sm:text-[44px]" style={{ letterSpacing: "-0.02em" }}>
@@ -83,12 +91,12 @@ export function MacCountdownPill({ label, live, units = SHORT }: { label: string
 }
 
 /** "Coming soon" until launch, then "Available now". */
-export function MacTag() {
+export function MacTag({ soon = "Coming soon", available = "Available now" }: { soon?: string; available?: string }) {
   const live = useMacLive();
   return (
     <p className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-1.5 text-[13px] font-medium text-text shadow-[0_1px_2px_rgb(0_0_0/0.04)]">
       <span className={`size-1.5 rounded-full ${live ? "bg-[#22c55e]" : "bg-[#F35733]"}`} />
-      {live ? "Available now" : "Coming soon"}
+      {live ? available : soon}
     </p>
   );
 }

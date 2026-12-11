@@ -694,7 +694,7 @@ function footerColumns(locale: Locale) {
       title: t.product,
       links: [
         { href: `${home}/#how`, label: t.features },
-        { href: locale === "en" ? "/pricing" : `${home}/#pricing`, label: t.pricing },
+        { href: localePath(locale, "/pricing"), label: t.pricing },
         { href: `${home}/#faq`, label: t.faq },
         { href: "/roadmap", label: t.roadmap },
         { href: blogPath(locale), label: t.blog },

@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { HeroVideo } from '@/components/hero-video';
 import type { Locale } from '@/lib/i18n';
+import { type ModeId, landingCopy } from '@/lib/i18n/landing';
 
 // Under the hero: the three ways to use Showthrough. Folder-style tabs over a dark card; each tab
 // shows the demo framed on a wallpaper (like a Studio export). Below the hero, `ModeSections` gives
@@ -411,14 +412,15 @@ const MODES: {
 // The card and the chosen tab share this color, so the tab reads as part of the card.
 const CARD = '#161618';
 
-export function HeroModes() {
+export function HeroModes({ locale = 'en' }: { locale?: Locale }) {
+  const t = landingCopy(locale);
   return (
     <ClipTabs
       name='Modes'
       items={MODES.map((m) => ({
         id: m.id,
         label: m.label,
-        suffix: m.suffix,
+        suffix: t.modes[m.id as ModeId].suffix,
         icon: m.icon,
         clip: m.clip ?? '',
       }))}
@@ -978,9 +980,15 @@ function ModeClip({
 
 /** One section per mode: heading, the demo in the dark box, then what it can do. */
 export function ModeSections({ locale = 'en' }: { locale?: Locale }) {
+  const t = landingCopy(locale);
   return (
     <>
-      {MODES.map((m) => (
+      {MODES.map((base) => {
+        // The words in this language, with the icons and clips from MODES.
+        const tm = t.modes[base.id as ModeId];
+        const m = { ...base, title: tm.title, body: tm.body, features: base.features.map((f, i) => ({ ...f, title: tm.features[i]?.[0] ?? f.title, body: tm.features[i]?.[1] ?? f.body })) };
+        const chapters = SECTION_CHAPTERS[m.id];
+        return (
         <section
           key={m.id}
           id={`${m.id}-mode`}
@@ -989,10 +997,10 @@ export function ModeSections({ locale = 'en' }: { locale?: Locale }) {
           <div className='mx-auto max-w-3xl text-center'>
             <p className='inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-1.5 text-[13px] font-medium text-text shadow-[0_1px_2px_rgb(0_0_0/0.04)]'>
               {icon(m.icon, 'size-3.5')}
-              {m.label} mode
+              {tm.tag}
             </p>
             <h2
-              className='mt-5 text-[40px] leading-[1.04] sm:text-[56px]'
+              className='mt-5 text-balance text-[40px] leading-[1.04] sm:text-[56px]'
               style={{ letterSpacing: '-0.025em' }}
             >
               {m.title}
@@ -1002,9 +1010,13 @@ export function ModeSections({ locale = 'en' }: { locale?: Locale }) {
             </p>
           </div>
 
-          {SECTION_CHAPTERS[m.id] ? (
+          {chapters ? (
             <div className='mt-12 sm:mt-14'>
-              <ChapterTimeline name={`${m.label} steps`} {...SECTION_CHAPTERS[m.id]} />
+              <ChapterTimeline
+                name={tm.tag}
+                src={chapters.src}
+                chapters={chapters.chapters.map((c) => ({ ...c, label: t.chapters[c.id] ?? c.label }))}
+              />
             </div>
           ) : SECTION_CLIPS[m.id] ? (
             <div className='mx-auto mt-12 max-w-6xl sm:mt-14'>
@@ -1046,7 +1058,8 @@ export function ModeSections({ locale = 'en' }: { locale?: Locale }) {
             </>
           }
         </section>
-      ))}
+        );
+      })}
     </>
   );
 }

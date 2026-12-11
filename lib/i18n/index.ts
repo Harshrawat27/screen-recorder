@@ -32,7 +32,7 @@ export function fill(text: string, values: Record<string, string | number>) {
 }
 
 /** Pages that exist in every language. */
-export const translatedPaths = ["/", "/privacy", "/terms", "/guide"];
+export const translatedPaths = ["/", "/pricing", "/privacy", "/terms", "/guide"];
 
 /** Splits "/de/privacy" into { locale: "de", path: "/privacy" }; English paths have no prefix. */
 export function splitPath(pathname: string): { locale: Locale; path: string } {

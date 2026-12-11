@@ -1,5 +1,8 @@
 import Link from "next/link";
-import { Faq, Features, FinalCta, Pricing, SiteFooter } from "@/components/home-sections";
+import { Faq, FinalCta, Pricing, SiteFooter } from "@/components/home-sections";
+import { ModeSections } from "@/components/hero-modes";
+import { Comparison, FounderNote, MacComingSoon } from "@/components/home-story";
+import { PricingPage } from "@/components/pricing-page";
 import { Do, Lead, Note, Shot } from "@/components/guide";
 import { RichText } from "@/components/rich-text";
 import { SiteNav } from "@/components/site-nav";
@@ -13,12 +16,31 @@ import type { Mark } from "@/components/guide";
 
 // The home, privacy, terms and setup guide pages in German, French and Japanese.
 
+export function LocalizedPricing({ locale, price }: { locale: OtherLocale; price: number }) {
+  return (
+    <div lang={locale}>
+      <div className="sky">
+        <SiteNav locale={locale} />
+      </div>
+      <main>
+        <PricingPage locale={locale} />
+        <FinalCta price={price} locale={locale} />
+      </main>
+      <SiteFooter locale={locale} path="/pricing" />
+    </div>
+  );
+}
+
 export function LocalizedHome({ locale, price, sold }: { locale: OtherLocale; price: number; sold: number }) {
   return (
     <div lang={locale}>
       <main>
+        {/* The same sections as the English home page (app/(main)/page.tsx). */}
         <SkyHero price={price} locale={locale} />
-        <Features price={price} locale={locale} />
+        <ModeSections locale={locale} />
+        <Comparison locale={locale} />
+        <FounderNote locale={locale} />
+        <MacComingSoon price={price} locale={locale} />
         <Pricing sold={sold} price={price} locale={locale} />
         <Faq locale={locale} />
         <FinalCta price={price} locale={locale} />

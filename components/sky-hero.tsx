@@ -1,4 +1,4 @@
-import { HeroVideo, WatchDemoButton } from '@/components/hero-video';
+import { WatchDemoButton } from '@/components/hero-video';
 import { HeroModes } from '@/components/hero-modes';
 import { HeroShader } from '@/components/hero-shader';
 import { ModeHeadline } from '@/components/mode-headline';
@@ -81,7 +81,7 @@ export function SkyHero({ price, locale = 'en' }: { price: number; locale?: Loca
 
       <div className='relative mt-16 px-4 sm:mt-20 sm:px-8'>
         {/* English first: the mode tabs are still being worked out; other languages keep the plain demo. */}
-        {locale === 'en' ? <HeroModes /> : <HeroVideo locale={locale} />}
+        <HeroModes locale={locale} />
       </div>
     </section>
     </>

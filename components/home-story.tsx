@@ -3,8 +3,10 @@ import { CheckIcon, LogoMark, buttonClass } from "@/components/ui";
 import { MacCountdownBig, MacTag } from "@/components/mac-countdown";
 import { MACS } from "@/lib/pricing";
 import { site } from "@/lib/site";
+import { type Locale, fill } from "@/lib/i18n";
+import { landingCopy } from "@/lib/i18n/landing";
 
-// Home page (English): how Showthrough compares with the big names, a note from the founder,
+// Home page, every language (words in lib/i18n/landing.ts): how Showthrough compares with the big names, a note from the founder,
 // and the Mac app that's coming. Black and white; every colour comes from theme tokens.
 
 function Heading({ eyebrow, title, body }: { eyebrow?: string; title: string; body?: string }) {
@@ -15,7 +17,7 @@ function Heading({ eyebrow, title, body }: { eyebrow?: string; title: string; bo
           {eyebrow}
         </p>
       )}
-      <h2 className="mt-5 text-[40px] leading-[1.04] sm:text-[56px]" style={{ letterSpacing: "-0.025em" }}>
+      <h2 className="mt-5 text-balance text-[40px] leading-[1.04] sm:text-[56px]" style={{ letterSpacing: "-0.025em" }}>
         {title}
       </h2>
       {body && <p className="mx-auto mt-5 max-w-2xl text-lg leading-relaxed text-muted">{body}</p>}
@@ -27,35 +29,28 @@ function Heading({ eyebrow, title, body }: { eyebrow?: string; title: string; bo
 
 type Cell = string | boolean;
 const TOOLS = ["Showthrough", "Loom", "Cap", "Screen Studio", "ScreenCharm"] as const;
-// Checked on each tool's own pricing page, December 2026.
-const ROWS: { label: string; cells: Cell[] }[] = [
-  { label: "Price", cells: ["Free, or pay once", "$18 per person, every month", "$12 per person a month (Pro)", "$29 a month, or $9 a month yearly", "$79 once"] },
-  { label: "Free plan", cells: ["No video or time limit", "25 videos, 5 minutes each", "25 links a month, 5 minutes each", false, "Free to try"] },
-  { label: "Your whole team, one price", cells: [true, false, false, false, false] },
-  { label: "Where videos live", cells: ["Your own Cloudflare", "Loom’s servers", "Cap’s cloud, or your own S3", "Your Mac; links on their servers", "Your Mac; links on their servers"] },
-  { label: "Share link the moment you stop", cells: [true, true, true, true, true] },
-  { label: "Auto zoom, backgrounds, smooth cursor", cells: [true, false, true, true, true] },
-  { label: "Works on", cells: ["Chrome on any computer, Mac app soon", "Chrome, Mac, Windows, phones", "Mac, Windows, Linux", "Mac only", "Mac only"] },
-];
+// The rows (checked on each tool's own pricing page, December 2026) are in lib/i18n/landing.ts.
 
-function CellView({ value, ours }: { value: Cell; ours: boolean }) {
+function CellView({ value, ours, yes, no }: { value: Cell; ours: boolean; yes: string; no: string }) {
   if (value === true)
     return (
-      <span className={`mx-auto grid size-6 place-items-center rounded-full ${ours ? "bg-canvas text-text" : "bg-text text-canvas"}`} aria-label="Yes">
+      <span className={`mx-auto grid size-6 place-items-center rounded-full ${ours ? "bg-canvas text-text" : "bg-text text-canvas"}`} aria-label={yes}>
         <CheckIcon className="size-3.5" />
       </span>
     );
   if (value === false)
     return (
-      <span className="mx-auto block h-0.5 w-3.5 rounded-full bg-current opacity-30" aria-label="No" />
+      <span className="mx-auto block h-0.5 w-3.5 rounded-full bg-current opacity-30" aria-label={no} />
     );
   return <span>{value}</span>;
 }
 
-export function Comparison() {
+export function Comparison({ locale = "en" }: { locale?: Locale }) {
+  const t = landingCopy(locale).compare;
+  const ROWS = t.rows;
   return (
     <section id="compare" className="mx-auto max-w-6xl scroll-mt-20 px-4 pt-24 sm:px-8 sm:pt-32">
-      <Heading title="How Showthrough compares." body="The tools people usually weigh it against, side by side." />
+      <Heading title={t.title} body={t.body} />
       <div className="mt-12 overflow-x-auto rounded-[24px] border border-line bg-surface sm:mt-14">
         <table className="w-full min-w-[780px] sm:min-w-[860px] border-collapse text-left text-[14px]">
           <thead>
@@ -88,7 +83,7 @@ export function Comparison() {
                       i === 0 ? "bg-text font-medium text-canvas" : "text-muted"
                     }`}
                   >
-                    <CellView value={c} ours={i === 0} />
+                    <CellView value={c} ours={i === 0} yes={t.yes} no={t.no} />
                   </td>
                 ))}
               </tr>
@@ -96,7 +91,7 @@ export function Comparison() {
           </tbody>
         </table>
       </div>
-      <p className="mt-4 text-center text-[13px] text-faint">Prices from each company’s own pricing page, December 2026. Loom’s is the monthly price for its Business plan.</p>
+      <p className="mt-4 text-center text-[13px] text-faint">{t.note}</p>
     </section>
   );
 }
@@ -124,41 +119,56 @@ function Chip({ icon, children }: { icon?: React.ReactNode; children: React.Reac
   );
 }
 
-export function FounderNote() {
+/** Founder note text: **bold**, and {avatar}, {loom}, {showthrough} for the photo and logos. */
+function Rich({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/(\{avatar\}|\{loom\}|\{showthrough\}|\*\*[^*]+\*\*)/).map((part, i) => {
+        if (part === "{avatar}") return <Avatar key={i} />;
+        if (part === "{loom}")
+          return (
+            <Chip key={i} icon={<Image src="/loom.png" alt="" width={24} height={24} className="size-6 rounded-[6px]" />}>
+              Loom
+            </Chip>
+          );
+        if (part === "{showthrough}")
+          return (
+            <Chip key={i} icon={<LogoMark className="size-6" />}>
+              Showthrough
+            </Chip>
+          );
+        if (part.startsWith("**")) return <b key={i}>{part.slice(2, -2)}</b>;
+        return part;
+      })}
+    </>
+  );
+}
+
+export function FounderNote({ locale = "en" }: { locale?: Locale }) {
+  const t = landingCopy(locale).founder;
   return (
     <section id="story" className="mx-auto max-w-2xl scroll-mt-20 px-5 pt-24 sm:px-8 sm:pt-32">
       <h2 className="text-[40px] leading-[1.04] sm:text-[56px]" style={{ letterSpacing: "-0.025em" }}>
-        Why I built Showthrough
+        {t.title}
       </h2>
       <div className="mt-8 space-y-5 text-[17px] leading-[1.75] text-muted [&_b]:font-semibold [&_b]:text-text">
+        {t.paras.map((p) => (
+          <p key={p}>
+            <Rich text={p} />
+          </p>
+        ))}
         <p>
-          Hi, I&rsquo;m <Avatar /> <b>Harsh</b>. I build products on the internet.
-        </p>
-        <p>
-          Before that, I was a freelance designer and developer, and <Chip icon={<Image src="/loom.png" alt="" width={24} height={24} className="size-6 rounded-[6px]" />}>Loom</Chip> was the tool I used most. Almost every client update was a
-          video, and it saved me a lot of time.
-        </p>
-        <p>
-          On the free plan, the <b>5-minute limit</b> meant recording two or three videos to explain one thing. So I paid. Then two or three people
-          started working with me, and because Loom charges <b>per person, every month</b>, the bill kept growing.
-        </p>
-        <p>
-          So I built{" "}
-          <Chip icon={<LogoMark className="size-6" />}>Showthrough</Chip> with three things in mind:
+          <Rich text={t.listIntro} />
         </p>
         <ol className="list-decimal space-y-3 pl-6 marker:font-semibold marker:text-text">
-          <li>
-            <b>Pay once.</b> One price, even for your whole team. No seats, no monthly bill.
-          </li>
-          <li>
-            <b>Your videos stay yours.</b> They live in your own Cloudflare account, not on my servers. Even if you stop using Showthrough, they stay.
-          </li>
-          <li>
-            <b>Free with no limits that get in your way.</b> No video limit and no time limit, so one explanation is one video.
-          </li>
+          {t.principles.map(([head, body]) => (
+            <li key={head}>
+              <b>{head}</b> {body}
+            </li>
+          ))}
         </ol>
         <p>
-          Oh, and I read every email myself:{" "}
+          {t.email}{" "}
           <a href={`mailto:${site.contactEmail}`} className="font-medium text-text underline underline-offset-4">
             {site.contactEmail}
           </a>
@@ -170,7 +180,7 @@ export function FounderNote() {
             <p className="text-[22px] italic text-text" style={{ fontFamily: "var(--font-display)" }}>
               Harsh Rawat
             </p>
-            <p className="mt-0.5 text-[14px]">Founder of Showthrough</p>
+            <p className="mt-0.5 text-[14px]">{t.role}</p>
           </div>
         </div>
       </div>
@@ -180,7 +190,8 @@ export function FounderNote() {
 
 /* ---------- Mac app, coming soon ---------- */
 
-export function MacComingSoon({ price }: { price: number }) {
+export function MacComingSoon({ price, locale = "en" }: { price: number; locale?: Locale }) {
+  const t = landingCopy(locale).mac;
   return (
     <section id="mac" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-24 sm:px-8 sm:py-32">
       <div className="relative isolate overflow-hidden rounded-[32px] border border-line bg-surface px-6 py-16 sm:px-12 sm:py-20">
@@ -196,14 +207,11 @@ export function MacComingSoon({ price }: { price: number }) {
           }}
         />
         <div className="text-center">
-          <MacTag />
+          <MacTag soon={t.soon} available={t.available} />
         </div>
-        <Heading
-          title="Showthrough for Mac."
-          body="Record any app, not just Chrome. Your camera and controls float above everything, and the link is ready the moment you stop."
-        />
+        <Heading title={t.title} body={t.body} />
         <div className="text-center">
-          <MacCountdownBig />
+          <MacCountdownBig live={t.live} labels={t.units} timer={t.timer} />
         </div>
 
         {/* The Mac app in use, in the same frame as before */}
@@ -222,11 +230,7 @@ export function MacComingSoon({ price }: { price: number }) {
         </div>
 
         <ul className="mx-auto mt-12 grid max-w-3xl gap-4 text-left sm:grid-cols-3">
-          {[
-            { t: "Any app, any window", b: "Record the whole screen, one window or just an area." },
-            { t: "Share or keep it local", b: "Upload to your Cloudflare as you talk, or save an MP4 on your Mac." },
-            { t: "One shortcut", b: "Start, stop and share without leaving what you’re doing." },
-          ].map((f) => (
+          {t.features.map(([title, body]) => ({ t: title, b: body })).map((f) => (
             <li key={f.t} className="rounded-[16px] border border-line bg-surface/80 p-4 backdrop-blur">
               <span className="grid size-7 place-items-center rounded-full bg-text text-canvas">
                 <CheckIcon className="size-3.5" />
@@ -239,11 +243,9 @@ export function MacComingSoon({ price }: { price: number }) {
 
         <div className="mt-10 flex flex-col items-center gap-3 text-center">
           <a href="#pricing" className={buttonClass("primary", "lg")}>
-            See pricing
+            {t.button}
           </a>
-          <p className="text-sm text-muted">
-            Every paid plan comes with Mac licenses: {MACS.individual} with Individual (${price}), {MACS.team} with Team.
-          </p>
+          <p className="text-sm text-muted">{fill(t.note, { ind: MACS.individual, price, team: MACS.team })}</p>
         </div>
       </div>
     </section>
