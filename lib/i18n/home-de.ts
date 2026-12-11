@@ -101,7 +101,7 @@ export const de: HomeCopy = {
     freeIncludes: [
       "Unbegrenzt viele Aufnahmen, ohne Zeitlimit",
       "Bildschirm, Kamerablase (oder dein Foto), Mikrofon und Tab-Ton",
-      "Ein Link zum Teilen, sobald du stoppst, für jeden abspielbar",
+      "Ein Link zum Teilen, sobald du stoppst, für jeden abspielbar, mit Showthrough-Badge",
       "Suche, Zuletzt angesehen und Später ansehen",
       "Jede Aufnahme als MP4 herunterladen",
       "Videos in deinem eigenen Cloudflare, verbunden mit einem Klick",

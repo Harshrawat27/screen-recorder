@@ -101,7 +101,7 @@ export const fr: HomeCopy = {
     freeIncludes: [
       "Enregistrements illimités, sans limite de durée",
       "Écran, bulle caméra (ou votre photo), micro et son de l’onglet",
-      "Un lien de partage dès que vous arrêtez, lisible par tous",
+      "Un lien de partage dès que vous arrêtez, lisible par tous, avec un badge Showthrough",
       "Recherche, Vus récemment et À regarder plus tard",
       "Téléchargez chaque enregistrement en MP4",
       "Vidéos dans votre propre Cloudflare, connecté en un clic",

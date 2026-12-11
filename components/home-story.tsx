@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { CheckIcon, LogoMark, buttonClass } from "@/components/ui";
 import { MacCountdownBig, MacTag } from "@/components/mac-countdown";
 import { MACS } from "@/lib/pricing";
@@ -102,9 +103,15 @@ export function Comparison() {
 
 /* ---------- Founder note ---------- */
 
-function Initials() {
+function Avatar() {
   return (
-    <span className="mx-0.5 inline-grid size-6 -translate-y-px place-items-center rounded-full bg-text align-middle text-[10px] font-bold text-canvas">HR</span>
+    <Image
+      src="/harsh.jpg"
+      alt="Harsh"
+      width={28}
+      height={28}
+      className="mx-0.5 inline-block size-7 -translate-y-px rounded-full object-cover align-middle ring-2 ring-surface"
+    />
   );
 }
 
@@ -116,7 +123,7 @@ export function FounderNote() {
       </h2>
       <div className="mt-8 space-y-5 text-[17px] leading-[1.75] text-muted [&_b]:font-semibold [&_b]:text-text">
         <p>
-          Hi, I&rsquo;m <Initials /> <b>Harsh</b>, an indie developer from Delhi.
+          Hi, I&rsquo;m <Avatar /> <b>Harsh</b>, an indie developer from Delhi.
         </p>
         <p>
           For five years I freelanced in design and frontend development, and <b>Loom</b> was the tool I used most. Almost every client update was a
@@ -145,9 +152,15 @@ export function FounderNote() {
           </a>
           .
         </p>
-        <p className="pt-2 text-text" style={{ fontFamily: "var(--font-display)" }}>
-          <span className="text-[22px] italic">Harsh</span>
-        </p>
+        <div className="flex items-center gap-3.5 pt-4">
+          <Image src="/harsh.jpg" alt="" width={56} height={56} className="size-14 rounded-full object-cover" />
+          <div className="leading-tight">
+            <p className="text-[22px] italic text-text" style={{ fontFamily: "var(--font-display)" }}>
+              Harsh Rawat
+            </p>
+            <p className="mt-0.5 text-[14px]">Founder of Showthrough</p>
+          </div>
+        </div>
       </div>
     </section>
   );

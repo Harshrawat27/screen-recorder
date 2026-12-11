@@ -103,7 +103,7 @@ export const en: HomeCopy = {
     freeIncludes: [
       "Unlimited recordings, no time limit on any video",
       "Screen, camera bubble (or your photo), mic and tab audio",
-      "A share link the moment you stop, playable by anyone",
+      "A share link the moment you stop, playable by anyone, with a Showthrough badge",
       "Search, Recent and Watch later",
       "Download any recording as an MP4",
       "Videos stored in your own Cloudflare, connected in one click",

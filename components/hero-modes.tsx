@@ -448,8 +448,21 @@ const STEPS: Record<string, ClipTab[]> = {
 
 // A mode section that shows one clip, playing on a loop, instead of its steps (for now).
 const SECTION_CLIPS: Record<string, string> = {
-  instant: 'https://assets.showthrough.com/landing%20page/showthrough-launch-new-panel.mp4',
   studio: 'https://assets.showthrough.com/landing%20page/studio-mode.mp4',
+};
+
+// A mode section that shows one video split into chapters, with the timeline under it. `start` is
+// in seconds; each chapter runs until the next one starts (the last, to the end of the video).
+type Chapter = { id: string; label: string; icon: React.ReactNode; start: number };
+const SECTION_CHAPTERS: Record<string, { src: string; chapters: Chapter[] }> = {
+  instant: {
+    src: 'https://assets.showthrough.com/landing%20page/showthrough-launch-new-panel.mp4',
+    chapters: [
+      { id: 'record', label: 'Record', icon: I.record, start: 0 },
+      { id: 'stop', label: 'Stop & copy', icon: square, start: 11 },
+      { id: 'share', label: 'Paste & share', icon: I.link, start: 23 },
+    ],
+  },
 };
 
 type ClipTab = {
@@ -642,6 +655,122 @@ function FramedDemo({ mode, locale }: { mode: Mode; locale: Locale }) {
 }
 
 const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+
+/**
+ * One video, split into chapters on a timeline under it, like a video editor's: each chapter is as
+ * wide as it is long, a playhead runs across, and the video plays round and round. Pressing a
+ * chapter jumps there.
+ */
+function ChapterTimeline({ name, src, chapters }: { name: string; src: string; chapters: Chapter[] }) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const segRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const headRef = useRef<HTMLSpanElement>(null);
+  const nowRef = useRef<HTMLSpanElement>(null);
+  const [duration, setDuration] = useState(0);
+  const [at, setAt] = useState(0);
+  const starts = chapters.map((c) => c.start);
+  const ends = chapters.map((_, k) => (k + 1 < chapters.length ? chapters[k + 1].start : duration || chapters[k].start + 1));
+  const lengths = chapters.map((c, k) => Math.max(0.1, ends[k] - c.start));
+
+  // The playhead, the clock and the current chapter follow the video every frame.
+  useEffect(() => {
+    let frame = 0;
+    const tick = () => {
+      const video = videoRef.current;
+      if (video && video.duration > 0) {
+        const t = video.currentTime;
+        let k = 0;
+        while (k + 1 < starts.length && t >= starts[k + 1]) k++;
+        const seg = segRefs.current[k];
+        const p = Math.min(1, Math.max(0, (t - starts[k]) / lengths[k]));
+        if (seg && headRef.current) headRef.current.style.transform = `translateX(${seg.offsetLeft + p * seg.offsetWidth}px)`;
+        if (nowRef.current) nowRef.current.textContent = clock(t);
+        setAt((a) => (a === k ? a : k));
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  });
+
+  // Off screen: paused; back on screen: playing again.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (video.duration > 0) setDuration(video.duration);
+    const seen = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) video.play().catch(() => {});
+      else video.pause();
+    });
+    seen.observe(video);
+    return () => seen.disconnect();
+  }, []);
+
+  const go = (k: number) => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.currentTime = chapters[k].start;
+    video.play().catch(() => {});
+    setAt(k);
+  };
+
+  return (
+    <div className='mx-auto max-w-6xl'>
+      <div className='overflow-hidden rounded-[16px] sm:rounded-[22px]'>
+        <video
+          ref={videoRef}
+          src={src}
+          muted
+          loop
+          playsInline
+          preload='auto'
+          disablePictureInPicture
+          aria-hidden
+          onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
+          className='pointer-events-none block h-auto w-full'
+        />
+      </div>
+
+      <div className='mt-5 flex items-end justify-between gap-4 px-0.5 text-text sm:mt-7'>
+        <p className='text-[17px] font-semibold sm:text-[20px]'>{chapters[at].label}</p>
+        <p className='shrink-0 text-[13px] tabular-nums'>
+          <span ref={nowRef}>0:00</span>
+          <span className='text-muted'> / {clock(duration)}</span>
+        </p>
+      </div>
+
+      <div className='relative mt-3'>
+        <div role='group' aria-label={name} className='grid gap-1.5' style={{ gridTemplateColumns: lengths.map((l) => `${l}fr`).join(' ') }}>
+          {chapters.map((c, k) => {
+            const on = k === at;
+            return (
+              <button
+                key={c.id}
+                ref={(el) => {
+                  segRefs.current[k] = el;
+                }}
+                type='button'
+                aria-pressed={on}
+                aria-label={c.label}
+                onClick={() => go(k)}
+                className={`flex h-14 min-w-0 flex-col justify-between rounded-[12px] border px-2.5 py-2 text-left transition-colors duration-300 sm:h-[72px] sm:px-3.5 sm:py-3 ${
+                  on ? 'border-[#F35733]/45 bg-[#F35733]/10 text-[#D9451F] dark:bg-[#F35733]/15 dark:text-[#FF8A68]' : 'border-line bg-sunken/60 text-muted hover:text-text'
+                }`}
+              >
+                {icon(c.icon)}
+                <span className={`truncate text-[13px] font-semibold ${chapters.length > 3 ? 'hidden sm:block' : ''}`}>{c.label}</span>
+              </button>
+            );
+          })}
+        </div>
+        {/* The playhead. */}
+        <span ref={headRef} aria-hidden className='pointer-events-none absolute -top-1.5 -bottom-0.5 left-0 w-0.5 -translate-x-px rounded-full bg-text'>
+          <span className='absolute -top-1 -left-1 size-2.5 rounded-full bg-text' />
+        </span>
+      </div>
+    </div>
+  );
+}
 
 /**
  * A mode's steps as a timeline under its clip, like a video editor's: each step is as wide as its
@@ -857,7 +986,11 @@ export function ModeSections({ locale = 'en' }: { locale?: Locale }) {
             </p>
           </div>
 
-          {SECTION_CLIPS[m.id] ? (
+          {SECTION_CHAPTERS[m.id] ? (
+            <div className='mt-12 sm:mt-14'>
+              <ChapterTimeline name={`${m.label} steps`} {...SECTION_CHAPTERS[m.id]} />
+            </div>
+          ) : SECTION_CLIPS[m.id] ? (
             <div className='mx-auto mt-12 max-w-6xl sm:mt-14'>
               <ModeClip src={SECTION_CLIPS[m.id]} play={0} loop />
             </div>
