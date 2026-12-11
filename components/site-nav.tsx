@@ -17,7 +17,8 @@ function navLinks(locale: Locale): { href: string; label: string; demo?: boolean
   const home = localePath(locale, "/");
   return [
     { href: `${home === "/" ? "" : home}/#how`, label: t.how, demo: true },
-    { href: `${home === "/" ? "" : home}/#pricing`, label: t.pricing },
+    // The pricing page is in English; other languages go to the pricing section on their home page.
+    { href: home === "/" ? "/pricing" : `${home}/#pricing`, label: t.pricing },
     { href: localePath(locale, "/guide"), label: t.guide },
     { href: blogPath(locale), label: t.blog },
   ];

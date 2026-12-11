@@ -20,7 +20,7 @@ export function Header() {
         <Logo />
         <nav className="flex items-center gap-1">
           <div className="hidden items-center gap-1 sm:flex">
-            <Link href="/#pricing" className={buttonClass("ghost", "sm")}>
+            <Link href="/pricing" className={buttonClass("ghost", "sm")}>
               Pricing
             </Link>
             <WatchDemoButton className={buttonClass("ghost", "sm")}>How it works</WatchDemoButton>
@@ -51,7 +51,7 @@ export function Footer() {
           <Link href="/terms" className="hover:text-text">
             Terms
           </Link>
-          <Link href="/#pricing" className="hover:text-text">
+          <Link href="/pricing" className="hover:text-text">
             Pricing
           </Link>
         </nav>
