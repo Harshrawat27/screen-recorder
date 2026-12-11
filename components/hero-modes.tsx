@@ -721,16 +721,16 @@ export function ModeSections({ locale = 'en' }: { locale?: Locale }) {
             <div className='mt-12 sm:mt-14'>
               <StepTimeline name={`${m.label} steps`} items={STEPS[m.id]} />
             </div>
+          ) : m.clip ? (
+            <div className='mx-auto mt-12 max-w-6xl sm:mt-14'>
+              <ModeClip src={m.clip} play={0} loop />
+            </div>
           ) : (
             <div
               className='mt-12 rounded-[24px] bg-[var(--card)] p-3 sm:mt-14 sm:rounded-[32px] sm:p-8 lg:p-10'
               style={{ '--card': CARD } as React.CSSProperties}
             >
-              {m.clip ? (
-                <ModeClip src={m.clip} play={0} loop />
-              ) : (
-                <FramedDemo mode={m} locale={locale} />
-              )}
+              <FramedDemo mode={m} locale={locale} />
             </div>
           )}
 
