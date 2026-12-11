@@ -1,12 +1,13 @@
 import { HeroVideo, WatchDemoButton } from '@/components/hero-video';
-// import { HeroModes } from '@/components/hero-modes'; // the mode tabs, hidden for now
+import { HeroModes } from '@/components/hero-modes';
+import { HeroShader } from '@/components/hero-shader';
 import { ModeHeadline } from '@/components/mode-headline';
 import { SendToComputer } from '@/components/send-to-computer';
 import { SiteNav } from '@/components/site-nav';
 import { buttonClass } from '@/components/ui';
 import { type Locale, fill, localePath } from '@/lib/i18n';
 import { homeCopy } from '@/lib/i18n/home';
-import { MAC_PRICE } from '@/lib/pricing';
+import { TEAM_PRICE } from '@/lib/pricing';
 import './sky-hero.css';
 
 // Cloudflare's mark (from Simple Icons, CC0), set in front of the first "Cloudflare" in a line.
@@ -34,6 +35,7 @@ export function SkyHero({ price, locale = 'en' }: { price: number; locale?: Loca
     <>
     <SiteNav locale={locale} />
     <section className='sky relative isolate overflow-hidden'>
+      <HeroShader />
 
       <div className='relative mx-auto flex max-w-5xl flex-col items-center px-5 pt-8 text-center sm:px-8 sm:pt-28'>
         {/* Phones only: about half of visitors arrive on a phone, where Showthrough can't record. */}
@@ -50,7 +52,7 @@ export function SkyHero({ price, locale = 'en' }: { price: number; locale?: Loca
           <span className='font-semibold'>{fill(t.pillPrice, { price })}</span>
           <span>
             <span className='hidden sm:inline'>{t.pillUpdates}</span>
-            <span className='text-muted'>{fill(t.pillAfterMac, { mac: MAC_PRICE })}</span>
+            <span className='text-muted'>{fill(t.pillAfterMac, { team: TEAM_PRICE })}</span>
           </span>
         </p>
 
@@ -79,7 +81,7 @@ export function SkyHero({ price, locale = 'en' }: { price: number; locale?: Loca
 
       <div className='relative mt-16 px-4 sm:mt-20 sm:px-8'>
         {/* English first: the mode tabs are still being worked out; other languages keep the plain demo. */}
-        <HeroVideo locale={locale} />
+        {locale === 'en' ? <HeroModes /> : <HeroVideo locale={locale} />}
       </div>
     </section>
     </>

@@ -23,10 +23,10 @@ export const fr: HomeCopy = {
     phoneSend: "M’envoyer le lien",
     phoneCopied: "Lien copié",
     phoneShareText: "Enregistreur d’écran à essayer sur ordinateur",
-    pillLabel: "Offre à vie :",
-    pillPrice: "{price} $ une fois",
+    pillLabel: "Un seul paiement :",
+    pillPrice: "{price} $",
     pillUpdates: "avec toutes les mises à jour futures, ",
-    pillAfterMac: "{mac} $ après l’app Mac",
+    pillAfterMac: "{team} $ pour toute votre équipe",
     h1: "L’enregistreur d’écran qui vous appartient : le mode Instantané pour la réunion que vous pouvez sauter, le mode Studio pour la démo qui vend, et le mode Capture pour le pavé Slack que vous n’écrirez pas.",
     joiner: " pour",
     modes: [
@@ -54,7 +54,7 @@ export const fr: HomeCopy = {
     },
     price: {
       title: "Gratuit, puis un seul paiement",
-      body: "Enregistrez et partagez gratuitement, pour toujours. Un paiement unique de {price} $ débloque les commentaires, les équipes et plus pour tout le monde. Pas de licence par personne, pas d’abonnement.",
+      body: "Enregistrez et partagez gratuitement, pour toujours. {price} $ une fois ajoute les commentaires, l’IA et plus ; {team} $ une fois pour toute votre équipe. Pas de licence par personne, pas d’abonnement.",
     },
     bubble: { title: "Bulle caméra", body: "Montrez votre visage dans un coin pour que ça ressemble à une vraie conversation." },
     viewer: { title: "Tout le monde peut regarder", body: "Les spectateurs ouvrent simplement le lien. Il fonctionne dans n’importe quel navigateur et sur n’importe quel téléphone, sans compte." },
@@ -92,7 +92,7 @@ export const fr: HomeCopy = {
   },
   pricing: {
     title: "Gratuit pour toujours. Payez une fois pour plus.",
-    body: "Loom facture chaque personne, chaque mois. Showthrough est gratuit pour enregistrer et partager, sans limite. Payez une fois pour ajouter les commentaires, les notifications et toute votre équipe.",
+    body: "Loom facture chaque personne, chaque mois. Showthrough est gratuit pour enregistrer et partager, sans limite. Payez une fois pour toutes les fonctionnalités : pour vous seul, ou pour toute votre équipe.",
     free: "Gratuit",
     forever: "Pour toujours",
     noCard: "sans carte bancaire",
@@ -107,28 +107,33 @@ export const fr: HomeCopy = {
       "Vidéos dans votre propre Cloudflare, connecté en un clic",
     ],
     paidHeading: "Payant : un seul paiement, à vous pour toujours",
-    macEverything: "Tout ce qui est dans À vie",
+    teamEverything: "Tout ce qui est dans Individual",
     savingsTitle: "Combien votre équipe économise par rapport à Loom",
     tiers: {
-      first100: { name: "À vie", updates: "Mises à jour à vie", note: "Un seul paiement. Toutes les mises à jour futures incluses." },
-      launch: { name: "Après l’app Mac", updates: "Mises à jour futures peut-être payantes", note: "Le prix une fois l’app Mac disponible." },
+      individual: { name: "Individual", updates: "Toutes les mises à jour futures", note: "Toutes les fonctionnalités, pour une personne." },
+      team: { name: "Team", updates: "Toutes les mises à jour futures", note: "Toutes les fonctionnalités, pour toute votre équipe." },
     },
     badges: { open: "Disponible", closed: "Fermé", ended: "Terminé", later: "Bientôt" },
     once: "une fois",
     buy: "Acheter pour {price} $",
-    laterButton: "Dès que l’app Mac sera disponible",
+    buyTeam: "Acheter Team pour {price} $",
     paidIncludes: "La version payante inclut",
     included: [
       "Tout ce qui est dans Gratuit",
       "Commentaires, réactions et nombre de vues sur chaque vidéo",
       "Notifications en direct quand quelqu’un regarde, commente ou réagit",
-      "Invitez toute votre équipe, sans prix par personne",
+      "Sous-titres, titres et résumés par IA",
       "Dossiers et boutons sous vos vidéos (réserver un appel, ouvrir un document)",
-      "Pages de partage sans « Recorded with Showthrough »",
+      "Montage, import de vos vidéos, pages de partage sans « Recorded with Showthrough »",
     ],
+    teamIncluded: [
+      "Invitez toute votre équipe, sans prix par personne",
+      "Une bibliothèque partagée où tout le monde enregistre",
+    ],
+    macs: "{n} licences Mac pour l’app Mac (bientôt disponible)",
     updatesBefore: "",
-    updatesLink: "Mises à jour futures",
-    updatesAfter: " gratuites à vie si vous achetez à {price} $. Une fois l’app Mac disponible, le prix passe à {mac} $ et les mises à jour futures pourront devenir payantes.",
+    updatesLink: "Toutes les mises à jour futures",
+    updatesAfter: " sont incluses dans les deux formules, à vie. Commencez avec Individual et ajoutez votre équipe plus tard pour {upgrade} $.",
     footnote:
       "Gratuit pour toujours ou un paiement unique : jamais d’abonnement. Le stockage Cloudflare est gratuit jusqu’à 10 Go ; au-delà, Cloudflare facture votre compte environ 0,015 $ par Go et par mois.",
   },
@@ -143,7 +148,7 @@ export const fr: HomeCopy = {
   faqs: [
     {
       q: "Showthrough est-il vraiment gratuit ?",
-      a: "Oui, pour toujours et sans piège. Enregistrez autant de vidéos que vous voulez, aussi longtemps que vous voulez : aucune limite de vidéos ni de durée, pas de filigrane, pas de carte bancaire. Vos enregistrements restent dans votre propre compte Cloudflare, pas sur nos serveurs, donc ils ne nous coûtent rien et nous n’avons jamais besoin de les limiter. La version payante est un paiement unique qui ajoute les commentaires, les réactions, les notifications en direct, toute votre équipe, les dossiers et les boutons sous vos vidéos.",
+      a: "Oui, pour toujours et sans piège. Enregistrez autant de vidéos que vous voulez, aussi longtemps que vous voulez : aucune limite de vidéos ni de durée, pas de filigrane, pas de carte bancaire. Vos enregistrements restent dans votre propre compte Cloudflare, pas sur nos serveurs, donc ils ne nous coûtent rien et nous n’avons jamais besoin de les limiter. La version payante est un paiement unique qui ajoute les commentaires, les réactions, les notifications en direct, les dossiers et les boutons sous vos vidéos ; avec Team, toute votre équipe.",
     },
     {
       q: "Ai-je besoin d’un compte Cloudflare ?",
@@ -170,12 +175,12 @@ export const fr: HomeCopy = {
       a: "Oui. Showthrough est une extension Chrome, elle fonctionne partout où Chrome tourne : Mac, Windows, Linux et ChromeOS.",
     },
     {
-      q: "Le prix va-t-il augmenter ?",
-      a: "Oui. Aujourd’hui, la version payante coûte 39 $ une fois, avec toutes les mises à jour futures à vie. Une fois l’app Mac disponible, le prix passera à 79 $ et les mises à jour futures pourront devenir payantes pour les personnes qui achètent à ce moment-là. Si vous achetez maintenant à 39 $, vous gardez toutes les mises à jour.",
+      q: "Individual ou Team ?",
+      a: "Individual (39 $ une fois) donne toutes les fonctionnalités à une personne, avec 3 licences Mac. Team (79 $ une fois) ajoute des membres d’équipe illimités dans une bibliothèque partagée, avec 7 licences Mac. Les deux incluent toutes les mises à jour futures. Commencez avec Individual et passez à Team plus tard pour 40 $.",
     },
     {
       q: "Est-ce un abonnement ?",
-      a: "Non. Showthrough est gratuit pour toujours, et la version payante est un paiement unique pour toute votre équipe. Le seul autre coût possible est le stockage Cloudflare au-delà des 10 Go gratuits, facturé via votre propre compte Cloudflare.",
+      a: "Non. Showthrough est gratuit pour toujours, et les deux formules payantes sont un paiement unique. Team couvre toutes les personnes que vous invitez, sans prix par personne. Le seul autre coût possible est le stockage Cloudflare au-delà des 10 Go gratuits, facturé via votre propre compte Cloudflare.",
     },
     {
       q: "Puis-je être remboursé ?",
@@ -188,7 +193,7 @@ export const fr: HomeCopy = {
   ],
   cta: {
     title: "Enregistrez gratuitement. Sans limite.",
-    body: "Vidéos illimitées, aucune limite de durée, gratuit pour toujours. Besoin des commentaires, des notifications et de votre équipe ? Payez {price} $ une fois, avec toutes les mises à jour futures.",
+    body: "Vidéos illimitées, aucune limite de durée, gratuit pour toujours. Besoin des commentaires, de l’IA et plus ? Payez {price} $ une fois, ou {team} $ pour toute votre équipe, avec toutes les mises à jour futures.",
     start: "Commencer gratuitement",
     buy: "Acheter pour {price} $",
   },

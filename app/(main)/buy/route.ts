@@ -1,28 +1,43 @@
 import { NextResponse } from "next/server";
-import { createCheckout, ownAccess } from "@/lib/billing";
+import { canUpgrade, createCheckout, ownAccess } from "@/lib/billing";
 import { requestOrigin } from "@/lib/origin";
 import { getSession } from "@/lib/session";
-import { PUBLIC_CODES } from "@/lib/pricing";
+import { PUBLIC_CODES, type SalePlan } from "@/lib/pricing";
 
 export const dynamic = "force-dynamic";
 
-// Every "Buy" button points here. Signed out: sign in first and come back. Already bought it
-// themselves: straight to the dashboard. Otherwise: open a Dodo checkout for the tier on sale.
+// Every "Buy" button points here: /buy (Individual), /buy?plan=team, /buy?plan=upgrade.
+// Signed out: sign in first and come back. Individual buyers asking for Team get the $40 upgrade.
+// Anyone else who already bought: straight to the dashboard. Otherwise: open a Dodo checkout.
+const PLANS: SalePlan[] = ["individual", "team", "upgrade"];
+
 export async function GET(request: Request) {
   const origin = await requestOrigin();
+  const url = new URL(request.url);
   // An optional discount code, e.g. /buy?code=INDIA50. Only codes we publish are passed on.
-  const asked = new URL(request.url).searchParams.get("code")?.toUpperCase() ?? null;
+  const asked = url.searchParams.get("code")?.toUpperCase() ?? null;
   const code = asked && (PUBLIC_CODES as readonly string[]).includes(asked) ? asked : null;
-  const back = code ? `/buy?code=${code}` : "/buy";
+  const wanted = url.searchParams.get("plan") as SalePlan | null;
+  let plan: SalePlan = wanted && PLANS.includes(wanted) ? wanted : "individual";
+  const query = new URLSearchParams();
+  if (plan !== "individual") query.set("plan", plan);
+  if (code) query.set("code", code);
+  const back = query.size ? `/buy?${query}` : "/buy";
   const session = await getSession();
   if (!session) return NextResponse.redirect(`${origin}/login?next=${encodeURIComponent(back)}`);
 
   // Only their own purchase counts here: someone covered by a team may still want a plan of their own.
   const access = await ownAccess(session.user);
-  if (access.paid) return NextResponse.redirect(`${origin}/dashboard`);
+  if (access.paid) {
+    if (canUpgrade(access) && plan !== "individual") plan = "upgrade";
+    else return NextResponse.redirect(`${origin}/dashboard`);
+  } else if (plan === "upgrade") {
+    // Nothing to upgrade from yet.
+    return NextResponse.redirect(`${origin}/pricing`);
+  }
 
   try {
-    const checkout = await createCheckout(session.user, origin, code);
+    const checkout = await createCheckout(session.user, origin, code, plan);
     if (!checkout) return NextResponse.redirect(`${origin}/pricing?soldout=1`);
     return NextResponse.redirect(checkout.url);
   } catch (err) {

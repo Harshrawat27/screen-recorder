@@ -8,7 +8,7 @@ import { Avatar } from '@/components/dashboard-ui';
 import { Logo } from '@/components/header';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { UpdateBox } from '@/components/update-box';
-import { getAccess, ownAccess } from '@/lib/billing';
+import { MAC_KEY_TIERS, getAccess, getPurchases, ownAccess } from '@/lib/billing';
 import { WORKER_VERSION } from '@/lib/cloudflare';
 import { TeamSwitcher } from '@/components/team-ui';
 import { firstName, getTeamContext, teamChoices } from '@/lib/team';
@@ -42,6 +42,8 @@ export default async function DashboardLayout({
   const offline = (await headers()).get('x-pathname') === '/dashboard/offline';
   if (!ready && !offline) redirect('/onboarding');
   const member = team.role === 'member';
+  // Mac license keys: only for buyers of Individual, Team or the upgrade (older buyers get theirs at launch).
+  const mac = !member && (await getPurchases(user.id).catch(() => [])).some((p) => MAC_KEY_TIERS.includes(p.tier));
   // Everyone has their own (free or paid) space, plus any teams they're on.
   const choices = await teamChoices(user, true);
   const switcher = <TeamSwitcher choices={choices} current={team.ownerId} />;
@@ -65,7 +67,7 @@ export default async function DashboardLayout({
         </div>
         {choices.length > 1 && <div className='px-3 pb-4'>{switcher}</div>}
         <div className='min-h-0 flex-1 overflow-y-auto px-3'>
-          <SidebarNav member={member} limited={!ready} />
+          <SidebarNav member={member} limited={!ready} mac={mac} />
         </div>
         {update && <UpdateBox {...update} />}
         {adminBehind && (
@@ -105,7 +107,7 @@ export default async function DashboardLayout({
           </div>
         </div>
         {choices.length > 1 && <div className='pb-3'>{switcher}</div>}
-        <MobileNav member={member} limited={!ready} />
+        <MobileNav member={member} limited={!ready} mac={mac} />
       </header>
 
       <div className='min-w-0 flex-1'>

@@ -108,12 +108,24 @@ const workspace: Item[] = [
   },
 ];
 
+/** Mac license keys: only for accounts that bought a plan that comes with them. */
+const MAC: Item = {
+  href: "/dashboard/mac",
+  label: "Mac licenses",
+  icon: icon(
+    <>
+      <rect x="3" y="4" width="14" height="9.5" rx="1.6" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M7.5 16.5h5M10 13.5v3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </>,
+  ),
+};
+
 /** Every dashboard page, for search. */
 export const dashboardPages = [...library, ...workspace].map(({ href, label, icon }) => ({ href, label, icon }));
 
 /** Team members don't see the admin's Usage and Billing, and "Manage team" is just "Team". */
-function workspaceItems(member: boolean): Item[] {
-  if (!member) return workspace;
+function workspaceItems(member: boolean, mac = false): Item[] {
+  if (!member) return mac ? [...workspace, MAC] : workspace;
   return workspace
     .filter((item) => item.href !== "/dashboard/usage" && item.href !== "/dashboard/billing")
     .map((item) => (item.href === "/dashboard/team" ? { ...item, label: "Team" } : item));
@@ -139,7 +151,7 @@ function NavLink({ item, pathname, compact = false }: { item: Item; pathname: st
   );
 }
 
-export function SidebarNav({ member = false, limited = false }: { member?: boolean; limited?: boolean }) {
+export function SidebarNav({ member = false, limited = false, mac = false }: { member?: boolean; limited?: boolean; mac?: boolean }) {
   const pathname = usePathname();
   if (limited)
     return (
@@ -159,7 +171,7 @@ export function SidebarNav({ member = false, limited = false }: { member?: boole
       <div>
         <p className="px-3 pb-2 text-xs font-medium text-faint">Workspace</p>
         <div className="space-y-0.5">
-          {workspaceItems(member).map((item) => (
+          {workspaceItems(member, mac).map((item) => (
             <NavLink key={item.href} item={item} pathname={pathname} />
           ))}
         </div>
@@ -168,7 +180,7 @@ export function SidebarNav({ member = false, limited = false }: { member?: boole
   );
 }
 
-export function MobileNav({ member = false, limited = false }: { member?: boolean; limited?: boolean }) {
+export function MobileNav({ member = false, limited = false, mac = false }: { member?: boolean; limited?: boolean; mac?: boolean }) {
   const pathname = usePathname();
   const ref = useRef<HTMLElement>(null);
   // Keep the current page's tab in view when it sits past the edge of the screen.
@@ -177,7 +189,7 @@ export function MobileNav({ member = false, limited = false }: { member?: boolea
   }, [pathname]);
   return (
     <nav ref={ref} aria-label="Dashboard" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
-      {(limited ? [OFFLINE, SETUP] : [...library, ...workspaceItems(member)]).map((item) => (
+      {(limited ? [OFFLINE, SETUP] : [...library, ...workspaceItems(member, mac)]).map((item) => (
         <NavLink key={item.href} item={item} pathname={pathname} compact />
       ))}
     </nav>

@@ -4,7 +4,7 @@ import { after } from "next/server";
 import { track } from "@/lib/analytics";
 import { pool } from "@/lib/db";
 import { WORKER_VERSION } from "@/lib/cloudflare";
-import { type Tier, type TierId, openTier, tiers } from "@/lib/pricing";
+import { NO_TEAM_TIERS, type SalePlan, type Tier, type TierId, tierOf, tiers } from "@/lib/pricing";
 
 // Payments with Dodo. A purchase row means the account has paid; that is what unlocks the
 // dashboard and "Connect Cloudflare". Rows are written by the Dodo webhook, and also when the
@@ -43,8 +43,12 @@ const apiBase = () =>
 const productIds: Record<TierId, string | undefined> = {
   first20: process.env.DODO_FIRSTTWENTY_PRODUCT,
   first100: process.env.DODO_FIRSTHUNDRED_PRODUCT,
-  // Not on sale yet.
+  // Never sold.
   launch: undefined,
+  // On sale now. The IDs are the live products; set the variables to use others (e.g. test mode).
+  individual: process.env.DODO_INDIVIDUAL_PRODUCT || "pdt_0NtqZWTY6lqUjvATGUHTV",
+  team: process.env.DODO_TEAM_PRODUCT || "pdt_0NtqZG08kdxfSsXeIjRMr",
+  upgrade: process.env.DODO_UPGRADE_PRODUCT || "pdt_0NtqZeuOaRvY6ctZDpmgX",
 };
 
 function tierForProduct(productId: string): TierId | null {
@@ -95,14 +99,28 @@ function hasFreeAccess(email: string) {
     .includes(email.toLowerCase());
 }
 
-/** `viaTeam`: covered by the admin's purchase, as a member of their team. */
-export type Access = { paid: boolean; purchase: Purchase | null; free: boolean; viaTeam?: boolean };
+/** Every paid purchase of an account, oldest first (an Individual buyer who upgraded has two). */
+export async function getPurchases(userId: string): Promise<Purchase[]> {
+  await ensureSchema();
+  const { rows } = await pool.query<Purchase>("select * from purchase where user_id = $1 and status = 'paid' order by created_at asc", [userId]);
+  return rows;
+}
+
+/**
+ * `viaTeam`: covered by the admin's purchase, as a member of their team.
+ * `teams`: can add team members. Every paid plan can except Individual (until it's upgraded).
+ */
+export type Access = { paid: boolean; purchase: Purchase | null; free: boolean; viaTeam?: boolean; teams?: boolean };
 
 export async function ownAccess(user: { id: string; email: string }): Promise<Access> {
-  if (hasFreeAccess(user.email)) return { paid: true, purchase: null, free: true };
-  const purchase = await getPurchase(user.id);
-  return { paid: Boolean(purchase), purchase, free: false };
+  if (hasFreeAccess(user.email)) return { paid: true, purchase: null, free: true, teams: true };
+  const purchases = await getPurchases(user.id);
+  const purchase = purchases[0] ?? null;
+  return { paid: Boolean(purchase), purchase, free: false, teams: purchases.some((p) => !NO_TEAM_TIERS.includes(p.tier)) };
 }
+
+/** Individual buyers who haven't upgraded yet: they're the ones offered the upgrade. */
+export const canUpgrade = (access: Access) => access.paid && !access.free && !access.teams;
 
 /** Whether someone can use Showthrough: their own purchase, or the admin's of any team they're in. */
 export async function getAccess(user: { id: string; email: string }): Promise<Access> {
@@ -129,10 +147,14 @@ async function dodo<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
-/** Starts a Dodo checkout for whichever tier is on sale. Returns null when nothing is on sale. */
-export async function createCheckout(user: { id: string; email: string; name: string }, origin: string, code?: string | null): Promise<{ url: string; tier: Tier } | null> {
-  const tier = openTier();
-  if (!tier) return null;
+/** Starts a Dodo checkout for a plan on sale. */
+export async function createCheckout(
+  user: { id: string; email: string; name: string },
+  origin: string,
+  code?: string | null,
+  plan: SalePlan = "individual",
+): Promise<{ url: string; tier: Tier } | null> {
+  const tier = tierOf(plan);
   const productId = productIds[tier.id];
   if (!productId) throw new Error(`No Dodo product ID set for the ${tier.id} tier`);
 
@@ -142,7 +164,8 @@ export async function createCheckout(user: { id: string; email: string; name: st
       body: JSON.stringify({
         product_cart: [{ product_id: productId, quantity: 1 }],
         customer: { email: user.email, name: user.name || user.email },
-        return_url: `${origin}/onboarding?checkout=done`,
+        // An upgrade is for someone already set up: back to their team page. Everyone else: onboarding.
+        return_url: plan === "upgrade" ? `${origin}/dashboard/team?checkout=done` : `${origin}/onboarding?checkout=done`,
         cancel_url: `${origin}/pricing`,
         metadata: { user_id: user.id, tier: tier.id },
         ...(codes.length ? { discount_codes: codes } : {}),
@@ -251,6 +274,40 @@ export async function currentOffer(): Promise<{ sold: number; tier: Tier | null;
   } catch (err) {
     console.error("Could not count purchases", err);
   }
-  const tier = openTier();
-  return { sold, tier, price: tier?.price ?? tiers[tiers.length - 1].price };
+  const tier = tierOf("individual");
+  return { sold, tier, price: tier.price };
+}
+
+// ---- Mac license keys ----------------------------------------------------------------------
+// Individual, Team and Upgrade purchases come with a Dodo license key (Dodo emails it). We don't
+// store keys: the Mac licenses page asks Dodo for them, with how many Macs each one is on.
+
+/** Purchases that come with a Mac license key. Older purchases get theirs when the Mac app launches. */
+export const MAC_KEY_TIERS: string[] = ["individual", "team", "upgrade"];
+
+export type MacLicense = { paymentId: string; tier: TierId; key: string | null; used: number; limit: number | null; status: string };
+
+export async function macLicenses(purchases: Purchase[]): Promise<MacLicense[]> {
+  const keyed = purchases.filter((p) => MAC_KEY_TIERS.includes(p.tier));
+  if (!keyed.length) return [];
+  // The Dodo customer, from any of their payments.
+  type Grant = { payment_id: string | null; license_key: { key: string; status: string; activations_used: number; activations_limit: number | null } | null };
+  const payment = await dodo<{ customer?: { customer_id?: string } }>(`/payments/${encodeURIComponent(keyed[0].payment_id)}`);
+  const customerId = payment.customer?.customer_id;
+  const grants: Grant[] = [];
+  if (customerId) {
+    const res = await dodo<{ items: Grant[] }>(`/customers/${encodeURIComponent(customerId)}/entitlement-grants?integration_type=license_key&page_size=100`);
+    grants.push(...(res.items ?? []));
+  }
+  return keyed.map((p) => {
+    const grant = grants.find((g) => g.payment_id === p.payment_id && g.license_key);
+    return {
+      paymentId: p.payment_id,
+      tier: p.tier as TierId,
+      key: grant?.license_key?.key ?? null,
+      used: grant?.license_key?.activations_used ?? 0,
+      limit: grant?.license_key?.activations_limit ?? null,
+      status: grant?.license_key?.status ?? "pending",
+    };
+  });
 }

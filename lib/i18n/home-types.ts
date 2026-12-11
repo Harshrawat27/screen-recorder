@@ -23,7 +23,7 @@ export type HomeCopy = {
     pillLabel: string;
     pillPrice: string; // {price}
     pillUpdates: string;
-    pillAfterMac: string; // {mac}
+    pillAfterMac: string; // {team}
     h1: string;
     /** Headline: "{mode}{joiner}" / "{job}", e.g. "Instant mode" + " for the" / "standup you can skip." The joiner carries its own leading space (none in Japanese). */
     joiner: string;
@@ -79,18 +79,20 @@ export type HomeCopy = {
     startFree: string;
     freeIncludes: string[];
     paidHeading: string;
-    macEverything: string; // first line of the $79 card
+    teamEverything: string; // first line of the Team card
     savingsTitle: string; // heading above the Loom calculator
-    tiers: { first100: { name: string; updates: string; note: string }; launch: { name: string; updates: string; note: string } };
+    tiers: { individual: { name: string; updates: string; note: string }; team: { name: string; updates: string; note: string } };
     badges: { open: string; closed: string; ended: string; later: string };
     once: string;
     buy: string; // {price}
-    laterButton: string;
+    buyTeam: string; // {price}
     paidIncludes: string;
     included: string[];
     updatesBefore: string;
     updatesLink: string;
-    updatesAfter: string; // {price} {mac}
+    teamIncluded: string[];
+    macs: string; // {n}
+    updatesAfter: string; // {upgrade}
     footnote: string;
   };
   savings: { people: string; loomOver: string; oursEver: string; keeps: string; note: string };

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { Faq, Pricing, SiteFooter } from "@/components/home-sections";
+import { FinalCta, SiteFooter } from "@/components/home-sections";
+import { PricingPage as PricingContent, pricingQuestions } from "@/components/pricing-page";
 import { JsonLd } from "@/components/json-ld";
 import { SiteNav } from "@/components/site-nav";
 import { currentOffer } from "@/lib/billing";
@@ -8,8 +9,8 @@ import { breadcrumbSchema, softwareAppSchema } from "@/lib/schema";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Pricing: free forever, or pay once for your whole team",
-  description: "Showthrough is free forever: unlimited screen recordings with no time limit. Pay once to add comments, notifications and your whole team. No per-seat fee, no subscription.",
+  title: "Pricing: free forever, or pay once",
+  description: "Showthrough is free forever: unlimited screen recordings with no time limit. Pay once for every feature: $39 for you, or $79 for your whole team. No per-seat fee, no subscription.",
   alternates: { canonical: "/pricing" },
 };
 
@@ -22,7 +23,7 @@ function Notice({ children }: { children: React.ReactNode }) {
 }
 
 export default async function PricingPage({ searchParams }: PageProps<"/pricing">) {
-  const { sold, price } = await currentOffer();
+  const { price } = await currentOffer();
   const params = await searchParams;
 
   let notice: React.ReactNode = null;
@@ -32,14 +33,25 @@ export default async function PricingPage({ searchParams }: PageProps<"/pricing"
 
   return (
     <>
-      <JsonLd data={{ "@context": "https://schema.org", "@graph": [softwareAppSchema(price), breadcrumbSchema([["Pricing", "/pricing"]])] }} />
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@graph": [
+            softwareAppSchema(price),
+            breadcrumbSchema([["Pricing", "/pricing"]]),
+            {
+              "@type": "FAQPage",
+              mainEntity: pricingQuestions.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+            },
+          ],
+        }}
+      />
       <div className="sky">
         <SiteNav />
       </div>
-      <main className="pt-6">
-        <h1 className="sr-only">Showthrough pricing: free forever, or pay once for more</h1>
-        <Pricing sold={sold} price={price} notice={notice} />
-        <Faq />
+      <main>
+        <PricingContent notice={notice} />
+        <FinalCta price={price} />
       </main>
       <SiteFooter />
     </>

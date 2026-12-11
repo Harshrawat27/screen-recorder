@@ -3,7 +3,7 @@ import { CookieSettingsLink } from "@/components/analytics";
 import { Savings } from "@/components/savings";
 import { CheckIcon, LogoMark, buttonClass } from "@/components/ui";
 import { site } from "@/lib/site";
-import { LIFETIME_PRICE, MAC_PRICE, shownTiers } from "@/lib/pricing";
+import { INDIVIDUAL_PRICE, MACS, TEAM_PRICE, UPGRADE_PRICE } from "@/lib/pricing";
 import { type Locale, blogPath, fill, localeNames, localePath, locales, switchHref } from "@/lib/i18n";
 import { homeCopy } from "@/lib/i18n/home";
 import { ui } from "@/lib/i18n/ui";
@@ -269,7 +269,7 @@ export function Features({ price, locale = "en" }: { price: number; locale?: Loc
         <Tile className="md:col-span-2" title={t.cloud.title} body={t.cloud.body}>
           <CloudVisual v={v} />
         </Tile>
-        <Tile title={t.price.title} body={fill(t.price.body, { price })}>
+        <Tile title={t.price.title} body={fill(t.price.body, { price, team: TEAM_PRICE })}>
           <PriceVisual price={price} v={v} />
         </Tile>
         <Tile title={t.bubble.title} body={t.bubble.body}>
@@ -294,7 +294,6 @@ export function Features({ price, locale = "en" }: { price: number; locale?: Loc
 
 /* ---------- Pricing ---------- */
 
-type P = HomeCopy["pricing"];
 
 function Check() {
   return (
@@ -371,19 +370,73 @@ function PlanCard({
   );
 }
 
-export function Pricing({ price, notice, locale = "en" }: { sold?: number; price: number; notice?: React.ReactNode; locale?: Locale }) {
+/** The three plans side by side: Free, Individual, Team. */
+export function PlanCards({ locale = "en", className = "" }: { locale?: Locale; className?: string }) {
+  const t = homeCopy(locale).pricing;
+  const roadmapLink = (text: string) => (
+    <Link href="/roadmap" className="underline underline-offset-2 hover:text-muted">
+      {text}
+    </Link>
+  );
+  return (
+    <div className={`grid items-stretch gap-5 lg:grid-cols-3 ${className}`}>
+      <PlanCard
+        name={t.free}
+        badge={t.forever}
+        price={0}
+        unit={t.noCard}
+        note={t.freeNote}
+        button={
+          <a href="/start" className={buttonClass("secondary", "lg", "w-full")}>
+            {t.startFree}
+          </a>
+        }
+        items={t.freeIncludes.map((text) => ({ key: text, text }))}
+      />
+      <PlanCard
+        name={t.tiers.individual.name}
+        badge={t.badges.open}
+        price={INDIVIDUAL_PRICE}
+        unit={t.once}
+        note={t.tiers.individual.note}
+        highlight
+        button={
+          <a href="/buy" className={buttonClass("primary", "lg", "w-full")}>
+            {fill(t.buy, { price: INDIVIDUAL_PRICE })}
+          </a>
+        }
+        items={[
+          ...t.included.map((text) => ({ key: text, text })),
+          { key: "macs", text: fill(t.macs, { n: MACS.individual }) },
+          { key: "updates", text: roadmapLink(t.tiers.individual.updates) },
+        ]}
+      />
+      <PlanCard
+        name={t.tiers.team.name}
+        badge={t.badges.open}
+        price={TEAM_PRICE}
+        unit={t.once}
+        note={t.tiers.team.note}
+        button={
+          <a href="/buy?plan=team" className={buttonClass("secondary", "lg", "w-full")}>
+            {fill(t.buyTeam, { price: TEAM_PRICE })}
+          </a>
+        }
+        items={[
+          { key: "all", text: t.teamEverything },
+          ...t.teamIncluded.map((text) => ({ key: text, text })),
+          { key: "macs", text: fill(t.macs, { n: MACS.team }) },
+          { key: "updates", text: roadmapLink(t.tiers.team.updates) },
+        ]}
+      />
+    </div>
+  );
+}
+
+export function Pricing({ notice, locale = "en" }: { sold?: number; price?: number; notice?: React.ReactNode; locale?: Locale }) {
   const copy = homeCopy(locale);
   const t = copy.pricing;
   const s = copy.savings;
-  const tiers = shownTiers();
-  const lifetime = tiers.find((x) => x.tier.id !== "launch");
-  const mac = tiers.find((x) => x.tier.id === "launch");
-  const lifetimeOpen = lifetime?.state === "open";
-  const roadmapLink = (
-    <Link href="/roadmap" className="underline underline-offset-2 hover:text-muted">
-      {t.tiers.first100.updates}
-    </Link>
-  );
   return (
     <section id="pricing" className="scroll-mt-6 border-y border-line bg-surface/60">
       <div className="mx-auto max-w-6xl px-5 py-24 sm:px-8 sm:py-32">
@@ -391,71 +444,14 @@ export function Pricing({ price, notice, locale = "en" }: { sold?: number; price
 
         {notice && <div className="mx-auto mt-10 max-w-3xl">{notice}</div>}
 
-        {/* Three plans side by side: Free, the lifetime price on sale now, the price after the Mac app. */}
-        <div className="mt-14 grid items-stretch gap-5 lg:grid-cols-3">
-          <PlanCard
-            name={t.free}
-            badge={t.forever}
-            price={0}
-            unit={t.noCard}
-            note={t.freeNote}
-            button={
-              <a href="/start" className={buttonClass("secondary", "lg", "w-full")}>
-                {t.startFree}
-              </a>
-            }
-            items={t.freeIncludes.map((text) => ({ key: text, text }))}
-          />
-          {lifetime && (
-            <PlanCard
-              name={t.tiers.first100.name}
-              badge={t.badges[lifetime.state]}
-              price={lifetime.tier.price}
-              unit={t.once}
-              note={t.tiers.first100.note}
-              highlight={lifetimeOpen}
-              button={
-                lifetimeOpen ? (
-                  <a href="/buy" className={buttonClass("primary", "lg", "w-full")}>
-                    {fill(t.buy, { price: lifetime.tier.price })}
-                  </a>
-                ) : (
-                  <span className={buttonClass("secondary", "lg", "w-full cursor-default opacity-70")}>
-                    {t.badges[lifetime.state]}
-                  </span>
-                )
-              }
-              items={[
-                ...t.included.map((text) => ({ key: text, text })),
-                { key: "updates", text: roadmapLink },
-              ]}
-            />
-          )}
-          {mac && (
-            <PlanCard
-              name={t.tiers.launch.name}
-              badge={t.badges[mac.state]}
-              price={mac.tier.price}
-              unit={t.once}
-              note={t.tiers.launch.note}
-              muted
-              button={
-                <span className={buttonClass("secondary", "lg", "w-full cursor-default opacity-70")}>{t.laterButton}</span>
-              }
-              items={[
-                { key: "all", text: t.macEverything },
-                { key: "updates", text: t.tiers.launch.updates, no: true },
-              ]}
-            />
-          )}
-        </div>
+        <PlanCards locale={locale} className="mt-14" />
 
         <p className="mx-auto mt-8 max-w-3xl text-center text-[15px] leading-relaxed text-muted">
           {t.updatesBefore}
           <Link href="/roadmap" className="underline underline-offset-2 hover:text-text">
             {t.updatesLink}
           </Link>
-          {fill(t.updatesAfter, { price: LIFETIME_PRICE, mac: MAC_PRICE })}
+          {fill(t.updatesAfter, { upgrade: UPGRADE_PRICE })}
         </p>
         <p className="mx-auto mt-3 max-w-3xl text-center text-sm leading-relaxed text-faint">{t.footnote}</p>
 
@@ -465,7 +461,7 @@ export function Pricing({ price, notice, locale = "en" }: { sold?: number; price
             {t.savingsTitle}
           </h3>
           <Savings
-            price={price}
+            price={TEAM_PRICE}
             labels={{
               people: s.people,
               loomOver: fill(s.loomOver, { years: 3 }),
@@ -490,11 +486,11 @@ export function Pricing({ price, notice, locale = "en" }: { sold?: number; price
 const faqs: { q: string; a: React.ReactNode; text?: string }[] = [
   {
     q: "Is Showthrough really free?",
-    a: "Yes, free forever, with no catch. Record as many videos as you like, as long as you like: no video limit, no time limit, no watermark on the video and no card needed. Your recordings live in your own Cloudflare account, not on our servers, so they cost us nothing to keep and we never have to cap them. The paid plan is a one-time payment that adds comments and reactions, live notifications, your whole team, folders and buttons under your videos.",
+    a: "Yes, free forever, with no catch. Record as many videos as you like, as long as you like: no video limit, no time limit, no watermark on the video and no card needed. Your recordings live in your own Cloudflare account, not on our servers, so they cost us nothing to keep and we never have to cap them. The paid plans are a one-time payment that adds comments and reactions, live notifications, AI, folders and buttons under your videos, and with Team, your whole team.",
   },
   {
     q: "What's the difference between Free and paid?",
-    a: "Free gives you everything to record and share: unlimited recordings of any length, screen, camera and mic, share links anyone can watch, search, Recent and Watch later, and MP4 downloads. Paid, a one-time payment, adds comments and reactions with view counts, live notifications, team members with no per-seat pricing, folders, buttons under your videos, and share pages without \"Recorded with Showthrough\".",
+    a: "Free gives you everything to record and share: unlimited recordings of any length, screen, camera and mic, share links anyone can watch, search, Recent and Watch later, and MP4 downloads. Paid, a one-time payment, adds comments and reactions with view counts, live notifications, AI, folders, buttons under your videos, and share pages without \"Recorded with Showthrough\". Team adds your whole team, with no per-seat pricing.",
   },
   {
     q: "Do I need a Cloudflare account?",
@@ -559,12 +555,12 @@ const faqs: { q: string; a: React.ReactNode; text?: string }[] = [
     ),
   },
   {
-    q: "Will the price go up?",
-    a: `Yes. Right now the paid plan is $${LIFETIME_PRICE} once, with every future update included, forever. Once the Mac app is live, the price goes to $${MAC_PRICE}, and future updates may be paid for people who buy then. Buy at $${LIFETIME_PRICE} now and you keep every update. Whatever you buy keeps working.`,
+    q: "Individual or Team?",
+    a: `Individual ($${INDIVIDUAL_PRICE} once) gives one person every feature, with ${MACS.individual} Mac licenses. Team ($${TEAM_PRICE} once) adds unlimited team members in one shared library, with ${MACS.team} Mac licenses. Both include every future update. Start with Individual and you can move to Team later for $${UPGRADE_PRICE}.`,
   },
   {
     q: "Is it a subscription?",
-    a: "No. Showthrough is free forever, and the paid plan is a one-time payment that covers your whole team: invite as many people as you like. The only other cost is Cloudflare storage if you go past their free 10 GB, billed to your own Cloudflare account.",
+    a: "No. Showthrough is free forever, and both paid plans are a one-time payment. Team covers everyone you invite, with no per-seat pricing. The only other cost is Cloudflare storage if you go past their free 10 GB, billed to your own Cloudflare account.",
   },
   {
     q: "Can I get a refund?",
@@ -644,7 +640,7 @@ export function FinalCta({ price, locale = "en" }: { price: number; locale?: Loc
           {t.title}
         </h2>
         <p className="mt-6 max-w-[50ch] text-lg leading-relaxed opacity-75">
-          {fill(t.body, { price })}
+          {fill(t.body, { price, team: TEAM_PRICE })}
         </p>
         <div className="mt-10 flex flex-wrap justify-center gap-3">
           <a

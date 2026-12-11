@@ -7,6 +7,7 @@ export const pages = {
   offline: { title: "Offline videos", description: "Studio recordings kept in this browser. No Cloudflare needed." },
   team: { title: "Manage team", description: "Invite people to record into your shared library." },
   billing: { title: "Billing", description: "Your plan, receipts and updates." },
+  mac: { title: "Mac licenses", description: "Your license keys for the Showthrough Mac app." },
   profile: { title: "Profile", description: "The photo viewers see when you record without your camera." },
   usage: { title: "Usage", description: "How much of Cloudflare's free plan your videos use." },
 } as const;

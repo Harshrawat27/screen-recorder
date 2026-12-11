@@ -23,10 +23,10 @@ export const de: HomeCopy = {
     phoneSend: "Link an dich senden",
     phoneCopied: "Link kopiert",
     phoneShareText: "Bildschirmrekorder zum Ausprobieren am Computer",
-    pillLabel: "Lifetime-Angebot:",
-    pillPrice: "{price} $ einmalig",
+    pillLabel: "Einmal zahlen:",
+    pillPrice: "{price} $",
     pillUpdates: "mit allen künftigen Updates, ",
-    pillAfterMac: "{mac} $ nach der Mac-App",
+    pillAfterMac: "{team} $ für dein ganzes Team",
     h1: "Bildschirmaufnahme, die dir gehört: der Instant-Modus für das Stand-up, das du dir sparst, der Studio-Modus für die Demo, die verkauft, und der Screenshot-Modus für den Slack-Roman, den keiner lesen will.",
     joiner: " für",
     modes: [
@@ -54,7 +54,7 @@ export const de: HomeCopy = {
     },
     price: {
       title: "Kostenlos, dann einmal zahlen",
-      body: "Kostenlos aufnehmen und teilen, für immer. Einmalig {price} $ schaltet Kommentare, Teams und mehr für alle frei. Keine Lizenzen pro Person, kein Abo.",
+      body: "Kostenlos aufnehmen und teilen, für immer. Einmalig {price} $ schaltet Kommentare, KI und mehr frei; einmalig {team} $ für dein ganzes Team. Keine Lizenzen pro Person, kein Abo.",
     },
     bubble: { title: "Kamerablase", body: "Zeig dein Gesicht in der Ecke, damit es sich wie ein Gespräch anfühlt." },
     viewer: { title: "Jeder kann zuschauen", body: "Zuschauer öffnen einfach den Link. Er läuft in jedem Browser und auf jedem Handy, ohne Konto." },
@@ -92,7 +92,7 @@ export const de: HomeCopy = {
   },
   pricing: {
     title: "Für immer kostenlos. Einmal zahlen für mehr.",
-    body: "Loom berechnet jede Person, jeden Monat. Showthrough ist kostenlos zum Aufnehmen und Teilen, ohne Limits. Zahl einmal, um Kommentare, Benachrichtigungen und dein ganzes Team hinzuzufügen.",
+    body: "Loom berechnet jede Person, jeden Monat. Showthrough ist kostenlos zum Aufnehmen und Teilen, ohne Limits. Zahl einmal für alle Funktionen: für dich allein oder für dein ganzes Team.",
     free: "Kostenlos",
     forever: "Für immer",
     noCard: "keine Kreditkarte nötig",
@@ -107,28 +107,33 @@ export const de: HomeCopy = {
       "Videos in deinem eigenen Cloudflare, verbunden mit einem Klick",
     ],
     paidHeading: "Bezahlt: einmal zahlen, für immer behalten",
-    macEverything: "Alles aus Lifetime",
+    teamEverything: "Alles aus Individual",
     savingsTitle: "So viel spart dein Team im Vergleich zu Loom",
     tiers: {
-      first100: { name: "Lifetime", updates: "Updates für immer", note: "Eine Zahlung. Alle künftigen Updates inklusive." },
-      launch: { name: "Nach der Mac-App", updates: "Künftige Updates evtl. kostenpflichtig", note: "Der Preis, sobald die Mac-App da ist." },
+      individual: { name: "Individual", updates: "Alle künftigen Updates", note: "Alle Funktionen, für eine Person." },
+      team: { name: "Team", updates: "Alle künftigen Updates", note: "Alle Funktionen, für dein ganzes Team." },
     },
     badges: { open: "Jetzt erhältlich", closed: "Geschlossen", ended: "Beendet", later: "Demnächst" },
     once: "einmalig",
     buy: "Für {price} $ kaufen",
-    laterButton: "Sobald die Mac-App da ist",
+    buyTeam: "Team für {price} $ kaufen",
     paidIncludes: "Bezahlt enthält",
     included: [
       "Alles aus Kostenlos",
       "Kommentare, Reaktionen und Aufrufzahlen bei jedem Video",
       "Live-Benachrichtigungen, wenn jemand zuschaut, kommentiert oder reagiert",
-      "Lade dein ganzes Team ein, ohne Preis pro Person",
+      "KI-Untertitel, -Titel und -Zusammenfassungen",
       "Ordner und Buttons unter deinen Videos (Termin buchen, Dokument öffnen)",
-      "Teilen-Seiten ohne „Recorded with Showthrough“",
+      "Videos bearbeiten, eigene hochladen, Teilen-Seiten ohne „Recorded with Showthrough“",
     ],
-    updatesBefore: "Kostenlose ",
-    updatesLink: "künftige Updates",
-    updatesAfter: " für immer, wenn du für {price} $ kaufst. Sobald die Mac-App da ist, steigt der Preis auf {mac} $, und künftige Updates können kostenpflichtig werden.",
+    teamIncluded: [
+      "Lade dein ganzes Team ein, ohne Preis pro Person",
+      "Eine gemeinsame Bibliothek, in die alle aufnehmen",
+    ],
+    macs: "{n} Mac-Lizenzen für die Mac-App (bald verfügbar)",
+    updatesBefore: "",
+    updatesLink: "Alle künftigen Updates",
+    updatesAfter: " sind in beiden Plänen inklusive, für immer. Starte mit Individual und füge dein Team später für {upgrade} $ hinzu.",
     footnote:
       "Für immer kostenlos oder eine einmalige Zahlung: nie ein Abo. Cloudflare-Speicher ist bis 10 GB kostenlos; darüber hinaus berechnet Cloudflare deinem Konto etwa 0,015 $ pro GB und Monat.",
   },
@@ -143,7 +148,7 @@ export const de: HomeCopy = {
   faqs: [
     {
       q: "Ist Showthrough wirklich kostenlos?",
-      a: "Ja, für immer und ohne Haken. Nimm so viele Videos auf, wie du willst, so lange du willst: kein Videolimit, kein Zeitlimit, kein Wasserzeichen und keine Kreditkarte. Deine Aufnahmen liegen in deinem eigenen Cloudflare-Konto, nicht auf unseren Servern, deshalb kosten sie uns nichts und wir müssen sie nie begrenzen. Der bezahlte Plan ist eine einmalige Zahlung und fügt Kommentare, Reaktionen, Live-Benachrichtigungen, dein ganzes Team, Ordner und Buttons unter deinen Videos hinzu.",
+      a: "Ja, für immer und ohne Haken. Nimm so viele Videos auf, wie du willst, so lange du willst: kein Videolimit, kein Zeitlimit, kein Wasserzeichen und keine Kreditkarte. Deine Aufnahmen liegen in deinem eigenen Cloudflare-Konto, nicht auf unseren Servern, deshalb kosten sie uns nichts und wir müssen sie nie begrenzen. Der bezahlte Plan ist eine einmalige Zahlung und fügt Kommentare, Reaktionen, Live-Benachrichtigungen, Ordner und Buttons unter deinen Videos hinzu; mit Team auch dein ganzes Team.",
     },
     {
       q: "Brauche ich ein Cloudflare-Konto?",
@@ -170,12 +175,12 @@ export const de: HomeCopy = {
       a: "Ja. Showthrough ist eine Chrome-Erweiterung und funktioniert überall, wo Chrome läuft: Mac, Windows, Linux und ChromeOS.",
     },
     {
-      q: "Wird der Preis steigen?",
-      a: "Ja. Aktuell kostet der bezahlte Plan einmalig 39 $, mit allen künftigen Updates für immer. Sobald die Mac-App da ist, steigt der Preis auf 79 $, und künftige Updates können für dann kaufende Personen kostenpflichtig werden. Wer jetzt für 39 $ kauft, behält alle Updates.",
+      q: "Individual oder Team?",
+      a: "Individual (einmalig 39 $) gibt einer Person alle Funktionen, mit 3 Mac-Lizenzen. Team (einmalig 79 $) fügt unbegrenzt viele Teammitglieder in einer gemeinsamen Bibliothek hinzu, mit 7 Mac-Lizenzen. Beide enthalten alle künftigen Updates. Starte mit Individual und wechsle später für 40 $ zu Team.",
     },
     {
       q: "Ist es ein Abo?",
-      a: "Nein. Showthrough ist für immer kostenlos, und der bezahlte Plan ist eine einmalige Zahlung für dein ganzes Team. Die einzigen weiteren Kosten sind Cloudflare-Speicher über die kostenlosen 10 GB hinaus, abgerechnet über dein eigenes Cloudflare-Konto.",
+      a: "Nein. Showthrough ist für immer kostenlos, und beide bezahlten Pläne sind eine einmalige Zahlung. Team deckt alle ab, die du einlädst, ohne Preis pro Person. Die einzigen weiteren Kosten sind Cloudflare-Speicher über die kostenlosen 10 GB hinaus, abgerechnet über dein eigenes Cloudflare-Konto.",
     },
     {
       q: "Kann ich eine Rückerstattung bekommen?",
@@ -188,7 +193,7 @@ export const de: HomeCopy = {
   ],
   cta: {
     title: "Kostenlos aufnehmen. Ohne Limits.",
-    body: "Unbegrenzt viele Videos, kein Zeitlimit, für immer kostenlos. Kommentare, Benachrichtigungen und dein Team gewünscht? Zahl einmalig {price} $, mit allen künftigen Updates.",
+    body: "Unbegrenzt viele Videos, kein Zeitlimit, für immer kostenlos. Kommentare, KI und mehr gewünscht? Zahl einmalig {price} $ oder {team} $ für dein ganzes Team, mit allen künftigen Updates.",
     start: "Kostenlos starten",
     buy: "Für {price} $ kaufen",
   },

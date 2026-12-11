@@ -37,13 +37,17 @@ export const PAID_FEATURES = {
 
 export type PaidFeature = keyof typeof PAID_FEATURES;
 export type Features = Record<PaidFeature, boolean>;
-/** Why a feature is locked: on the free plan, or paid but this update isn't in their purchase. */
-export type Lock = "plan" | "update";
+/**
+ * Why a feature is locked: on the free plan, paid but this update isn't in their purchase, or
+ * team members on the Individual plan (which the $40 upgrade unlocks).
+ */
+export type Lock = "plan" | "update" | "upgrade";
 
 export const planOf = (access: Access): "free" | "paid" => (access.paid ? "paid" : "free");
 
 export function lockOf(access: Access, feature: PaidFeature): Lock | null {
   if (!access.paid) return "plan";
+  if (feature === "team" && access.teams === false) return "upgrade";
   const since = PAID_FEATURES[feature].since;
   if (access.free || !access.purchase || since === 0) return null;
   const until = access.purchase.updates_until;

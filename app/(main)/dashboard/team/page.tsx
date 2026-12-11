@@ -8,6 +8,7 @@ import { pages } from "@/lib/dashboard-pages";
 import { requestOrigin } from "@/lib/origin";
 import { requireSession } from "@/lib/session";
 import { lockOf, ownerAccess } from "@/lib/plan";
+import { syncPayment } from "@/lib/billing";
 import { LockedFeature } from "@/components/locked-feature";
 import { canSee, recorderOf } from "@/lib/team-access";
 import { type Person, firstName, getTeamContext, listInvites, listMembers, teamPeople, teamsEnabled } from "@/lib/team";
@@ -58,8 +59,13 @@ function PersonRow({
   );
 }
 
-export default async function TeamPage() {
+export default async function TeamPage({ searchParams }: PageProps<"/dashboard/team">) {
   const { user } = await requireSession();
+  // Back from the upgrade checkout: confirm the payment with Dodo now rather than waiting for the webhook.
+  const params = await searchParams;
+  if (params.checkout === "done" && typeof params.payment_id === "string") {
+    await syncPayment(params.payment_id, user.id).catch((err) => console.error("Could not confirm upgrade on return", err));
+  }
   const team = await getTeamContext(user);
   const member = team.role === "member";
   const ws = team.workspace;
@@ -87,6 +93,8 @@ export default async function TeamPage() {
   // opens the upgrade popup. Members of a team whose admin is on the free plan get a note.
   const lock = member ? lockOf(await ownerAccess(team.ownerId), "team") : null;
   if (lock) return frame(<LockedFeature feature="team" lock={lock} member />);
+  // Admins on Individual: the upgrade to Team, in place of the invites.
+  if (!member && lockOf(await ownerAccess(team.ownerId), "team") === "upgrade") return frame(<LockedFeature feature="team" lock="upgrade" />);
   if (!ws) {
     return frame(
       member ? (

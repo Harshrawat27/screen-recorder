@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function Terms() {
   return (
-    <LegalPage title="Terms" updated="28 November 2026" path="/terms">
+    <LegalPage title="Terms" updated="11 December 2026" path="/terms">
       <p>
         These terms cover {site.name}: the website, the dashboard, the share pages and the Chrome extension. By using{" "}
         {site.name} you agree to them. They are short on purpose.
@@ -24,9 +24,9 @@ export default function Terms() {
         {site.name} for as long as the product exists.
       </p>
       <p>
-        Purchases made at $29 or $39 (including the Black Friday sale and the current $39 lifetime price) include every future update. If the price
-        changes later, for example to $79 when the Mac app launches, purchases made at the new price may include only the version available at the
-        time of purchase, as stated on the pricing page at that time; that version keeps working.
+        Every purchase so far includes every future update: the earlier $29 and $39 plans, Individual ($39), Team ($79) and the upgrade from
+        Individual to Team ($40). Individual is for one person; Team and the earlier plans let you add team members. If this changes for future
+        purchases, the pricing page will say so at the time; whatever you bought keeps working.
       </p>
 
       <h2>Payments and refunds</h2>

@@ -1,23 +1,35 @@
 // The price ladder. Safe to import anywhere (no secrets): the Dodo product IDs live in
 // environment variables and are only read on the server, in lib/billing.ts.
 //
-//   $29  the first buyers (closed, not shown)
-//   $39  lifetime: one payment with every future update (on sale now; same Dodo product as
-//        the Black Friday sale)
-//   $79  once the Mac app is live; future updates may be paid (not on sale yet)
+//   $29  the first buyers (closed)
+//   $39  the old lifetime plan (closed; it came with teams)
+//   Now on sale, each paid once with every future update:
+//   $39  Individual: every feature but team members, 3 Mac licenses
+//   $79  Team: every feature with unlimited team members, 7 Mac licenses
+//   $40  Upgrade: Individual to Team (4 more Mac licenses), offered only to Individual buyers
 //
-// The tier ids keep their original names because they are stored on every purchase.
+// Everyone who bought before Individual and Team existed (the $29 and old $39 plans, AppSumo)
+// keeps unlimited team members. The tier ids are stored on every purchase, so old ones stay.
 
-export type TierId = "first20" | "first100" | "launch";
+export type TierId = "first20" | "first100" | "launch" | "individual" | "team" | "upgrade";
+/** The plans on sale now. */
+export type SalePlan = "individual" | "team" | "upgrade";
 
 // The end of Black Friday in US Pacific time. Only the India offer still reads it (it ended with the sale).
 export const EARLY_ENDS = "2026-11-27T23:59:59-08:00";
 export const EARLY_ENDS_LABEL = "Black Friday, 27 November, 11:59 PM PT";
 export const EARLY_ENDS_SHORT = "27 Nov";
-/** The lifetime price on sale now, with every future update. */
+/** Individual: every feature but team members. */
 export const LIFETIME_PRICE = 39;
-/** The price once the Mac app is live. */
-export const MAC_PRICE = 79;
+export const INDIVIDUAL_PRICE = LIFETIME_PRICE;
+/** Team: every feature, unlimited team members. */
+export const TEAM_PRICE = 79;
+/** Individual to Team. */
+export const UPGRADE_PRICE = TEAM_PRICE - INDIVIDUAL_PRICE;
+/** Mac licenses each plan comes with (one license key; this many Macs can use it). */
+export const MACS = { individual: 3, team: 7, upgrade: 4 } as const;
+/** Plans that can't add team members. Every other paid plan can (old ones included). */
+export const NO_TEAM_TIERS: string[] = ["individual"];
 
 export type Tier = {
   id: TierId;
@@ -30,7 +42,10 @@ export type Tier = {
 export const tiers: Tier[] = [
   { id: "first20", name: "First buyers", price: 29, updates: "Lifetime updates", note: "Closed." },
   { id: "first100", name: "Lifetime", price: LIFETIME_PRICE, updates: "Lifetime updates", note: "One payment. Every future update included." },
-  { id: "launch", name: "After the Mac app", price: MAC_PRICE, updates: "Future updates may be paid", note: "The price once the Mac app is live." },
+  { id: "launch", name: "After the Mac app", price: TEAM_PRICE, updates: "Future updates may be paid", note: "Never sold." },
+  { id: "individual", name: "Individual", price: INDIVIDUAL_PRICE, updates: "Lifetime updates", note: "Every feature for one person." },
+  { id: "team", name: "Team", price: TEAM_PRICE, updates: "Lifetime updates", note: "Every feature, with your whole team." },
+  { id: "upgrade", name: "Upgrade to Team", price: UPGRADE_PRICE, updates: "Lifetime updates", note: "Individual to Team." },
 ];
 
 /** Discount codes a "Buy" link may pre-apply at checkout (/buy?code=...). Create each one in Dodo. */
@@ -41,21 +56,15 @@ export type TierState = "closed" | "open" | "ended" | "later";
 
 export const earlyOpen = (now = Date.now()) => now < Date.parse(EARLY_ENDS);
 
-/** The state of each tier. The $39 lifetime tier is on sale until the Mac app ships. */
+/** The state of each tier: Individual and Team are on sale; the old ones are closed. */
 export function tierStates() {
   return tiers.map((tier) => {
-    let state: TierState;
-    if (tier.id === "first20") state = "closed";
-    else if (tier.id === "first100") state = "open";
-    else state = "later";
+    const state: TierState = tier.id === "individual" || tier.id === "team" || tier.id === "upgrade" ? "open" : "closed";
     return { tier, state };
   });
 }
 
-/** The tiers shown on the pricing section: the closed first-buyer price is left out. */
-export function shownTiers() {
-  return tierStates().filter((t) => t.tier.id !== "first20");
-}
+export const tierOf = (id: TierId) => tiers.find((t) => t.id === id)!;
 
 /** The tier on sale right now. */
 export function openTier(): Tier | null {

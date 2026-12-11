@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { languageAlternates } from "@/lib/i18n";
-import { Faq, Features, FinalCta, Pricing, SiteFooter, faqText } from "@/components/home-sections";
+import { Faq, FinalCta, Pricing, SiteFooter, faqText } from "@/components/home-sections";
+import { Comparison, FounderNote, MacComingSoon } from "@/components/home-story";
 import { JsonLd } from "@/components/json-ld";
 import { SkyHero } from "@/components/sky-hero";
+import { ModeSections } from "@/components/hero-modes";
 import { currentOffer } from "@/lib/billing";
 import { authorId, personSchema } from "@/lib/author";
 import { softwareAppSchema } from "@/lib/schema";
@@ -42,7 +44,10 @@ export default async function Home() {
       />
       <main>
         <SkyHero price={price} />
-        <Features price={price} />
+        <ModeSections />
+        <Comparison />
+        <FounderNote />
+        <MacComingSoon price={price} />
         <Pricing sold={sold} price={price} />
         <Faq />
         <FinalCta price={price} />

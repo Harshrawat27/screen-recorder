@@ -1,10 +1,29 @@
 import Link from "next/link";
 import { buttonClass } from "@/components/ui";
 import { type Lock, PAID_FEATURES, type PaidFeature } from "@/lib/plan";
+import { MACS, UPGRADE_PRICE } from "@/lib/pricing";
 
 // What a dashboard page shows in place of a paid feature the account doesn't have.
 export function LockedFeature({ feature, lock, member = false }: { feature: PaidFeature; lock: Lock; member?: boolean }) {
   const label = PAID_FEATURES[feature].label;
+  if (lock === "upgrade") {
+    return (
+      <section className="mt-10 max-w-2xl rounded-panel border border-line bg-surface p-6 sm:p-8">
+        <p className="inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-0.5 text-xs font-semibold text-muted">Team plan</p>
+        <h2 className="mt-4 text-xl">{member ? "Your admin is on the Individual plan" : "Add your team"}</h2>
+        <p className="mt-2 text-muted">
+          {member
+            ? "Once they move to the Team plan, team members turn on."
+            : `Your Individual plan is for one person. Move to Team for $${UPGRADE_PRICE} once: unlimited team members and ${MACS.upgrade} more Mac licenses.`}
+        </p>
+        {!member && (
+          <a href="/buy?plan=upgrade" className={buttonClass("primary", "md", "mt-6")}>
+            Upgrade for ${UPGRADE_PRICE}
+          </a>
+        )}
+      </section>
+    );
+  }
   return (
     <section className="mt-10 max-w-2xl rounded-panel border border-line bg-surface p-6 sm:p-8">
       <p className="inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-0.5 text-xs font-semibold text-muted">
@@ -19,7 +38,7 @@ export function LockedFeature({ feature, lock, member = false }: { feature: Paid
         {lock === "plan"
           ? member
             ? "Your team's admin is on the free plan. Once they upgrade, this turns on for the whole team."
-            : "You're on the free plan: record and share as much as you like. Upgrading adds this and every other paid feature, for your whole team."
+            : "You're on the free plan: record and share as much as you like. Upgrading adds this and every other paid feature."
           : "Your purchase includes the updates from before this one. Buying later updates is coming soon."}
       </p>
       {!member && (

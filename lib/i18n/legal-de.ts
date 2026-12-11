@@ -94,7 +94,7 @@ export const privacyDe: LegalDoc = {
 export const termsDe: LegalDoc = {
   title: "Nutzungsbedingungen",
   description: "Die Bedingungen für Showthrough: Lizenz, Zahlungen, 7-Tage-Rückerstattung, dein Cloudflare-Konto und deine Inhalte.",
-  updated: "28. November 2026",
+  updated: "11. Dezember 2026",
   intro: [
     "Diese Bedingungen gelten für Showthrough: die Website, das Dashboard, die Teilen-Seiten und die Chrome-Erweiterung. Mit der Nutzung von Showthrough stimmst du ihnen zu. Sie sind mit Absicht kurz.",
   ],
@@ -103,7 +103,7 @@ export const termsDe: LegalDoc = {
       h: "Deine Lizenz",
       p: [
         "Showthrough ist ein einmaliger Kauf, kein Abo. Deine Zahlung gibt deinem Team eine Lizenz, Showthrough zu nutzen, solange es das Produkt gibt.",
-        "Käufe zu 29 $ oder 39 $ (einschließlich des Black-Friday-Angebots und des aktuellen Lifetime-Preises von 39 $) enthalten alle künftigen Updates. Ändert sich der Preis später, zum Beispiel auf 79 $ mit dem Start der Mac-App, können Käufe zum neuen Preis nur die zum Kaufzeitpunkt verfügbare Version enthalten, wie zu diesem Zeitpunkt auf der Preisseite angegeben; diese Version funktioniert weiter.",
+        "Jeder bisherige Kauf enthält alle künftigen Updates: die früheren Pläne zu 29 $ und 39 $, Individual (39 $), Team (79 $) und das Upgrade von Individual auf Team (40 $). Individual ist für eine Person; mit Team und den früheren Plänen kannst du Teammitglieder hinzufügen. Ändert sich das für künftige Käufe, steht es zu diesem Zeitpunkt auf der Preisseite; was du gekauft hast, funktioniert weiter.",
       ],
     },
     {
