@@ -156,7 +156,7 @@ export function FounderNote() {
 
 export function MacComingSoon({ price }: { price: number }) {
   return (
-    <section id="mac" className="mx-auto max-w-6xl scroll-mt-20 px-4 pt-24 sm:px-8 sm:pt-32">
+    <section id="mac" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-24 sm:px-8 sm:py-32">
       <div className="relative isolate overflow-hidden rounded-[32px] border border-line bg-surface px-6 py-16 sm:px-12 sm:py-20">
         {/* Dot grid, fading out towards the edges */}
         <div
