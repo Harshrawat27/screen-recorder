@@ -448,6 +448,7 @@ const STEPS: Record<string, ClipTab[]> = {
 
 // A mode section that shows one clip, playing on a loop, instead of its steps (for now).
 const SECTION_CLIPS: Record<string, string> = {
+  instant: 'https://assets.showthrough.com/landing%20page/showthrough-launch-new-panel.mp4',
   studio: 'https://assets.showthrough.com/landing%20page/studio-mode.mp4',
 };
 
