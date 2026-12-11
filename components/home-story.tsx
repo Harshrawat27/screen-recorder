@@ -181,44 +181,22 @@ export function MacComingSoon({ price }: { price: number }) {
           <MacCountdownBig />
         </div>
 
-        {/* A sketch of it: a window, the floating controls, the camera bubble */}
-        <div aria-hidden className="relative mx-auto mt-12 max-w-3xl sm:mt-14">
-          <div className="overflow-hidden rounded-[18px] border border-line bg-canvas shadow-[0_40px_80px_-40px_rgb(0_0_0/0.45)]">
-            <div className="flex items-center gap-1.5 border-b border-line px-4 py-3">
-              <span className="size-2.5 rounded-full bg-line-strong" />
-              <span className="size-2.5 rounded-full bg-line-strong" />
-              <span className="size-2.5 rounded-full bg-line-strong" />
-              <span className="ml-3 h-2.5 w-40 rounded-full bg-sunken" />
-            </div>
-            <div className="grid gap-3 p-6 sm:grid-cols-[1fr_2fr]">
-              <div className="space-y-2.5">
-                {[70, 55, 80, 45, 60].map((w, i) => (
-                  <span key={i} className="block h-2.5 rounded-full bg-sunken" style={{ width: `${w}%` }} />
-                ))}
-              </div>
-              <div className="h-40 rounded-[12px] bg-sunken sm:h-52" />
-            </div>
-          </div>
-          {/* Floating controls */}
-          <div className="absolute -bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-3 rounded-full bg-text px-4 py-2.5 text-[13px] font-semibold text-canvas shadow-[0_20px_40px_-15px_rgb(0_0_0/0.6)]">
-            <span className="size-3 rounded-[3px] bg-[#ef4444]" />
-            <span className="tabular-nums">02:14</span>
-            <span className="h-4 w-px bg-canvas/25" />
-            <span className="flex gap-1">
-              <span className="h-3.5 w-1 rounded-full bg-canvas" />
-              <span className="h-3.5 w-1 rounded-full bg-canvas" />
-            </span>
-          </div>
-          {/* Camera bubble */}
-          <div className="absolute -bottom-8 -left-2 grid size-24 place-items-center rounded-full border-4 border-surface bg-gradient-to-br from-line-strong to-sunken shadow-[0_20px_40px_-15px_rgb(0_0_0/0.5)] sm:-left-8 sm:size-28">
-            <svg viewBox="0 0 24 24" className="size-10 text-muted" fill="currentColor">
-              <circle cx="12" cy="9" r="4" />
-              <path d="M4 21c1.4-4 4.5-6 8-6s6.6 2 8 6z" />
-            </svg>
-          </div>
+        {/* The Mac app in use, in the same frame as before */}
+        <div className="mx-auto mt-12 max-w-3xl overflow-hidden rounded-[18px] border border-line bg-canvas shadow-[0_40px_80px_-40px_rgb(0_0_0/0.45)] sm:mt-14">
+          <video
+            src="https://assets.showthrough.com/landing%20page/mac-coming-soon.mp4"
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="metadata"
+            disablePictureInPicture
+            aria-hidden
+            className="pointer-events-none block h-auto w-full"
+          />
         </div>
 
-        <ul className="mx-auto mt-20 grid max-w-3xl gap-4 text-left sm:grid-cols-3">
+        <ul className="mx-auto mt-12 grid max-w-3xl gap-4 text-left sm:grid-cols-3">
           {[
             { t: "Any app, any window", b: "Record the whole screen, one window or just an area." },
             { t: "Share or keep it local", b: "Upload to your Cloudflare as you talk, or save an MP4 on your Mac." },
