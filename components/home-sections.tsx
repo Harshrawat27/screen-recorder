@@ -3,7 +3,8 @@ import { CookieSettingsLink } from "@/components/analytics";
 import { Savings } from "@/components/savings";
 import { CheckIcon, LogoMark, buttonClass } from "@/components/ui";
 import { site } from "@/lib/site";
-import { INDIVIDUAL_PRICE, MACS, TEAM_PRICE, UPGRADE_PRICE } from "@/lib/pricing";
+import { INDIVIDUAL_PRICE, MACS, TEAM_PRICE, UPGRADE_PRICE, WAS_PRICE } from "@/lib/pricing";
+import { MacCountdownPill } from "@/components/mac-countdown";
 import { type Locale, blogPath, fill, localeNames, localePath, locales, switchHref } from "@/lib/i18n";
 import { homeCopy } from "@/lib/i18n/home";
 import { ui } from "@/lib/i18n/ui";
@@ -318,6 +319,7 @@ function PlanCard({
   name,
   badge,
   price,
+  was,
   unit,
   note,
   button,
@@ -328,6 +330,8 @@ function PlanCard({
   name: string;
   badge: string;
   price: number;
+  /** An earlier price, shown struck through before this one. */
+  was?: number;
   unit: string;
   note: string;
   button: React.ReactNode;
@@ -351,6 +355,11 @@ function PlanCard({
         </span>
       </div>
       <p className="mt-6 flex items-baseline gap-2">
+        {was && (
+          <s className="font-display text-[32px] leading-none text-faint decoration-[1.5px]" style={{ letterSpacing: "-0.02em" }}>
+            ${was}
+          </s>
+        )}
         <span className="font-display text-[64px] leading-none" style={{ letterSpacing: "-0.03em" }}>
           ${price}
         </span>
@@ -379,56 +388,63 @@ export function PlanCards({ locale = "en", className = "" }: { locale?: Locale; 
     </Link>
   );
   return (
-    <div className={`grid items-stretch gap-5 lg:grid-cols-3 ${className}`}>
-      <PlanCard
-        name={t.free}
-        badge={t.forever}
-        price={0}
-        unit={t.noCard}
-        note={t.freeNote}
-        button={
-          <a href="/start" className={buttonClass("secondary", "lg", "w-full")}>
-            {t.startFree}
-          </a>
-        }
-        items={t.freeIncludes.map((text) => ({ key: text, text }))}
-      />
-      <PlanCard
-        name={t.tiers.individual.name}
-        badge={t.badges.open}
-        price={INDIVIDUAL_PRICE}
-        unit={t.once}
-        note={t.tiers.individual.note}
-        highlight
-        button={
-          <a href="/buy" className={buttonClass("primary", "lg", "w-full")}>
-            {fill(t.buy, { price: INDIVIDUAL_PRICE })}
-          </a>
-        }
-        items={[
-          ...t.included.map((text) => ({ key: text, text })),
-          { key: "macs", text: fill(t.macs, { n: MACS.individual }) },
-          { key: "updates", text: roadmapLink(t.tiers.individual.updates) },
-        ]}
-      />
-      <PlanCard
-        name={t.tiers.team.name}
-        badge={t.badges.open}
-        price={TEAM_PRICE}
-        unit={t.once}
-        note={t.tiers.team.note}
-        button={
-          <a href="/buy?plan=team" className={buttonClass("secondary", "lg", "w-full")}>
-            {fill(t.buyTeam, { price: TEAM_PRICE })}
-          </a>
-        }
-        items={[
-          { key: "all", text: t.teamEverything },
-          ...t.teamIncluded.map((text) => ({ key: text, text })),
-          { key: "macs", text: fill(t.macs, { n: MACS.team }) },
-          { key: "updates", text: roadmapLink(t.tiers.team.updates) },
-        ]}
-      />
+    <div className={className}>
+      <div className="mb-6 text-center">
+        <MacCountdownPill label={t.launch.in} live={t.launch.live} units={t.launch} />
+      </div>
+      <div className="grid items-stretch gap-5 lg:grid-cols-3">
+        <PlanCard
+          name={t.free}
+          badge={t.forever}
+          price={0}
+          unit={t.noCard}
+          note={t.freeNote}
+          button={
+            <a href="/start" className={buttonClass("secondary", "lg", "w-full")}>
+              {t.startFree}
+            </a>
+          }
+          items={t.freeIncludes.map((text) => ({ key: text, text }))}
+        />
+        <PlanCard
+          name={t.tiers.individual.name}
+          badge={t.badges.open}
+          price={INDIVIDUAL_PRICE}
+          was={WAS_PRICE.individual}
+          unit={t.once}
+          note={t.tiers.individual.note}
+          highlight
+          button={
+            <a href="/buy" className={buttonClass("primary", "lg", "w-full")}>
+              {fill(t.buy, { price: INDIVIDUAL_PRICE })}
+            </a>
+          }
+          items={[
+            ...t.included.map((text) => ({ key: text, text })),
+            { key: "macs", text: fill(t.macs, { n: MACS.individual }) },
+            { key: "updates", text: roadmapLink(t.tiers.individual.updates) },
+          ]}
+        />
+        <PlanCard
+          name={t.tiers.team.name}
+          badge={t.badges.open}
+          price={TEAM_PRICE}
+          was={WAS_PRICE.team}
+          unit={t.once}
+          note={t.tiers.team.note}
+          button={
+            <a href="/buy?plan=team" className={buttonClass("secondary", "lg", "w-full")}>
+              {fill(t.buyTeam, { price: TEAM_PRICE })}
+            </a>
+          }
+          items={[
+            { key: "all", text: t.teamEverything },
+            ...t.teamIncluded.map((text) => ({ key: text, text })),
+            { key: "macs", text: fill(t.macs, { n: MACS.team }) },
+            { key: "updates", text: roadmapLink(t.tiers.team.updates) },
+          ]}
+        />
+      </div>
     </div>
   );
 }

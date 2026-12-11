@@ -26,6 +26,10 @@ export const INDIVIDUAL_PRICE = LIFETIME_PRICE;
 export const TEAM_PRICE = 79;
 /** Individual to Team. */
 export const UPGRADE_PRICE = TEAM_PRICE - INDIVIDUAL_PRICE;
+/** When the Mac app launches (the countdown on the home and pricing pages ends here). */
+export const MAC_LAUNCH = "2026-12-18T17:00:00+05:30";
+/** The prices shown struck through next to the real ones. */
+export const WAS_PRICE = { individual: 59, team: 99 } as const;
 /** Mac licenses each plan comes with (one license key; this many Macs can use it). */
 export const MACS = { individual: 3, team: 7, upgrade: 4 } as const;
 /** Plans that can't add team members. Every other paid plan can (old ones included). */

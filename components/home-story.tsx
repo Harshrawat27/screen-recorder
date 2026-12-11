@@ -1,4 +1,5 @@
 import { CheckIcon, LogoMark, buttonClass } from "@/components/ui";
+import { MacCountdownBig, MacTag } from "@/components/mac-countdown";
 import { MACS } from "@/lib/pricing";
 import { site } from "@/lib/site";
 
@@ -60,7 +61,7 @@ export function Comparison() {
             <tr>
               <th className="sticky left-0 z-10 w-[120px] bg-surface p-4 sm:w-[200px] sm:p-5" />
               {TOOLS.map((t, i) => (
-                <th key={t} scope="col" className={`p-4 text-center text-[15px] sm:p-5 font-semibold ${i === 0 ? "rounded-t-[16px] bg-text text-canvas" : ""}`}>
+                <th key={t} scope="col" className={`p-4 text-center text-[15px] sm:p-5 font-semibold ${i === 0 ? "bg-text text-canvas" : ""}`}>
                   {i === 0 ? (
                     <span className="inline-flex items-center gap-2">
                       <LogoMark className="size-5" />
@@ -74,7 +75,7 @@ export function Comparison() {
             </tr>
           </thead>
           <tbody>
-            {ROWS.map((row, r) => (
+            {ROWS.map((row) => (
               <tr key={row.label} className="border-t border-line">
                 <th scope="row" className="sticky left-0 z-10 bg-surface p-4 text-[13px] font-medium text-text sm:p-5 sm:text-[14px]">
                   {row.label}
@@ -83,7 +84,7 @@ export function Comparison() {
                   <td
                     key={i}
                     className={`p-4 text-center leading-snug sm:p-5 ${
-                      i === 0 ? `bg-text font-medium text-canvas ${r === ROWS.length - 1 ? "rounded-b-[16px]" : ""}` : "text-muted"
+                      i === 0 ? "bg-text font-medium text-canvas" : "text-muted"
                     }`}
                   >
                     <CellView value={c} ours={i === 0} />
@@ -169,11 +170,16 @@ export function MacComingSoon({ price }: { price: number }) {
             WebkitMaskImage: "radial-gradient(ellipse 75% 70% at 50% 45%, #000 30%, transparent 80%)",
           }}
         />
+        <div className="text-center">
+          <MacTag />
+        </div>
         <Heading
-          eyebrow="Coming soon"
           title="Showthrough for Mac."
           body="Record any app, not just Chrome. Your camera and controls float above everything, and the link is ready the moment you stop."
         />
+        <div className="text-center">
+          <MacCountdownBig />
+        </div>
 
         {/* A sketch of it: a window, the floating controls, the camera bubble */}
         <div aria-hidden className="relative mx-auto mt-12 max-w-3xl sm:mt-14">

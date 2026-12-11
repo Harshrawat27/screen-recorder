@@ -133,6 +133,7 @@ export const en: HomeCopy = {
       "One shared library everyone records into",
     ],
     macs: "{n} Mac licenses for the Mac app (coming soon)",
+    launch: { in: "Mac app launches in", live: "The Mac app is live", d: "d", h: "h", m: "m", s: "s" },
     updatesBefore: "",
     updatesLink: "Every future update",
     updatesAfter: " is included on both plans, for life. Start with Individual and add your team later for ${upgrade}.",

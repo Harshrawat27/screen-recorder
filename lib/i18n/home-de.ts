@@ -131,6 +131,7 @@ export const de: HomeCopy = {
       "Eine gemeinsame Bibliothek, in die alle aufnehmen",
     ],
     macs: "{n} Mac-Lizenzen für die Mac-App (bald verfügbar)",
+    launch: { in: "Die Mac-App startet in", live: "Die Mac-App ist da", d: " T", h: " Std", m: " Min", s: " Sek" },
     updatesBefore: "",
     updatesLink: "Alle künftigen Updates",
     updatesAfter: " sind in beiden Plänen inklusive, für immer. Starte mit Individual und füge dein Team später für {upgrade} $ hinzu.",

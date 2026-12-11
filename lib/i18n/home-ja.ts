@@ -131,6 +131,7 @@ export const ja: HomeCopy = {
       "全員が録画する共有ライブラリ",
     ],
     macs: "Macアプリ用ライセンス{n}台分（近日公開）",
+    launch: { in: "Macアプリ公開まで", live: "Macアプリ公開中", d: "日", h: "時間", m: "分", s: "秒" },
     updatesBefore: "",
     updatesLink: "今後のアップデート",
     updatesAfter: "はどちらのプランにもずっと含まれます。Individualから始めて、あとから${upgrade}でチームを追加できます。",

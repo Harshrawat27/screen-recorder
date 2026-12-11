@@ -92,6 +92,7 @@ export type HomeCopy = {
     updatesLink: string;
     teamIncluded: string[];
     macs: string; // {n}
+    launch: { in: string; live: string; d: string; h: string; m: string; s: string }; // the Mac app countdown
     updatesAfter: string; // {upgrade}
     footnote: string;
   };
