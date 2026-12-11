@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LogoMark, buttonClass } from "@/components/ui";
 
-// The /coming-soon page: blank at first; after DELAY a card pops up with "Coming soon" while two
+// The /coming-soon page: blank at first; after DELAY the text pops up with "Coming soon" while two
 // party poppers burst confetti from the bottom corners, like after a payment. Pressing the card
 // bursts it again.
 
@@ -129,7 +129,7 @@ export function ComingSoon() {
         aria-labelledby="coming-soon-title"
         aria-hidden={!shown}
         onClick={burst}
-        className={`w-full max-w-md cursor-pointer rounded-[28px] border border-line bg-surface px-8 py-10 text-center shadow-pop transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-reduce:transition-none sm:px-10 sm:py-12 ${
+        className={`w-full max-w-md cursor-pointer text-center transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-reduce:transition-none ${
           shown ? "translate-y-0 scale-100 opacity-100" : "translate-y-4 scale-90 opacity-0"
         }`}
       >

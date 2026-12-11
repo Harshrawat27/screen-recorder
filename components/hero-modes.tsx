@@ -276,11 +276,6 @@ const MODES: {
         body: 'Camera off? Your face still shows in the corner.',
       },
       {
-        icon: I.search,
-        title: 'Search and Watch later.',
-        body: 'Find any video fast, and save the ones to come back to.',
-      },
-      {
         icon: I.download,
         title: 'Download as MP4.',
         body: 'Keep a copy of any recording on your computer.',
@@ -319,7 +314,7 @@ const MODES: {
       },
       {
         icon: I.ratio,
-        title: 'Any shape.',
+        title: 'Aspect ratio.',
         body: 'Wide, vertical, square or portrait for every platform.',
       },
       {
@@ -366,11 +361,6 @@ const MODES: {
         icon: I.offline,
         title: 'Works without Cloudflare.',
         body: 'Recordings stay in your browser until you export them.',
-      },
-      {
-        icon: I.pen,
-        title: 'Edit before you sign up.',
-        body: 'Try the whole editor first. Sign in only to export.',
       },
     ],
   },
