@@ -606,7 +606,9 @@ export function buildPaths(input: Input, edits: Edits, duration: number, fixes?:
     while (zi < zooms.length && zooms[zi].end <= t) zi++;
     const on = zooms.slice(zi, zi + 3).find((zz) => zz.start <= t && t < zz.end) ?? null;
     const level = on ? on.level : 1;
-    // Where the zoom looks. While typing: at the typing. Otherwise it travels with the cursor:
+    // Where the zoom looks. While typing: it holds still where the typing is, and only moves when
+    // the text gets near the edge of what's shown (then it centres on it again), so the picture
+    // doesn't drift with every key. Otherwise it travels with the cursor:
     // it only moves once the cursor gets near the edge of what's shown, and then glides, so going
     // from one click to the next is one smooth move. Without a cursor: from click to click.
     let wantX = 0.5;
@@ -615,8 +617,11 @@ export function buildPaths(input: Input, edits: Edits, duration: number, fixes?:
       const typing = on.targets?.filter((p) => p.k === "k" && p.t <= t + 0.2 && p.t >= t - 1.2).pop();
       const zoomNow = Math.max(1, z);
       if (typing) {
-        wantX = typing.x;
-        wantY = typing.y;
+        // Most of the zoomed view is a dead zone: the caret moving inside it doesn't move the view.
+        const room = (0.5 / Math.max(zoomNow, on.level)) * 0.65;
+        const hold = (view: number, caret: number) => (Math.abs(caret - view) > room ? caret : view);
+        wantX = hold(pxWant, typing.x);
+        wantY = hold(pyWant, typing.y);
       } else if (on.x !== null && on.y !== null) {
         wantX = on.x;
         wantY = on.y;

@@ -326,6 +326,105 @@ const oneTimeFaqs = [
   },
 ];
 
+const ssPricingFaqs = [
+  {
+    q: "How much does Screen Studio cost?",
+    a: "Screen Studio costs $9 a month billed yearly ($108 a year), or $29 a month billed monthly. Every feature is included in both plans.",
+  },
+  {
+    q: "Is Screen Studio free?",
+    a: "No. Screen Studio's pricing page lists no free version. For free raw recordings it points Mac users to the built-in Screenshot toolbar and QuickTime Player.",
+  },
+  {
+    q: "Does Screen Studio have a lifetime license?",
+    a: "Not any more. Screen Studio no longer sells one-time licenses. Licenses bought before the change still work.",
+  },
+  {
+    q: "Is there a Screen Studio student discount?",
+    a: "Yes. Students and educators can ask for 40% off through a discount request form on the pricing page.",
+  },
+  {
+    q: "What is the cheapest alternative to Screen Studio?",
+    a: "Showthrough's Studio mode is free, with a small Showthrough mark on free exports, and one payment removes it. Open-source apps like OpenScreen and Recordly are also free.",
+  },
+];
+
+const ssAltFaqs = [
+  {
+    q: "What is the best free alternative to Screen Studio?",
+    a: "Showthrough's Studio mode is free in Chrome with auto zoom, a smooth cursor and backgrounds, with a small mark on free exports. For a free desktop app, the open-source Recordly and OpenScreen are worth a look.",
+  },
+  {
+    q: "Is there a Screen Studio alternative with a one-time payment?",
+    a: "Yes. Showthrough's paid plan is a single payment, Cursorful Pro is one payment, Canvid sells a $75 lifetime license, and FocuSee has a one-time plan at $199.99.",
+  },
+  {
+    q: "Which Screen Studio alternative works on Windows?",
+    a: "Showthrough (through Chrome), FocuSee, Cursorful, Canvid, Cap and Recordly all run on Windows. Screen Studio itself is Mac only.",
+  },
+  {
+    q: "Which alternative gives you a share link?",
+    a: "Showthrough saves a share link to your own Cloudflare with no length limit. Cap and Cursorful Pro also have share links. Most others export a file.",
+  },
+];
+
+const ssWindowsFaqs = [
+  {
+    q: "Is Screen Studio available for Windows?",
+    a: "No. Screen Studio is Mac only, and its website says there are no near-future plans to add Windows support.",
+  },
+  {
+    q: "What is the best Screen Studio alternative for Windows?",
+    a: "For web apps and websites, Showthrough's Studio mode runs in Chrome on Windows and is free to start. For any Windows app, FocuSee, Cursorful's desktop app and Canvid add auto zoom.",
+  },
+  {
+    q: "Can I use Screen Studio on Windows with a virtual machine?",
+    a: "Not in a practical way. Screen Studio needs macOS, and running macOS on non-Apple hardware breaks Apple's license terms. A Windows-native or browser-based recorder is the realistic choice.",
+  },
+  {
+    q: "Is there a free Screen Studio alternative for Windows?",
+    a: "Yes. Showthrough's Studio mode is free in Chrome, with a small mark on free exports. Recordly is a free open-source app for Windows and macOS.",
+  },
+];
+
+const autoZoomFaqs = [
+  {
+    q: "What is an auto zoom screen recorder?",
+    a: "It's a screen recorder that zooms in on where you click or type, then zooms back out, without you editing anything. The zooms are placed for you after you stop recording.",
+  },
+  {
+    q: "Is there a free screen recorder with auto zoom?",
+    a: "Yes. Showthrough's Studio mode is free in Chrome, with a small Showthrough mark on free exports. Cursorful's extension is free for non-commercial use, and Recordly is free and open source.",
+  },
+  {
+    q: "Can I change the auto zooms after recording?",
+    a: "In most auto zoom recorders, yes. In Showthrough, every zoom sits on the timeline, where you can move it, change how far it zooms or delete it.",
+  },
+  {
+    q: "Does auto zoom work on Windows?",
+    a: "Yes, with a recorder that runs on Windows. Showthrough works through Chrome on Windows; FocuSee, Cursorful and Canvid have Windows apps. Screen Studio is Mac only.",
+  },
+];
+
+const demoVideoFaqs = [
+  {
+    q: "How long should a product demo video be?",
+    a: "Usually 1 to 3 minutes for a homepage or launch video, and up to 5 to 10 minutes for a sales walkthrough. Show one job from start to finish rather than every feature.",
+  },
+  {
+    q: "What software do I need to make a product demo video?",
+    a: "A screen recorder that adds zooms and a clean background, like Showthrough's Studio mode, Screen Studio or FocuSee. Add a microphone, and a camera if you want your face in it.",
+  },
+  {
+    q: "Can I make a product demo video for free?",
+    a: "Yes. Showthrough's Studio mode is free in Chrome, with auto zoom, a smooth cursor, backgrounds and MP4 export, with a small Showthrough mark on free exports.",
+  },
+  {
+    q: "Should I show my face in a product demo?",
+    a: "For sales and onboarding videos, a small camera bubble builds trust. For homepage loops and social clips, the product alone usually works better.",
+  },
+];
+
 const proposalFaqs = [
   {
     q: "What should a freelance project proposal include?",
@@ -1529,7 +1628,7 @@ export const posts: Post[] = [
         </p>
         <p>
           <strong>The catch:</strong> you need a free Cloudflare account. Comments, reactions, team members and notifications are on the paid
-          plan, which is a <Link href="/pricing">one-time payment</Link>, not a subscription. It has no AI summaries or editor yet.
+          plan, which is a <Link href="/pricing">one-time payment</Link>, not a subscription. It has no AI summaries yet.
         </p>
 
         <h2>2. Screenity: free and unlimited in Chrome</h2>
@@ -2224,7 +2323,7 @@ export const posts: Post[] = [
         </p>
         <p>
           <strong>The catch:</strong> you need a free Cloudflare account. Comments, team members and notifications are on the paid plan, a 
-          <Link href="/pricing">one-time payment</Link> instead of a subscription. It also has no AI summaries or video editor yet.
+          <Link href="/pricing">one-time payment</Link> instead of a subscription. It also has no AI summaries yet.
         </p>
 
         <h2>3. Loom: the best-known option, with tight free limits</h2>
@@ -2513,7 +2612,7 @@ export const posts: Post[] = [
             </strong>{" "}
             is a Chrome extension that works the same way: record your screen, a tab or a window with your camera, and a link is copied the moment
             you stop. It&rsquo;s free with no limit on videos or length, and the paid plan is one payment instead of every month (see{" "}
-            <Link href="/pricing">pricing</Link>). The catch: no AI summaries or editor yet. We make it.
+            <Link href="/pricing">pricing</Link>). The catch: no AI summaries yet. We make it.
           </li>
           <li>
             <strong>Screenity</strong> is free and open source with no time limit, but it saves a file you have to upload and share yourself.
@@ -2686,7 +2785,7 @@ export const posts: Post[] = [
         </p>
         <p>
           <strong>The catch:</strong> you need a free Cloudflare account, and comments and teams are on the paid plan, one payment instead of every
-          month (see <Link href="/pricing">pricing</Link>). It has no editor, AI summaries or zoom effects yet, so it&rsquo;s for updates, not polished demos. We make it.
+          month (see <Link href="/pricing">pricing</Link>). For polished demos, its Studio mode adds auto zoom, a smooth cursor and backgrounds, with zooms that follow what you do in browser tabs. We make it.
         </p>
 
         <h2>4. Loom: the best-known option for teams</h2>
@@ -3220,8 +3319,8 @@ export const posts: Post[] = [
         <p>
           <Link href="/">Showthrough</Link> is the one we make. It&rsquo;s a Chrome extension: record your screen, a window or a tab with your camera
           and voice, and a share link is copied the moment you stop. There&rsquo;s no limit on videos or length, viewers watch in any browser, and
-          it&rsquo;s free, with a one-time paid plan for extras (see <Link href="/pricing">pricing</Link>). It has no editor yet, so for polished demos the
-          built-in tools plus an editor still suit better.
+          it&rsquo;s free, with a one-time paid plan for extras (see <Link href="/pricing">pricing</Link>). For polished demos, its Studio mode adds auto zoom,
+          a smooth cursor and backgrounds.
         </p>
 
         <h2>Questions people ask</h2>
@@ -3569,7 +3668,7 @@ export const posts: Post[] = [
         </p>
         <p>
           <strong>The catch:</strong> you need a free Cloudflare account, and comments and teams are on the paid plan, one payment instead of every
-          month (see <Link href="/pricing">pricing</Link>). There&rsquo;s no editor or AI summaries yet, so it&rsquo;s built for updates, not polished videos. We make it.
+          month (see <Link href="/pricing">pricing</Link>). For polished videos, its Studio mode adds auto zoom, a smooth cursor and backgrounds. We make it.
         </p>
 
         <h2>2. Loom: the best-known video messaging tool</h2>
@@ -4292,7 +4391,7 @@ export const posts: Post[] = [
         <p>
           <Link href="/">Showthrough</Link> is a Chrome extension, so it works the same on Mac, Windows and Chromebook. It records your screen, a
           tab or a window with your camera and voice, uploads while you talk, and copies a share link the moment you stop. There&rsquo;s no limit on
-          how many videos you record or how long they run, no watermark on your videos, and viewers watch in any browser without an account.
+          how many videos you record or how long they run, no watermark on quick recordings, and viewers watch in any browser without an account.
         </p>
         <p>
           Videos are stored in your own Cloudflare account, connected in one click, so there&rsquo;s no storage plan to pay for either. The free
@@ -4300,8 +4399,7 @@ export const posts: Post[] = [
           is <Link href="/pricing">one payment</Link> with no per-seat pricing.
         </p>
         <p>
-          <strong>The catch:</strong> you need a free Cloudflare account, and there&rsquo;s no editor or AI summaries yet. It&rsquo;s for sending
-          updates, not for polished demos. We make it.
+          <strong>The catch:</strong> you need a free Cloudflare account, and Studio mode&rsquo;s zooms follow what you do in browser tabs, so it suits web apps best. We make it.
         </p>
 
         <h2>2. CleanShot X: the Mac favourite, $35 once</h2>
@@ -4420,6 +4518,829 @@ export const posts: Post[] = [
 
         <h2>Questions people ask</h2>
         {oneTimeFaqs.map((f) => (
+          <div key={f.q}>
+            <h3>{f.q}</h3>
+            <p>{f.a}</p>
+          </div>
+        ))}
+      </>
+    ),
+  },
+  {
+    slug: "screen-studio-pricing",
+    title: "Screen Studio pricing: is it free, and is there a lifetime deal?",
+    metaTitle: "Screen Studio pricing: is it free? (2026)",
+    description:
+      "Screen Studio costs $9 a month billed yearly or $29 monthly, with no free plan and no lifetime license. What you get, what a year costs, and cheaper alternatives.",
+    excerpt: "What Screen Studio costs, whether there's a free plan or a lifetime license, and what to use if you'd rather not pay every month.",
+    published: "2026-12-12",
+    updated: "2026-12-12",
+    readingMinutes: 5,
+    image: {
+      src: "/blog/screen-studio-pricing.webp",
+      alt: "Screen Studio pricing: a yearly and a monthly plan card next to a laptop recording a polished screen demo",
+      width: 1600,
+      height: 900,
+    },
+    faqs: ssPricingFaqs,
+    Body: () => (
+      <>
+        <p>
+          Screen Studio is the Mac app behind a lot of polished product demos: it zooms where you click, smooths your cursor and puts your screen on
+          a nice background. It&rsquo;s also subscription only. Here&rsquo;s what it costs, what you get, and what to use if a monthly bill
+          doesn&rsquo;t suit you.
+        </p>
+
+        <figure>
+          <Image
+            src="/blog/screen-studio-pricing.webp"
+            alt="Screen Studio pricing: a yearly and a monthly plan card next to a laptop recording a polished screen demo"
+            width={1600}
+            height={900}
+            sizes="(min-width: 768px) 720px, 100vw"
+            priority
+          />
+        </figure>
+
+        <div className="callout">
+          <p>
+            <strong>Quick answer:</strong> Screen Studio costs <strong>$9 a month billed yearly</strong> ($108 a year) or{" "}
+            <strong>$29 a month</strong> billed monthly. There&rsquo;s no free plan and no lifetime license any more, and it only runs on Mac. For
+            a free option, <Link href="/">Showthrough</Link>&rsquo;s Studio mode adds auto zoom and backgrounds in Chrome, with a small mark on
+            free exports and a <Link href="/pricing">single payment</Link> to remove it.
+          </p>
+        </div>
+
+        <p className="text-sm">
+          Checked on 12 December 2026 against{" "}
+          <a href="https://screen.studio/pricing" target="_blank" rel="noopener noreferrer nofollow">
+            Screen Studio&rsquo;s pricing page
+          </a>
+          .
+        </p>
+
+        <h2>Screen Studio&rsquo;s plans</h2>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Plan</th>
+                <th scope="col">Price</th>
+                <th scope="col">Per year</th>
+                <th scope="col">What&rsquo;s included</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Yearly</th>
+                <td>$9 a month, billed yearly</td>
+                <td>$108</td>
+                <td>Every feature, 4K at 60 fps, share links, new features as they ship</td>
+              </tr>
+              <tr>
+                <th scope="row">Monthly</th>
+                <td>$29 a month</td>
+                <td>$348 if you keep it all year</td>
+                <td>The same features, billed month to month</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Both plans include every feature, so the only choice is how you pay. Yearly is the better deal if you record every month; monthly only
+          makes sense for a one-off launch video.
+        </p>
+
+        <h2>Is Screen Studio free?</h2>
+        <p>
+          No. Screen Studio has no free plan. Its pricing page suggests the Mac&rsquo;s built-in Screenshot toolbar and QuickTime Player if you
+          only need a plain recording, which are free but have no zooms, backgrounds or cursor effects.
+        </p>
+
+        <h2>Does Screen Studio have a lifetime license?</h2>
+        <p>
+          Not any more. Screen Studio used to sell one-time licenses, but it stopped. If you bought one before, it still works. New buyers can only
+          subscribe.
+        </p>
+
+        <h2>Is there a discount?</h2>
+        <p>
+          Students and educators can ask for 40% off through a form on the pricing page. There&rsquo;s no team plan listed.
+        </p>
+
+        <h2>What you get for the price</h2>
+        <ul>
+          <li>Auto zoom on clicks, with manual zooms too</li>
+          <li>A smoothed cursor with motion blur, click effects and a bigger size</li>
+          <li>Backgrounds: wallpapers, gradients, your own image or Unsplash photos</li>
+          <li>Camera layouts with background removal, and iPhone or iPad recording in a device frame</li>
+          <li>Export up to 4K at 60 fps, GIFs, and share links at 1080p for videos up to 30 minutes</li>
+        </ul>
+        <p>
+          It&rsquo;s a very good app. The question is whether you record often enough to pay $108 to $348 a year, and whether you&rsquo;re on a
+          Mac: there&rsquo;s no Windows version and{" "}
+          <a href="https://screen.studio/" target="_blank" rel="noopener noreferrer nofollow">
+            no near-future plans
+          </a>{" "}
+          for one.
+        </p>
+
+        <h2>Cheaper ways to get the same look</h2>
+        <ul>
+          <li>
+            <strong>
+              <Link href="/">Showthrough</Link>
+            </strong>
+            : Studio mode in Chrome adds auto zoom on clicks and typing, a bigger smooth cursor, click rings, backgrounds, padding and rounded
+            corners, then exports an MP4 up to 4K at 60 fps or saves a share link. It&rsquo;s free, with a small Showthrough mark on free exports;
+            one payment removes it. It works on Mac, Windows and Chromebook, and zooms follow what you do in browser tabs. We make it.
+          </li>
+          <li>
+            <strong>Cursorful:</strong> a free Chrome extension with auto zoom for non-commercial use, and a one-time Pro license for desktop apps
+            and commercial use.
+          </li>
+          <li>
+            <strong>Open source:</strong> Recordly and OpenScreen are free desktop apps with zooms, backgrounds and cursor effects, if you
+            don&rsquo;t mind a less polished experience.
+          </li>
+        </ul>
+        <p>
+          For the full list with prices, see <Link href="/blog/screen-studio-alternatives">the best Screen Studio alternatives</Link>, or the
+          side-by-side <Link href="/alternatives/screen-studio">Showthrough vs Screen Studio</Link>.
+        </p>
+
+        <h2>Questions people ask</h2>
+        {ssPricingFaqs.map((f) => (
+          <div key={f.q}>
+            <h3>{f.q}</h3>
+            <p>{f.a}</p>
+          </div>
+        ))}
+      </>
+    ),
+  },
+  {
+    slug: "screen-studio-alternatives",
+    title: "The best Screen Studio alternatives: free, pay once, and for Windows",
+    metaTitle: "7 Screen Studio alternatives: free, pay once, Windows",
+    description:
+      "Screen Studio alternatives compared: Showthrough, FocuSee, Cursorful, Canvid, Cap, Recordly and OpenScreen. Auto zoom, prices, Windows support and one-time options.",
+    excerpt: "Seven recorders that give you Screen Studio-style zooms and backgrounds, with what each costs and which runs on Windows.",
+    published: "2026-12-12",
+    updated: "2026-12-12",
+    readingMinutes: 8,
+    image: {
+      src: "/blog/screen-studio-alternatives.webp",
+      alt: "A polished screen recording with a zoomed-in click and a gradient background, surrounded by screen recorder app icons",
+      width: 1600,
+      height: 900,
+    },
+    faqs: ssAltFaqs,
+    Body: () => (
+      <>
+        <p>
+          Screen Studio set the standard for good-looking screen recordings: automatic zooms, a calm cursor and a nice background, with almost no
+          editing. But it&rsquo;s Mac only, and it&rsquo;s now a subscription at $9 a month billed yearly or $29 monthly. If either of those is a
+          problem, these seven get you most of the way there.
+        </p>
+
+        <figure>
+          <Image
+            src="/blog/screen-studio-alternatives.webp"
+            alt="A polished screen recording with a zoomed-in click and a gradient background, surrounded by screen recorder app icons"
+            width={1600}
+            height={900}
+            sizes="(min-width: 768px) 720px, 100vw"
+            priority
+          />
+        </figure>
+
+        <div className="callout">
+          <p>
+            <strong>Quick answer:</strong> for a free option that also runs on Windows, try <Link href="/">Showthrough</Link>&rsquo;s Studio
+            mode in Chrome. For any desktop app on Windows or Mac, FocuSee or Cursorful. For a lifetime license, Canvid ($75). For free and open
+            source, Recordly.
+          </p>
+        </div>
+
+        <p className="text-sm">Prices checked on 12 December 2026 on each tool&rsquo;s own site, in US dollars.</p>
+
+        <h2>Screen Studio alternatives compared</h2>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Tool</th>
+                <th scope="col">Runs on</th>
+                <th scope="col">Price</th>
+                <th scope="col">Pay once?</th>
+                <th scope="col">Share link</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Showthrough</th>
+                <td>Chrome on Mac, Windows, Linux, Chromebook</td>
+                <td>Free (small mark on exports)</td>
+                <td>Yes, to remove the mark and unlock paid features</td>
+                <td>Yes, no length limit</td>
+              </tr>
+              <tr>
+                <th scope="row">FocuSee</th>
+                <td>Mac, Windows</td>
+                <td>$49.99 a year or $19.99 a month</td>
+                <td>Yes, $199.99 (Advanced, version 2.x)</td>
+                <td>5 GB of cloud storage</td>
+              </tr>
+              <tr>
+                <th scope="row">Cursorful</th>
+                <td>Chrome extension; Mac and Windows apps</td>
+                <td>Free for non-commercial use</td>
+                <td>Yes, Pro is one payment</td>
+                <td>Yes</td>
+              </tr>
+              <tr>
+                <th scope="row">Canvid</th>
+                <td>Mac, Windows</td>
+                <td>$84 a year</td>
+                <td>Yes, $75 lifetime</td>
+                <td>Not stated</td>
+              </tr>
+              <tr>
+                <th scope="row">Cap</th>
+                <td>Mac, Windows, Linux</td>
+                <td>Free for personal use</td>
+                <td>Yes, $58 desktop license</td>
+                <td>Up to 5 minutes on free</td>
+              </tr>
+              <tr>
+                <th scope="row">Recordly</th>
+                <td>Mac, Windows</td>
+                <td>Free, open source</td>
+                <td>Nothing to pay</td>
+                <td>No, exports a file</td>
+              </tr>
+              <tr>
+                <th scope="row">OpenScreen</th>
+                <td>Desktop</td>
+                <td>Free, open source</td>
+                <td>Nothing to pay</td>
+                <td>No, exports a file</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>1. Showthrough: free, in Chrome, with a share link</h2>
+        <p>
+          <Link href="/">Showthrough</Link> is a Chrome extension with two ways to record. Instant mode gives you a link the moment you stop, like
+          Loom. Studio mode is the Screen Studio-style one: when you stop, the editor opens with zooms already placed on your clicks and typing,
+          a bigger smooth cursor with click rings, and your screen on a background with padding, rounded corners and a shadow. You can add text,
+          blur private details, cut, speed up and crop, pick wide, vertical or square, then download an MP4 at 1080p, 1440p or 4K at 60 fps or
+          save it as a share link.
+        </p>
+        <p>
+          It&rsquo;s free, with a small Showthrough mark on free exports. A <Link href="/pricing">single payment</Link> removes it and adds
+          comments, reactions and more. Studio mode needs no Cloudflare setup: recordings stay in your browser until you export, and share links
+          go to your own Cloudflare account.
+        </p>
+        <p>
+          <strong>The catch:</strong> zooms follow what you do in browser tabs, so it&rsquo;s best for web apps and websites. Native desktop apps
+          aren&rsquo;t tracked yet; a Mac app is coming soon. We make it.
+        </p>
+
+        <h2>2. FocuSee: the closest match on Windows and Mac</h2>
+        <p>
+          <a href="https://focusee.ai/pricing.htm" target="_blank" rel="noopener noreferrer nofollow">
+            FocuSee
+          </a>{" "}
+          is a desktop app built to do what Screen Studio does: auto zoom, cursor animation, a spotlight effect and 3D motion, with a teleprompter
+          and webcam background removal. Standard costs $49.99 a year or $19.99 a month for one computer, and the one-time Advanced plan is
+          $199.99 for up to five computers.
+        </p>
+        <p>
+          <strong>The catch:</strong> the one-time plan covers version 2.x, and its pricing page says major upgrades cost extra.
+        </p>
+
+        <h2>3. Cursorful: auto zoom in Chrome, plus desktop apps</h2>
+        <p>
+          <a href="https://cursorful.com/" target="_blank" rel="noopener noreferrer nofollow">
+            Cursorful
+          </a>{" "}
+          started as a Chrome extension that adds zooms where you click, and now has Mac and Windows apps that record any app. The extension is
+          free for non-commercial use; Pro is a one-time payment that adds commercial use, the desktop apps and cloud storage.
+        </p>
+        <p>
+          <strong>The catch:</strong> the free plan is for non-commercial use, so client and work videos need Pro.
+        </p>
+
+        <h2>4. Canvid: a lifetime license for $75</h2>
+        <p>
+          <a href="https://canvid.com/pricing" target="_blank" rel="noopener noreferrer nofollow">
+            Canvid
+          </a>{" "}
+          is a Windows and Mac recorder with automatic zooms and 4K export. Its Desktop license is $75 once, with lifetime updates, for up to three
+          devices, and the subscription is $84 a year with unlimited cloud storage.
+        </p>
+        <p>
+          <strong>The catch:</strong> the lifetime license includes only 1 GB of cloud storage.
+        </p>
+
+        <h2>5. Cap: open source, with a Studio editor</h2>
+        <p>
+          <a href="https://cap.so/pricing" target="_blank" rel="noopener noreferrer nofollow">
+            Cap
+          </a>{" "}
+          is an open-source recorder for Mac, Windows and Linux. Its Studio Mode editor and 4K export are free for personal use; work use needs
+          the $58 one-time Desktop License or Cap Pro at $8.16 a month billed yearly.
+        </p>
+        <p>
+          <strong>The catch:</strong> free share links are limited to 25 a month, five minutes each.
+        </p>
+
+        <h2>6 and 7. Recordly and OpenScreen: free and open source</h2>
+        <p>
+          Recordly is a free, open-source recorder for macOS and Windows with auto zoom, smooth cursor animation, frame styling and MP4 or GIF
+          export. OpenScreen is another open-source project with zooms, backgrounds and motion blur, free for commercial use. Both are good if you
+          want to pay nothing and don&rsquo;t mind rougher edges than a paid app.
+        </p>
+
+        <h2>Which one should you pick?</h2>
+        <ul>
+          <li>
+            <strong>Your product runs in the browser:</strong> Showthrough. It&rsquo;s free, works on any computer with Chrome, and gives you a
+            link as well as an MP4.
+          </li>
+          <li>
+            <strong>You record native desktop apps on Windows:</strong> FocuSee or Cursorful&rsquo;s desktop app.
+          </li>
+          <li>
+            <strong>You want a lifetime license:</strong> Canvid, or Showthrough&rsquo;s one payment.
+          </li>
+          <li>
+            <strong>You&rsquo;re on a Mac and record iPhone demos:</strong> Screen Studio is still the best at that. See what it costs in{" "}
+            <Link href="/blog/screen-studio-pricing">Screen Studio pricing</Link>.
+          </li>
+        </ul>
+        <p>
+          For a side-by-side table, see <Link href="/alternatives/screen-studio">Showthrough vs Screen Studio</Link>.
+        </p>
+
+        <h2>Questions people ask</h2>
+        {ssAltFaqs.map((f) => (
+          <div key={f.q}>
+            <h3>{f.q}</h3>
+            <p>{f.a}</p>
+          </div>
+        ))}
+      </>
+    ),
+  },
+  {
+    slug: "screen-studio-for-windows",
+    title: "Screen Studio for Windows: what to use instead",
+    metaTitle: "Screen Studio for Windows? Use these instead",
+    description:
+      "There's no Screen Studio for Windows, and no plans for one. The best ways to get the same auto zoom, smooth cursor and backgrounds on a Windows PC, free and paid.",
+    excerpt: "Screen Studio is Mac only. Here's how to get the same polished zooms and backgrounds on Windows, free or for one payment.",
+    published: "2026-12-12",
+    updated: "2026-12-12",
+    readingMinutes: 5,
+    image: {
+      src: "/blog/screen-studio-for-windows.webp",
+      alt: "A Windows laptop showing a polished screen recording with a zoomed-in click and a gradient background",
+      width: 1600,
+      height: 900,
+    },
+    faqs: ssWindowsFaqs,
+    Body: () => (
+      <>
+        <p>
+          If you&rsquo;ve seen a slick product demo on X and wanted to make one on your PC, you&rsquo;ve probably found that Screen Studio only
+          runs on Mac. Here&rsquo;s the short answer on Windows support, and the recorders that give you the same look on Windows.
+        </p>
+
+        <figure>
+          <Image
+            src="/blog/screen-studio-for-windows.webp"
+            alt="A Windows laptop showing a polished screen recording with a zoomed-in click and a gradient background"
+            width={1600}
+            height={900}
+            sizes="(min-width: 768px) 720px, 100vw"
+            priority
+          />
+        </figure>
+
+        <div className="callout">
+          <p>
+            <strong>Quick answer:</strong> there&rsquo;s no Screen Studio for Windows, and{" "}
+            <a href="https://screen.studio/" target="_blank" rel="noopener noreferrer nofollow">
+              Screen Studio says
+            </a>{" "}
+            there are no near-future plans for one. On Windows, <Link href="/">Showthrough</Link>&rsquo;s Studio mode gives you auto zoom,
+            a smooth cursor and backgrounds in Chrome for free. For native Windows apps, use FocuSee, Cursorful&rsquo;s desktop app or Canvid.
+          </p>
+        </div>
+
+        <h2>Is Screen Studio available on Windows?</h2>
+        <p>
+          No. Screen Studio is a Mac app, and its website answers the Windows question directly: no, and no near-future plans. Running macOS on a
+          PC to use it isn&rsquo;t a realistic option either, since Apple&rsquo;s license only allows macOS on Apple hardware.
+        </p>
+
+        <h2>The best Screen Studio alternatives on Windows</h2>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Tool</th>
+                <th scope="col">Records</th>
+                <th scope="col">Price</th>
+                <th scope="col">Best for</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Showthrough</th>
+                <td>Chrome tabs, windows or the screen; zooms follow browser tabs</td>
+                <td>Free (small mark), or pay once</td>
+                <td>Web app demos, with a share link</td>
+              </tr>
+              <tr>
+                <th scope="row">FocuSee</th>
+                <td>Any Windows app</td>
+                <td>$49.99 a year; $199.99 one-time</td>
+                <td>The closest Screen Studio match</td>
+              </tr>
+              <tr>
+                <th scope="row">Cursorful</th>
+                <td>Chrome (free) or any app (Pro desktop)</td>
+                <td>Free for non-commercial; Pro is one payment</td>
+                <td>Quick browser demos</td>
+              </tr>
+              <tr>
+                <th scope="row">Canvid</th>
+                <td>Any Windows app</td>
+                <td>$75 lifetime or $84 a year</td>
+                <td>A cheap lifetime license</td>
+              </tr>
+              <tr>
+                <th scope="row">Recordly</th>
+                <td>Any Windows app</td>
+                <td>Free, open source</td>
+                <td>Paying nothing</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>How to make a Screen Studio-style video on Windows with Showthrough</h2>
+        <ol>
+          <li>
+            <strong>Install the extension.</strong> Add <Link href="/">Showthrough</Link> to Chrome and sign in. Studio mode needs no other setup.
+          </li>
+          <li>
+            <strong>Choose Studio mode</strong> and pick what to record: a tab, a window or your whole screen, with your camera and microphone
+            if you like.
+          </li>
+          <li>
+            <strong>Do the task in your browser.</strong> Click and type as you normally would; Showthrough notes where, so it can zoom there.
+          </li>
+          <li>
+            <strong>Stop, and the editor opens</strong> with zooms already placed. Adjust them on the timeline, make the cursor bigger, turn on
+            click rings, and pick a background, padding and rounded corners.
+          </li>
+          <li>
+            <strong>Export.</strong> Download an MP4 at 1080p, 1440p or 4K at 60 fps, or save it as a share link.
+          </li>
+        </ol>
+        <p>
+          It&rsquo;s free, with a small Showthrough mark on free exports; a <Link href="/pricing">single payment</Link> removes it. Zooms follow
+          what you do in browser tabs, so for desktop apps like Excel or Visual Studio, a native app like FocuSee suits better.
+        </p>
+
+        <h2>What about OBS?</h2>
+        <p>
+          OBS Studio is free on Windows and records anything, but it has no automatic zoom or cursor effects. You would have to add every zoom by
+          hand in a video editor afterwards, which is exactly the work Screen Studio-style tools save you.
+        </p>
+        <p>
+          For more options on any platform, see <Link href="/blog/screen-studio-alternatives">the best Screen Studio alternatives</Link>.
+        </p>
+
+        <h2>Questions people ask</h2>
+        {ssWindowsFaqs.map((f) => (
+          <div key={f.q}>
+            <h3>{f.q}</h3>
+            <p>{f.a}</p>
+          </div>
+        ))}
+      </>
+    ),
+  },
+  {
+    slug: "screen-recorder-with-auto-zoom",
+    title: "Screen recorder with auto zoom: how it works and which to use",
+    metaTitle: "Screen recorder with auto zoom (free and paid)",
+    description:
+      "An auto zoom screen recorder zooms in where you click and type, with no editing. How it works, the best free and paid options, and how to record one in Chrome.",
+    excerpt: "What auto zoom does, why it makes demos easier to follow, and the recorders that do it for free or for one payment.",
+    published: "2026-12-12",
+    updated: "2026-12-12",
+    readingMinutes: 5,
+    image: {
+      src: "/blog/screen-recorder-with-auto-zoom.webp",
+      alt: "A screen recording zooming in on a clicked button, with a large smooth cursor and click ring",
+      width: 1600,
+      height: 900,
+    },
+    faqs: autoZoomFaqs,
+    Body: () => (
+      <>
+        <p>
+          A normal screen recording shows your whole screen at once, so viewers squint at small text and hunt for your cursor. An auto zoom
+          recorder fixes that: it zooms in where you click or type, follows you, and zooms back out, with no editing. Here&rsquo;s how it works
+          and which recorders do it.
+        </p>
+
+        <figure>
+          <Image
+            src="/blog/screen-recorder-with-auto-zoom.webp"
+            alt="A screen recording zooming in on a clicked button, with a large smooth cursor and click ring"
+            width={1600}
+            height={900}
+            sizes="(min-width: 768px) 720px, 100vw"
+            priority
+          />
+        </figure>
+
+        <div className="callout">
+          <p>
+            <strong>Quick answer:</strong> <Link href="/">Showthrough</Link>&rsquo;s Studio mode is a free auto zoom recorder in Chrome, on Mac,
+            Windows and Chromebook, with a small mark on free exports. Screen Studio (Mac, subscription), FocuSee and Cursorful are the paid
+            options for any desktop app.
+          </p>
+        </div>
+
+        <h2>How auto zoom works</h2>
+        <p>
+          While you record, the recorder notes where your mouse is and when you click or type. After you stop, it places a zoom on each moment:
+          in just before the click, centred on it, holding while you work nearby, then back out. Clicks close together share one zoom, so the
+          picture doesn&rsquo;t jump around. Most recorders also redraw the cursor bigger and smoother, so shaky hand movements look calm.
+        </p>
+        <p>
+          Because the zooms are placed for you, the editing step is a quick check instead of an hour on a timeline.
+        </p>
+
+        <h2>Screen recorders with auto zoom</h2>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Recorder</th>
+                <th scope="col">Runs on</th>
+                <th scope="col">Free?</th>
+                <th scope="col">Paid</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Showthrough</th>
+                <td>Chrome on Mac, Windows, Linux, Chromebook</td>
+                <td>Yes, small mark on exports</td>
+                <td>One payment</td>
+              </tr>
+              <tr>
+                <th scope="row">Screen Studio</th>
+                <td>Mac</td>
+                <td>No</td>
+                <td>$9 a month yearly, or $29 monthly</td>
+              </tr>
+              <tr>
+                <th scope="row">FocuSee</th>
+                <td>Mac, Windows</td>
+                <td>No</td>
+                <td>$49.99 a year, or $199.99 one-time</td>
+              </tr>
+              <tr>
+                <th scope="row">Cursorful</th>
+                <td>Chrome; Mac and Windows apps</td>
+                <td>Non-commercial use</td>
+                <td>Pro, one payment</td>
+              </tr>
+              <tr>
+                <th scope="row">Recordly</th>
+                <td>Mac, Windows</td>
+                <td>Yes, open source</td>
+                <td>Nothing to pay</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Prices checked on 12 December 2026. For more detail on each, see{" "}
+          <Link href="/blog/screen-studio-alternatives">the best Screen Studio alternatives</Link>.
+        </p>
+
+        <h2>How to record with auto zoom in Showthrough</h2>
+        <ol>
+          <li>Install the <Link href="/">Showthrough</Link> Chrome extension and choose Studio mode.</li>
+          <li>Pick a tab, a window or your screen, and turn on your camera or microphone if you want them.</li>
+          <li>Walk through the task in your browser. Clicks and typing are noted as you go.</li>
+          <li>
+            Stop. The editor opens with an Auto zoom track already filled in. Move a zoom, change how far it goes in, or delete one; add your own
+            by clicking where the zoom should look.
+          </li>
+          <li>
+            Turn on the bigger cursor and click rings, pick a background, then download an MP4 up to 4K at 60 fps or save a share link.
+          </li>
+        </ol>
+        <p>
+          Zooms follow what you do in browser tabs, which covers web apps, websites and SaaS dashboards. A Mac app is coming soon.
+        </p>
+
+        <h2>When auto zoom helps most</h2>
+        <ul>
+          <li>
+            <strong>Product demos and launch videos,</strong> where viewers watch on a phone and small text needs to be big. See{" "}
+            <Link href="/blog/how-to-make-a-product-demo-video">how to make a product demo video</Link>.
+          </li>
+          <li>
+            <strong>Tutorials and onboarding,</strong> where people need to see exactly which button you pressed.
+          </li>
+          <li>
+            <strong>Bug reports,</strong> where the zoom shows the exact field that broke.
+          </li>
+        </ul>
+        <p>
+          For a quick update to a teammate, you don&rsquo;t need zooms at all: Showthrough&rsquo;s Instant mode copies a link the moment you stop.
+        </p>
+
+        <h2>Questions people ask</h2>
+        {autoZoomFaqs.map((f) => (
+          <div key={f.q}>
+            <h3>{f.q}</h3>
+            <p>{f.a}</p>
+          </div>
+        ))}
+      </>
+    ),
+  },
+  {
+    slug: "how-to-make-a-product-demo-video",
+    title: "How to make a product demo video (that people watch to the end)",
+    metaTitle: "How to make a product demo video: a step-by-step guide",
+    description:
+      "How to make a product demo video in 7 steps: pick one job to show, write a short script, record with auto zoom, edit lightly, and share. Plus length tips and tools.",
+    excerpt: "A practical way to plan, record and share a short product demo, with the tools that make it look polished without hours of editing.",
+    published: "2026-12-12",
+    updated: "2026-12-12",
+    readingMinutes: 7,
+    image: {
+      src: "/blog/how-to-make-a-product-demo-video.webp",
+      alt: "A laptop recording a product demo with a camera bubble, a zoomed-in click and a script card beside it",
+      width: 1600,
+      height: 900,
+    },
+    faqs: demoVideoFaqs,
+    Body: () => (
+      <>
+        <p>
+          A good product demo video shows one person getting one job done with your product, quickly and clearly. It doesn&rsquo;t need a studio
+          or a video editor. Here&rsquo;s the process, step by step, and the tools that make it look polished without hours of work.
+        </p>
+
+        <figure>
+          <Image
+            src="/blog/how-to-make-a-product-demo-video.webp"
+            alt="A laptop recording a product demo with a camera bubble, a zoomed-in click and a script card beside it"
+            width={1600}
+            height={900}
+            sizes="(min-width: 768px) 720px, 100vw"
+            priority
+          />
+        </figure>
+
+        <div className="callout">
+          <p>
+            <strong>In short:</strong> pick one job your product does, write a 5-line script, clean up your screen, record with a tool that adds
+            zooms for you, cut the pauses, and keep it under 3 minutes. <Link href="/">Showthrough</Link>&rsquo;s Studio mode does the zooms,
+            cursor and background for free in Chrome.
+          </p>
+        </div>
+
+        <h2>1. Pick one job to show</h2>
+        <p>
+          The most common mistake is a feature tour. Viewers don&rsquo;t care about features; they care whether you solve their problem. Pick one
+          job, like &ldquo;send an invoice&rdquo; or &ldquo;share a recording with a client&rdquo;, and show it from start to finish.
+        </p>
+
+        <h2>2. Write a five-line script</h2>
+        <ol>
+          <li>
+            <strong>The problem,</strong> in one sentence: &ldquo;Sending a client a walkthrough usually means a 30-minute call.&rdquo;
+          </li>
+          <li>
+            <strong>The promise:</strong> &ldquo;Here&rsquo;s how to do it in two minutes.&rdquo;
+          </li>
+          <li>
+            <strong>The steps,</strong> three at most.
+          </li>
+          <li>
+            <strong>The result:</strong> show the finished thing.
+          </li>
+          <li>
+            <strong>The next step:</strong> where to try it.
+          </li>
+        </ol>
+        <p>Read it out loud once. If it takes more than three minutes, cut a step.</p>
+
+        <h2>3. Set up your screen</h2>
+        <ul>
+          <li>Use a demo account with realistic data, never real customer details.</li>
+          <li>Close other tabs, hide bookmarks and turn on Do Not Disturb.</li>
+          <li>Zoom your browser to 110 to 125% so text stays readable.</li>
+          <li>Pick your size first: wide for your website and YouTube, vertical for social clips.</li>
+        </ul>
+
+        <h2>4. Record with a tool that adds the polish</h2>
+        <p>
+          Plain recordings look flat and small on a phone. A recorder with auto zoom and cursor effects fixes that for you:
+        </p>
+        <ul>
+          <li>
+            <strong>
+              <Link href="/">Showthrough</Link> Studio mode:
+            </strong>{" "}
+            free in Chrome on Mac, Windows and Chromebook. It zooms on your clicks and typing, draws a bigger smooth cursor, and puts your screen on
+            a background, with a small mark on free exports. We make it.
+          </li>
+          <li>
+            <strong>Screen Studio:</strong> the polished Mac app, $9 a month billed yearly (see{" "}
+            <Link href="/blog/screen-studio-pricing">Screen Studio pricing</Link>).
+          </li>
+          <li>
+            <strong>FocuSee</strong> or <strong>Cursorful</strong> for native apps on Windows.
+          </li>
+        </ul>
+        <p>
+          Record in one take if you can, and don&rsquo;t worry about pauses or small mistakes: you&rsquo;ll cut them next. Move the mouse slowly
+          and click deliberately, so the zooms land where you want them. For more on how zooms are placed, see{" "}
+          <Link href="/blog/screen-recorder-with-auto-zoom">screen recorders with auto zoom</Link>.
+        </p>
+
+        <h2>5. Edit lightly</h2>
+        <ul>
+          <li>Cut dead air at the start and end, and any long pauses.</li>
+          <li>Speed up slow parts, like a page loading, instead of cutting them.</li>
+          <li>Check each zoom: delete any that land on nothing.</li>
+          <li>Blur emails, names or keys you didn&rsquo;t mean to show.</li>
+          <li>Add one line of text for each step if the video will play without sound.</li>
+        </ul>
+
+        <h2>6. Keep it short</h2>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Where it plays</th>
+                <th scope="col">Length</th>
+                <th scope="col">Format</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Homepage or launch</th>
+                <td>1 to 2 minutes</td>
+                <td>Wide, often muted with text</td>
+              </tr>
+              <tr>
+                <th scope="row">X, LinkedIn, TikTok</th>
+                <td>30 to 60 seconds</td>
+                <td>Vertical or square</td>
+              </tr>
+              <tr>
+                <th scope="row">Sales follow-up</th>
+                <td>2 to 5 minutes</td>
+                <td>Wide, with your camera</td>
+              </tr>
+              <tr>
+                <th scope="row">Onboarding or help article</th>
+                <td>Under 3 minutes per task</td>
+                <td>Wide</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>7. Share it where people will see it</h2>
+        <p>
+          Export an MP4 for your website, YouTube and social posts. For a prospect or a client, send a link instead: it plays in any browser and
+          doesn&rsquo;t clog their inbox. Showthrough gives you both, an MP4 up to 4K at 60 fps or a share link, from the same recording.
+        </p>
+
+        <h2>Questions people ask</h2>
+        {demoVideoFaqs.map((f) => (
           <div key={f.q}>
             <h3>{f.q}</h3>
             <p>{f.a}</p>
