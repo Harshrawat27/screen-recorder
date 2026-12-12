@@ -5,6 +5,7 @@ import { CheckIcon, LogoMark, buttonClass } from "@/components/ui";
 import { site } from "@/lib/site";
 import { INDIVIDUAL_PRICE, MACS, TEAM_PRICE, UPGRADE_PRICE, WAS_PRICE } from "@/lib/pricing";
 import { MacCountdownPill } from "@/components/mac-countdown";
+import { IndiaPricingBanner } from "@/components/india-sale";
 import { type Locale, blogPath, fill, localeNames, localePath, locales, switchHref } from "@/lib/i18n";
 import { homeCopy } from "@/lib/i18n/home";
 import { ui } from "@/lib/i18n/ui";
@@ -393,6 +394,7 @@ export function PlanCards({ locale = "en", className = "" }: { locale?: Locale; 
   );
   return (
     <div className={className}>
+      <IndiaPricingBanner />
       <div className="mb-6 text-center">
         <MacCountdownPill label={t.launch.in} live={t.launch.live} units={t.launch} />
       </div>

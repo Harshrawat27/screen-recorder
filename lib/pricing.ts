@@ -53,7 +53,9 @@ export const tiers: Tier[] = [
 ];
 
 /** Discount codes a "Buy" link may pre-apply at checkout (/buy?code=...). Create each one in Dodo. */
-export const PUBLIC_CODES = ["INDIA50"] as const;
+export const PUBLIC_CODES = ["INDIA50", "INDIA30"] as const;
+/** 30% off for visitors in India (components/india-sale.tsx), until `ends`. Create the code in Dodo for Individual and Team. */
+export const INDIA_SALE = { code: "INDIA30", percent: 30, ends: "2026-12-15T16:00:00+05:30" } as const;
 export const INDIA_CODE = "INDIA50";
 
 export type TierState = "closed" | "open" | "ended" | "later";

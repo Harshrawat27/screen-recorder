@@ -8,6 +8,7 @@ import { site } from "@/lib/site";
 import { type Locale, blogPath, localePath } from "@/lib/i18n";
 import { homeCopy } from "@/lib/i18n/home";
 import "./sky-hero.css";
+import { IndiaBar } from "@/components/india-sale";
 
 // A simple full-width navbar fixed to the top of the window: logo and links on the left,
 // language, theme, sign in and the call to action on the right.
@@ -31,8 +32,10 @@ export function SiteNav({ locale = "en" }: { locale?: Locale } = {}) {
   return (
     // Fixed rather than sticky: some pages wrap the navbar in a box, where sticky would stop
     // working. The <header> keeps its height in the page so content starts below it.
-    <header className="relative z-50 h-[60px]">
+    <header className="relative z-50 h-[calc(60px+var(--promo-h,0px))]">
       <div className="fixed inset-x-0 top-0 z-50 border-b border-line bg-canvas/85 backdrop-blur-md">
+      {/* Visitors in India, during the sale: a bar above the links (adds --promo-h). */}
+      <IndiaBar />
       <nav aria-label="Main" className="relative mx-auto flex h-[60px] max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
         <div className="flex items-center gap-8">
           <Link href={localePath(locale, "/")} className="flex items-center gap-2.5 font-semibold text-text">
