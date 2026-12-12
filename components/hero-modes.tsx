@@ -622,7 +622,7 @@ function ClipTabs({ name, items }: { name: string; items: ClipTab[] }) {
       <div
         role='tabpanel'
         id={panel}
-        className='rounded-b-[20px] bg-[var(--card)] p-3 sm:rounded-[32px] sm:p-8 lg:p-10'
+        className='rounded-[24px] bg-[var(--card)] p-3 sm:rounded-[32px] sm:p-8 lg:p-10'
       >
         {/* Every clip is loaded up front and stacked; switching tabs fades one in, so nothing waits on the network. */}
         <div className='grid'>
