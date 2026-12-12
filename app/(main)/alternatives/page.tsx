@@ -62,7 +62,7 @@ function tools(price: number): Tool[] {
       watch: [
         "Needs a free Cloudflare account, connected in one click",
         "Comments, team members and notifications are on the one-time paid plan",
-        "No AI summaries, video editor or mobile app yet; they’re on the roadmap",
+        "AI captions and summaries are in beta, and there’s no mobile app yet",
       ],
     },
     {

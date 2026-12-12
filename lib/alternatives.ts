@@ -71,14 +71,14 @@ export const alternatives: Alternative[] = [
       { label: "Where videos are stored", them: "Loom's servers", us: "Your own Cloudflare account, connected in one click (we handle the rest)" },
       { label: "Link ready when you stop", them: "Yes", us: "Yes, the video uploads while you record" },
       { label: "Apps", them: "Mac, Windows, iOS, Android, Chrome", us: "Chrome on Mac, Windows, Linux and ChromeOS. Mac app coming soon." },
-      { label: "AI titles and summaries", them: "On Business + AI", us: "Coming soon" },
+      { label: "AI titles and summaries", them: "On Business + AI", us: "In beta, on the paid plan" },
       { label: "Editing", them: "Trim and edit in Loom", us: "Yes: Studio mode (auto zoom, smooth cursor, backgrounds) and an editor to trim, cut, blur and add text" },
       { label: "Comments and reactions", them: "Yes", us: "Yes, pinned to the moment in the video" },
       { label: "Password-protected links", them: "Yes", us: "Coming soon" },
       { label: "Team library and invites", them: "Yes", us: "Yes, at no extra cost" },
     ],
     theyWin: [
-      "Loom AI writes titles, summaries and chapters and removes filler words. Showthrough has no AI yet.",
+      "Loom AI writes titles, summaries and chapters and removes filler words. Showthrough's AI captions, titles and summaries are in beta.",
       "Loom has desktop and mobile apps. Showthrough records from Chrome only for now.",
       "Loom has viewer insights, password-protected links and deep Slack and Atlassian integrations. These are on Showthrough's roadmap, not built.",
     ],
@@ -89,7 +89,7 @@ export const alternatives: Alternative[] = [
       "Cloudflare's free plan includes 10 GB of storage, and viewing is always free, so most small teams pay Cloudflare nothing.",
     ],
     pickThem:
-      "Pick Loom if you need AI summaries or a mobile app today, or if your company already runs on Atlassian.",
+      "Pick Loom if you need mature AI tools or a mobile app today, or if your company already runs on Atlassian.",
     pickUs:
       "Pick Showthrough if you mostly send quick walkthroughs and updates, want to record for free with no limits, and like owning your videos.",
     faqs: [
@@ -392,7 +392,7 @@ export const alternatives: Alternative[] = [
       { label: "Recording length", them: "5 minutes on Free, unlimited on paid", us: "No limit" },
       { label: "Storage", them: "1 GB free, 5 GB on Create", us: "Your Cloudflare: 10 GB free, then about $0.015 per GB a month" },
       { label: "Your own storage", them: "Custom S3 on the Scale plan only", us: "Always: your own Cloudflare account, connected in one click (we handle the rest)" },
-      { label: "AI features", them: "On paid plans", us: "Coming soon" },
+      { label: "AI features", them: "On paid plans", us: "AI captions, titles and summaries, in beta" },
       { label: "Runs on", them: "Mac, Windows, iOS, Android, Chrome", us: "Chrome on Mac, Windows, Linux and ChromeOS" },
     ],
     theyWin: [
@@ -511,7 +511,7 @@ export const alternatives: Alternative[] = [
       { label: "How you pay for sharing", them: "Per user: Cap Pro subscription", us: "Free forever, or one payment ({price}) for paid features" },
       { label: "Share link limits", them: "25 a month, 5 minutes each on Free", us: "None" },
       { label: "Editor", them: "Yes, Studio Mode", us: "Yes, Studio mode: auto zoom, smooth cursor, backgrounds, MP4 up to 4K" },
-      { label: "AI features", them: "On Cap Pro", us: "Coming soon" },
+      { label: "AI features", them: "On Cap Pro", us: "AI captions, titles and summaries, in beta" },
     ],
     theyWin: [
       "Cap is open source. You can read the code and run the whole thing yourself.",

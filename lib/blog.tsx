@@ -1628,7 +1628,7 @@ export const posts: Post[] = [
         </p>
         <p>
           <strong>The catch:</strong> you need a free Cloudflare account. Comments, reactions, team members and notifications are on the paid
-          plan, which is a <Link href="/pricing">one-time payment</Link>, not a subscription. It has no AI summaries yet.
+          plan, which is a <Link href="/pricing">one-time payment</Link>, not a subscription. AI captions, titles and summaries are in beta.
         </p>
 
         <h2>2. Screenity: free and unlimited in Chrome</h2>
@@ -2323,7 +2323,7 @@ export const posts: Post[] = [
         </p>
         <p>
           <strong>The catch:</strong> you need a free Cloudflare account. Comments, team members and notifications are on the paid plan, a 
-          <Link href="/pricing">one-time payment</Link> instead of a subscription. It also has no AI summaries yet.
+          <Link href="/pricing">one-time payment</Link> instead of a subscription. AI captions, titles and summaries are in beta.
         </p>
 
         <h2>3. Loom: the best-known option, with tight free limits</h2>
@@ -2612,7 +2612,7 @@ export const posts: Post[] = [
             </strong>{" "}
             is a Chrome extension that works the same way: record your screen, a tab or a window with your camera, and a link is copied the moment
             you stop. It&rsquo;s free with no limit on videos or length, and the paid plan is one payment instead of every month (see{" "}
-            <Link href="/pricing">pricing</Link>). The catch: no AI summaries yet. We make it.
+            <Link href="/pricing">pricing</Link>). The catch: its AI captions, titles and summaries are in beta. We make it.
           </li>
           <li>
             <strong>Screenity</strong> is free and open source with no time limit, but it saves a file you have to upload and share yourself.
@@ -4152,7 +4152,7 @@ export const posts: Post[] = [
           is a free Chrome extension that copies a share link the moment you stop recording, with no limit on how many videos you make or how
           long they are. Anyone can watch in a browser without an account, and the videos are stored in your own Cloudflare account. A paid plan,
           a <Link href="/pricing">one-time payment</Link> instead of a monthly fee, adds comments and reactions, notifications, folders and your
-          whole team. It doesn&rsquo;t have AI summaries yet.
+          whole team. Its AI captions, titles and summaries are in beta.
         </p>
         <p>
           <strong>Loom</strong> is the best-known option, with comments, AI summaries and lots of integrations. Its free plan stops at 25 videos
@@ -5332,6 +5332,11 @@ export const posts: Post[] = [
             </tbody>
           </table>
         </div>
+
+        <p>
+          I&rsquo;ve recorded a lot of my own product demos with Studio mode, sometimes just to show a client what I&rsquo;ve built. A short
+          recording with zooms on the important clicks is easy for them to follow on their own time.
+        </p>
 
         <h2>7. Share it where people will see it</h2>
         <p>
