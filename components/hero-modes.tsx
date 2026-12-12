@@ -573,15 +573,16 @@ function ClipTabs({ name, items }: { name: string; items: ClipTab[] }) {
                 style={{ transform: 'scaleX(0)' }}
               />
             </span>
+            {/* Phones: no curved feet (the tab row scrolls there, and they looked broken). */}
             <span
-              className='absolute -left-4 bottom-0 size-4'
+              className='absolute -left-4 bottom-0 hidden size-4 sm:block'
               style={{
                 background:
                   'radial-gradient(circle at 0 0, transparent 15.5px, var(--card) 16px)',
               }}
             />
             <span
-              className='absolute -right-4 bottom-0 size-4'
+              className='absolute -right-4 bottom-0 hidden size-4 sm:block'
               style={{
                 background:
                   'radial-gradient(circle at 100% 0, transparent 15.5px, var(--card) 16px)',
@@ -621,7 +622,7 @@ function ClipTabs({ name, items }: { name: string; items: ClipTab[] }) {
       <div
         role='tabpanel'
         id={panel}
-        className='rounded-[24px] bg-[var(--card)] p-3 sm:rounded-[32px] sm:p-8 lg:p-10'
+        className='rounded-b-[20px] bg-[var(--card)] p-3 sm:rounded-[32px] sm:p-8 lg:p-10'
       >
         {/* Every clip is loaded up front and stacked; switching tabs fades one in, so nothing waits on the network. */}
         <div className='grid'>
