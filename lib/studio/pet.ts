@@ -1,178 +1,374 @@
-// The pet: a cartoon golden retriever puppy that sits on top of a Studio video and turns its
-// head and eyes toward the cursor, blinks and wags. Only some accounts have it (lib/pet-access.ts);
+// The pet: an illustrated golden retriever puppy that sits on top of a Studio video. It turns its
+// head toward the cursor (nine drawn poses), blinks, makes an innocent face now and then, wags its
+// tail, and dozes off when the cursor stays still. Only some accounts have it (lib/pet-access.ts);
 // the editor loads this file for them alone, so nobody else downloads it or pays for it.
 //
-// The drawing is split into layers (tail, body, ears, head, face, eyes...) that are turned into
-// images once. Each video frame then just places those images, moved a little for where the
-// puppy looks, which is cheap enough for playback and export.
+// The pictures live in public/pet. Each video frame just places a few of them, which is cheap
+// enough for playback and export. The animation is worked out from the video's time, so playback
+// and the exported file move the same way.
 
 import type { PetSettings } from "@/lib/studio/project";
 import { setPetDrawer } from "@/lib/studio/render";
 
-const VB_W = 400;
-const VB_H = 450;
-/** Pixels each layer is drawn at (sharp up to about this height on screen). */
-const RES_H = 700;
+/** The drawing's own space (the pictures are placed in it as in the original artwork). */
+const VB_W = 1199;
+const VB_H = 1492;
+/** The point between the eyes that the poses are chosen from. */
+const HEAD = { x: 606, y: 424 };
 
-const STYLE = `<style>.ol{stroke:#8f5424;stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round}</style>`;
-const DEFS = `<defs>
-<radialGradient id="gHead" cx=".45" cy=".3" r=".8"><stop offset="0" stop-color="#f9d08c"/><stop offset=".6" stop-color="#e9a750"/><stop offset="1" stop-color="#c8812f"/></radialGradient>
-<radialGradient id="gBody" cx=".5" cy=".22" r=".85"><stop offset="0" stop-color="#f4c47c"/><stop offset=".6" stop-color="#e09a47"/><stop offset="1" stop-color="#b8722b"/></radialGradient>
-<linearGradient id="gEar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d2893a"/><stop offset="1" stop-color="#a5601f"/></linearGradient>
-<radialGradient id="gCream" cx=".45" cy=".35" r=".75"><stop offset="0" stop-color="#fff6e4"/><stop offset=".7" stop-color="#f9e0b5"/><stop offset="1" stop-color="#ebc68e"/></radialGradient>
-<radialGradient id="gNose" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#6a4530"/><stop offset=".55" stop-color="#2a170e"/><stop offset="1" stop-color="#120804"/></radialGradient>
-<radialGradient id="gIris" cx=".5" cy=".58" r=".6"><stop offset=".35" stop-color="#1c0c05"/><stop offset=".7" stop-color="#5a2e12"/><stop offset=".93" stop-color="#8f5221"/><stop offset="1" stop-color="#3a1a08"/></radialGradient>
-<linearGradient id="gLid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".5"/><stop offset=".42" stop-color="#000" stop-opacity="0"/></linearGradient>
-<radialGradient id="gBlush"><stop offset="0" stop-color="#ff8c8c"/><stop offset="1" stop-color="#ff8c8c" stop-opacity="0"/></radialGradient>
-<linearGradient id="gTail" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#c47c32"/><stop offset=".6" stop-color="#e6a754"/><stop offset="1" stop-color="#f7d498"/></linearGradient>
-<filter id="bl6" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6"/></filter>
-<filter id="bl3" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3"/></filter>
-</defs>`;
+type Rect = [x: number, y: number, w: number, h: number];
+/** Each pose: the head picture (open eyes and shut eyes share it) and its two eyelid pictures. */
+const POSES: Record<string, { o: Rect; l1: Rect; l2: Rect }> = {
+  "00": { o: [328, 187, 593, 589], l1: [430, 321, 238, 71], l2: [421, 310, 251, 82] },
+  "01": { o: [278, 184, 660, 593], l1: [436, 312, 304, 71], l2: [431, 296, 313, 87] },
+  "02": { o: [293, 187, 578, 590], l1: [517, 290, 226, 106], l2: [512, 280, 240, 116] },
+  "10": { o: [306, 182, 607, 594], l1: [379, 376, 198, 67], l2: [378, 366, 203, 77] },
+  "11": { o: [270, 182, 671, 595], l1: [443, 381, 311, 76], l2: [438, 363, 319, 94] },
+  "12": { o: [292, 181, 603, 596], l1: [614, 371, 122, 53], l2: [608, 353, 133, 71] },
+  "20": { o: [296, 197, 591, 579], l1: [377, 482, 245, 57], l2: [373, 465, 253, 74] },
+  "21": { o: [265, 195, 666, 582], l1: [455, 497, 311, 66], l2: [449, 486, 322, 77] },
+  "22": { o: [309, 193, 595, 583], l1: [591, 448, 246, 71], l2: [585, 432, 253, 87] },
+};
+const TAIL: Rect = [881, 840, 290, 400];
+const BODY: Rect = [224, 653, 721, 729];
+/** The tail turns about this point. */
+const TAIL_PIVOT = { x: 905, y: 1170 };
 
-const EAR = `<path class="ol" fill="url(#gEar)" d="M140 112 C100 108 72 150 66 205 C62 240 66 268 78 286 C82 293 88 291 90 284 C94 295 103 297 106 288 C111 297 121 295 122 284 C132 270 140 240 146 205 C150 170 154 130 140 112Z"/>
-<path d="M96 160 q-12 44 -8 98 M114 156 q-8 50 -2 112" fill="none" stroke="#7d4617" stroke-width="2.4" stroke-linecap="round" opacity=".45"/>
-<path d="M104 140 q-12 30 -12 62" fill="none" stroke="#ecb46a" stroke-width="2.6" stroke-linecap="round" opacity=".8"/>`;
-
-const LAYERS = {
-  tail: `<path class="ol" fill="url(#gTail)" d="M262 404 C300 400 326 372 334 332 C338 310 352 298 363 311 C376 326 368 360 354 384 C340 408 306 424 272 424Z"/>
-<path d="M352 318 q10 6 12 18 M346 346 q10 6 10 18 M334 372 q10 4 10 16 M314 396 q10 4 8 14" fill="none" stroke="#fbe0ae" stroke-width="2.2" stroke-linecap="round"/>`,
-  body: `<path class="ol" fill="url(#gBody)" d="M140 262 C118 290 110 320 108 350 C88 366 82 400 96 424 C106 440 140 443 200 443 C260 443 294 440 304 424 C318 400 312 366 292 350 C290 320 282 290 260 262Z"/>
-<path d="M112 354 C130 364 140 386 134 414 M288 354 C270 364 260 386 266 414" fill="none" stroke="#a9682a" stroke-width="2.4" stroke-linecap="round" opacity=".7"/>
-<path d="M118 300 q-4 8 -2 16 M124 290 q-6 10 -4 20 M282 300 q4 8 2 16 M276 290 q6 10 4 20" fill="none" stroke="#b8732e" stroke-width="2" stroke-linecap="round" opacity=".6"/>
-<path class="ol" fill="url(#gCream)" d="M78 434 C78 420 124 418 126 432 C128 444 80 446 78 434Z"/>
-<path class="ol" fill="url(#gCream)" d="M322 434 C322 420 276 418 274 432 C272 444 320 446 322 434Z"/>
-<path fill="url(#gCream)" d="M146 264 C170 258 230 258 254 264 C252 288 246 300 240 312 C250 318 242 330 234 328 C238 342 226 350 218 342 C218 360 208 368 200 380 C192 368 182 360 182 342 C174 350 162 342 166 328 C158 330 150 318 160 312 C154 300 148 288 146 264Z"/>
-<path d="M180 292 q6 10 4 22 M200 290 q4 12 0 26 M220 292 q-6 10 -4 22 M190 330 q5 8 3 16 M210 330 q-5 8 -3 16" fill="none" stroke="#e5bf86" stroke-width="2.2" stroke-linecap="round"/>
-<path class="ol" fill="url(#gBody)" d="M159 330 C157 316 196 314 195 328 C197 360 192 392 192 418 C192 430 162 430 162 418 C162 392 157 360 159 330Z"/>
-<path class="ol" fill="url(#gBody)" d="M205 328 C204 314 243 316 241 330 C243 360 238 392 238 418 C238 430 208 430 208 418 C208 392 203 360 205 328Z"/>
-<path d="M164 350 q-4 14 -2 30 M236 350 q4 14 2 30" fill="none" stroke="#b8732e" stroke-width="2" stroke-linecap="round" opacity=".55"/>
-<path class="ol" fill="url(#gCream)" d="M150 424 C150 409 203 409 203 424 C203 440 150 440 150 424Z"/>
-<path class="ol" fill="url(#gCream)" d="M197 424 C197 409 250 409 250 424 C250 440 197 440 197 424Z"/>
-<path d="M166 426v10M177 424v13M188 426v10M212 426v10M223 424v13M234 426v10" stroke="#b98a52" stroke-width="2.2" stroke-linecap="round"/>
-<ellipse cx="200" cy="288" rx="72" ry="15" fill="#7d4517" opacity=".32" filter="url(#bl6)"/>`,
-  ears: `<g>${EAR}</g><g transform="matrix(-1 0 0 1 400 0)">${EAR}</g>`,
-  head: `<path class="ol" fill="url(#gHead)" d="M200 88 C256 88 296 122 300 170 C302 190 300 206 296 218 C305 222 307 232 299 237 C303 245 297 253 288 251 C276 273 244 289 200 289 C156 289 124 273 112 251 C103 253 97 245 101 237 C93 232 95 222 104 218 C100 206 98 190 100 170 C104 122 144 88 200 88Z"/>
-<path d="M150 104 q8 -4 16 -2 M232 102 q10 0 18 4 M128 130 q4 -8 10 -12 M272 130 q-4 -8 -10 -12 M116 200 q-6 10 -4 20 M284 200 q6 10 4 20" fill="none" stroke="#b8732e" stroke-width="2" stroke-linecap="round" opacity=".55"/>`,
-  tuft: `<path fill="#f3c27a" class="ol" d="M182 96 C184 78 198 72 204 88 C208 74 224 76 220 96 C212 90 206 92 200 100 C194 92 188 92 182 96Z"/>`,
-  face1: `<ellipse cx="160" cy="182" rx="30" ry="27" fill="#c47e35" opacity=".28" filter="url(#bl3)"/>
-<ellipse cx="240" cy="182" rx="30" ry="27" fill="#c47e35" opacity=".28" filter="url(#bl3)"/>
-<path d="M143 144 C149 133 166 131 175 139 M257 144 C251 133 234 131 225 139" fill="none" stroke="#fde3b2" stroke-width="7" stroke-linecap="round"/>`,
-  eyeDark: `<circle cx="160" cy="180" r="23" fill="#1a0b04"/><circle cx="240" cy="180" r="23" fill="#1a0b04"/>`,
-  iris: `<circle cx="160" cy="180" r="21" fill="url(#gIris)"/><circle cx="160" cy="181" r="11" fill="#0d0502"/>
-<circle cx="240" cy="180" r="21" fill="url(#gIris)"/><circle cx="240" cy="181" r="11" fill="#0d0502"/>`,
-  eyeTop: `<circle cx="160" cy="180" r="21.5" fill="url(#gLid)"/><circle cx="240" cy="180" r="21.5" fill="url(#gLid)"/>
-<ellipse cx="152" cy="171" rx="7.5" ry="6.5" fill="#fff"/><circle cx="168" cy="189" r="3.2" fill="#fff"/><path d="M146 193 q14 8 28 0" stroke="#fff" stroke-width="2" fill="none" opacity=".35" stroke-linecap="round"/>
-<ellipse cx="232" cy="171" rx="7.5" ry="6.5" fill="#fff"/><circle cx="248" cy="189" r="3.2" fill="#fff"/><path d="M226 193 q14 8 28 0" stroke="#fff" stroke-width="2" fill="none" opacity=".35" stroke-linecap="round"/>`,
-  shut: `<path d="M140 182 q20 14 40 0 M220 182 q20 14 40 0" fill="none" stroke="#3a1f0e" stroke-width="4" stroke-linecap="round"/>`,
-  face2: `<ellipse cx="128" cy="228" rx="22" ry="13" fill="url(#gBlush)" opacity=".35"/>
-<ellipse cx="272" cy="228" rx="22" ry="13" fill="url(#gBlush)" opacity=".35"/>
-<ellipse cx="200" cy="268" rx="26" ry="14" fill="#e6bf86"/>
-<path fill="url(#gCream)" d="M200 206 C230 206 252 222 252 242 C252 262 230 270 212 264 C206 262 194 262 188 264 C170 270 148 262 148 242 C148 222 170 206 200 206Z"/>
-<g fill="#c39462"><circle cx="171" cy="240" r="1.7"/><circle cx="164" cy="247" r="1.7"/><circle cx="175" cy="250" r="1.7"/><circle cx="229" cy="240" r="1.7"/><circle cx="236" cy="247" r="1.7"/><circle cx="225" cy="250" r="1.7"/></g>
-<path fill="url(#gNose)" d="M180 224 C180 210 220 210 220 224 C220 238 208 246 200 248 C192 246 180 238 180 224Z"/>
-<path d="M190 230 q4 -3 6 1 M210 230 q-4 -3 -6 1" stroke="#0a0402" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-<ellipse cx="192" cy="218" rx="7.5" ry="3.3" fill="#fff" opacity=".55"/>
-<path d="M200 248v7M200 255c-5 9-16 9-22 2M200 255c5 9 16 9 22 2" fill="none" stroke="#3a2418" stroke-width="3" stroke-linecap="round"/>`,
+type Img = ImageBitmap;
+type Art = {
+  tail: Img;
+  body: Img;
+  shadow: HTMLCanvasElement | OffscreenCanvas;
+  heads: Record<string, { o: Img; c: Img; l1: Img; l2: Img }>;
 };
 
-type Layer = keyof typeof LAYERS;
-type Art = Record<Layer, ImageBitmap>;
+async function picture(name: string): Promise<Img> {
+  const res = await fetch(`/pet/${name}.webp`);
+  if (!res.ok) throw new Error(`pet picture ${name}: ${res.status}`);
+  return createImageBitmap(await res.blob());
+}
 
-async function rasterize(body: string): Promise<ImageBitmap> {
-  const w = Math.round((RES_H * VB_W) / VB_H);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${RES_H}" viewBox="0 0 ${VB_W} ${VB_H}">${STYLE}${DEFS}${body}</svg>`;
-  const img = new Image();
-  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-  await img.decode();
-  return createImageBitmap(img);
+function makeCanvas(w: number, h: number): HTMLCanvasElement | OffscreenCanvas {
+  if (typeof OffscreenCanvas !== "undefined") return new OffscreenCanvas(w, h);
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  return c;
+}
+
+/** The soft ground shadow (an ellipse 800 x 68, blurred), drawn once at half size. */
+function makeShadow() {
+  const c = makeCanvas(460, 94);
+  const g = c.getContext("2d") as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+  // Drawn off the canvas so only its blurred shadow lands on it (works in every browser).
+  g.shadowColor = "#1d2a12";
+  g.shadowBlur = 14;
+  g.shadowOffsetX = 1000;
+  g.fillStyle = "#1d2a12";
+  g.beginPath();
+  g.ellipse(230 - 1000, 47, 200, 17, 0, 0, Math.PI * 2);
+  g.fill();
+  return c;
 }
 
 let loading: Promise<void> | null = null;
 
-/** Turns the layers into images once, then lets the renderer draw the pet. */
+/** Loads the pictures once, then lets the renderer draw the pet. */
 export function loadPet(): Promise<void> {
   loading ??= (async () => {
-    const keys = Object.keys(LAYERS) as Layer[];
-    const images = await Promise.all(keys.map((k) => rasterize(LAYERS[k])));
-    const art = Object.fromEntries(keys.map((k, i) => [k, images[i]])) as Art;
+    const keys = Object.keys(POSES);
+    const [tail, body, ...heads] = await Promise.all([
+      picture("tail"),
+      picture("body"),
+      ...keys.flatMap((k) => ["o", "c", "l1", "l2"].map((s) => picture(`h${k}${s}`))),
+    ]);
+    const art: Art = { tail, body, shadow: makeShadow(), heads: {} };
+    keys.forEach((k, i) => {
+      const [o, c, l1, l2] = heads.slice(i * 4, i * 4 + 4);
+      art.heads[k] = { o, c, l1, l2 };
+    });
     setPetDrawer((ctx, box, t, look) => drawPet(ctx, art, box, t, look));
-  })();
+  })().catch((e) => {
+    loading = null;
+    throw e;
+  });
   return loading;
 }
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
-const clamp = (v: number) => Math.max(-1, Math.min(1, v));
+type Box = { cx: number; cy: number; h: number };
+type Look = { x: number; y: number } | null;
 
-/** Blinks every few seconds (sometimes twice), the same at every playback and in the export. */
-function blinking(t: number) {
-  const a = t % 4.3;
-  const b = t % 13.1;
-  return a < 0.13 || (b > 0.32 && b < 0.45);
+// ---- Timing, as in the original artwork ----------------------------------------------------
+
+/** How long the cursor must point somewhere new before the head starts to turn, and per step. */
+const TURN_DELAY = 0.3;
+const TURN_STEP = 0.3;
+/** Cross-fade between two poses. */
+const FADE = 0.3;
+const FADE_KEEP = 0.34;
+/** The little bounce on every new pose. */
+const SHAKE = 0.34;
+/** Seconds without the cursor moving before it dozes off. */
+const SLEEP_AFTER = 9;
+
+const easeInOut = (k: number) => k * k * (3 - 2 * k);
+const easeOut = (k: number) => 1 - (1 - k) * (1 - k);
+
+/** Same "random" numbers at every playback, so the export matches the preview. */
+function rng(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Blinks: the first at 2.2 s, then every 2.6–6 s, a quarter of them twice. Each is 0.14 s. */
+const blinks: number[] = [];
+const blinkRand = rng(17);
+function blinkAt(t: number) {
+  if (!blinks.length) blinks.push(2.2);
+  while (blinks[blinks.length - 1] < t + 1) {
+    const last = blinks[blinks.length - 1];
+    if (blinkRand() < 0.25) blinks.push(last + 0.32);
+    blinks.push(blinks[blinks.length - 1] + 2.6 + blinkRand() * 3.4);
+  }
+  return blinks.some((b) => t >= b && t < b + 0.14);
+}
+
+/** Innocent faces: every 5–10 s, half the time, the lids come down and stay 1.2–2 s. */
+const faces: { at: number; hold: number }[] = [];
+const faceRand = rng(91);
+function lidsAt(t: number): 0 | 1 | 2 {
+  if (!faces.length) faces.push({ at: 3.5, hold: faceRand() < 0.5 ? 1.2 + faceRand() * 0.8 : 0 });
+  while (faces[faces.length - 1].at < t + 1) {
+    const last = faces[faces.length - 1];
+    const on = faceRand() < 0.5;
+    const hold = 1.2 + faceRand() * 0.8;
+    faces.push({ at: last.at + 5 + faceRand() * 5, hold: on ? hold : 0 });
+  }
+  for (const f of faces) {
+    if (!f.hold || t < f.at) continue;
+    const k = t - f.at;
+    if (k < 0.07) return 1;
+    if (k < 0.07 + f.hold) return 2;
+    if (k < 0.14 + f.hold) return 1;
+  }
+  return 0;
+}
+
+/** The puppy's moment-to-moment state, carried from one frame to the next. */
+type Sim = {
+  t: number;
+  cur: string;
+  want: string;
+  wantSince: number;
+  lastStep: number;
+  prev: string | null;
+  changedAt: number;
+  blinkUntil: number;
+  movedAt: number;
+  lastLook: Look;
+  sleepy: boolean;
+  shut: number;
+  lid1: number;
+  lid2: number;
+  wag: number;
+};
+
+/** One state per canvas, so the preview and an export running at once don't disturb each other. */
+const sims = new WeakMap<object, Sim>();
+
+function fresh(t: number, pose: string): Sim {
+  return {
+    t,
+    cur: pose,
+    want: pose,
+    wantSince: t,
+    lastStep: -1e9,
+    prev: null,
+    changedAt: -1e9,
+    blinkUntil: -1e9,
+    movedAt: t,
+    lastLook: null,
+    sleepy: false,
+    shut: 0,
+    lid1: 0,
+    lid2: 0,
+    wag: (t / 1.1) % 1,
+  };
+}
+
+/** Which pose points at the cursor: three columns (left, middle, right) by three rows. */
+function poseFor(look: Look, head: { x: number; y: number }, dead: number) {
+  if (!look) return "11";
+  const dx = look.x - head.x;
+  const dy = look.y - head.y;
+  const d = Math.hypot(dx, dy);
+  if (d < dead) return "11";
+  const c = dx > d * 0.42 ? 2 : dx < -d * 0.42 ? 0 : 1;
+  const r = dy > d * 0.5 ? 2 : dy < -d * 0.5 ? 0 : 1;
+  return `${r}${c}`;
+}
+
+const approach = (v: number, to: number, step: number) => (v < to ? Math.min(to, v + step) : Math.max(to, v - step));
+
+/** Moves the state on to time `t` in small steps. A jump back or far ahead starts it afresh. */
+function advance(sim: Sim, t: number, look: Look, head: { x: number; y: number }, dead: number): Sim {
+  if (t < sim.t - 1e-6 || t - sim.t > 1) return fresh(t, poseFor(look, head, dead));
+  const moved = !!look !== !!sim.lastLook || (look && sim.lastLook && Math.hypot(look.x - sim.lastLook.x, look.y - sim.lastLook.y) > 0.5);
+  sim.lastLook = look;
+  let now = sim.t;
+  while (now < t - 1e-9) {
+    const dt = Math.min(1 / 120, t - now);
+    now += dt;
+    if (moved) sim.movedAt = now;
+    sim.sleepy = now - sim.movedAt > SLEEP_AFTER;
+
+    // Head: step one pose at a time toward where the cursor is.
+    const d = sim.sleepy ? "21" : poseFor(look, head, dead);
+    if (d !== sim.want) {
+      sim.want = d;
+      sim.wantSince = now;
+    }
+    if (sim.want !== sim.cur && now - sim.wantSince > TURN_DELAY && now - sim.lastStep > TURN_STEP) {
+      const r = +sim.cur[0];
+      const c = +sim.cur[1];
+      const next = `${r + Math.sign(+sim.want[0] - r)}${c + Math.sign(+sim.want[1] - c)}`;
+      sim.prev = sim.cur;
+      sim.cur = next;
+      sim.changedAt = now;
+      sim.lastStep = now;
+      if (!sim.sleepy) sim.blinkUntil = now + 0.23;
+    }
+
+    // Eyes: blink, the innocent face, or asleep.
+    const shutTo = sim.sleepy || now < sim.blinkUntil || blinkAt(now) ? 1 : 0;
+    sim.shut = approach(sim.shut, shutTo, dt / (sim.sleepy ? 0.9 : 0.07));
+    const lids = sim.sleepy ? 0 : lidsAt(now);
+    sim.lid1 = approach(sim.lid1, lids ? 1 : 0, dt / 0.06);
+    sim.lid2 = approach(sim.lid2, lids === 2 ? 1 : 0, dt / 0.06);
+
+    // Tail: one wag every 1.1 s, slow when asleep.
+    sim.wag = (sim.wag + dt / (sim.sleepy ? 3.6 : 1.1)) % 1;
+  }
+  sim.t = t;
+  return sim;
+}
+
+/** The bounce on a new pose: where the whole puppy is moved (in drawing units) `k` of the way in. */
+function shakeAt(k: number): [number, number, number] {
+  const keys: [number, number, number, number][] = [
+    [0, 0, 0, 1],
+    [0.28, 0, -15, 0.96],
+    [0.52, 4, 0, 0.98],
+    [0.72, -3, -4, 0.99],
+    [1, 0, 0, 1],
+  ];
+  for (let i = 1; i < keys.length; i++) {
+    const [k1, x1, y1, s1] = keys[i];
+    const [k0, x0, y0, s0] = keys[i - 1];
+    if (k <= k1) {
+      const e = easeOut((k - k0) / (k1 - k0));
+      return [x0 + (x1 - x0) * e, y0 + (y1 - y0) * e, s0 + (s1 - s0) * e];
+    }
+  }
+  return [0, 0, 1];
+}
+
+let scratch: HTMLCanvasElement | OffscreenCanvas | null = null;
+
+/** Draws one pose (head, lids, shut eyes) at `alpha`, as one picture so the cross-fade is clean. */
+function drawHead(ctx: Ctx, art: Art, key: string, sim: Sim, alpha: number) {
+  const pose = POSES[key];
+  const img = art.heads[key];
+  const parts = (g: Ctx, ox: number, oy: number, k: number) => {
+    const put = (im: Img, [x, y, w, h]: Rect, a: number) => {
+      if (a <= 0) return;
+      g.globalAlpha = a;
+      g.drawImage(im, (x - ox) * k, (y - oy) * k, w * k, h * k);
+    };
+    put(img.o, pose.o, 1);
+    put(img.l1, pose.l1, sim.lid1);
+    put(img.l2, pose.l2, sim.lid2);
+    put(img.c, pose.o, sim.shut);
+    g.globalAlpha = 1;
+  };
+  if (alpha >= 1) {
+    parts(ctx, 0, 0, 1);
+    return;
+  }
+  // Fading in: draw the pose on its own first, then lay it down see-through.
+  const [x, y, w, h] = pose.o;
+  const m = ctx.getTransform();
+  const k = Math.min(1, Math.max(0.05, Math.hypot(m.a, m.b)));
+  const pw = Math.max(1, Math.ceil(w * k));
+  const ph = Math.max(1, Math.ceil(h * k));
+  if (!scratch) scratch = makeCanvas(pw, ph);
+  if (scratch.width < pw || scratch.height < ph) {
+    scratch.width = Math.max(scratch.width, pw);
+    scratch.height = Math.max(scratch.height, ph);
+  }
+  const g = scratch.getContext("2d") as Ctx;
+  g.clearRect(0, 0, pw, ph);
+  parts(g, x, y, k);
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(scratch, 0, 0, pw, ph, x, y, w, h);
+  ctx.globalAlpha = 1;
 }
 
 /**
  * Draws the pet in `box` (its middle and height in canvas pixels). `look` is where the cursor is
- * on the canvas (or null), which the head and eyes turn toward.
+ * on the canvas (or null), which the head turns toward.
  */
-function drawPet(ctx: Ctx, art: Art, box: { cx: number; cy: number; h: number }, t: number, look: { x: number; y: number } | null) {
+function drawPet(ctx: Ctx, art: Art, box: Box, t: number, look: Look) {
   const s = box.h / VB_H;
-  // Where it looks: -1..1 across, from the middle of its face toward the cursor.
-  const faceX = box.cx;
-  const faceY = box.cy + (180 - VB_H / 2) * s;
-  const span = Math.max(box.h * 2.2, 200);
-  const hx = look ? clamp((look.x - faceX) / span) : 0;
-  const hy = look ? clamp((look.y - faceY) / span) : 0;
-  const put = (layer: Layer) => ctx.drawImage(art[layer], 0, 0, VB_W, VB_H);
+  const left = box.cx - (VB_W / 2) * s;
+  const top = box.cy - (VB_H / 2) * s;
+  const head = { x: left + HEAD.x * s, y: top + HEAD.y * s };
+  const dead = box.h * 0.2;
+
+  const key = ctx.canvas as object;
+  const sim = advance(sims.get(key) ?? fresh(t, poseFor(look, head, dead)), t, look, head, dead);
+  sims.set(key, sim);
+
+  const since = t - sim.changedAt;
+  const [sx, sy, ss] = since >= 0 && since < SHAKE ? shakeAt(since / SHAKE) : [0, 0, 1];
+  const p = sim.wag;
+  const wag = -7 + 16 * easeInOut(p < 0.5 ? p * 2 : 2 - p * 2);
 
   ctx.save();
-  ctx.translate(box.cx, box.cy);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.translate(left, top);
   ctx.scale(s, s);
-  ctx.translate(-VB_W / 2, -VB_H / 2);
 
-  // Tail: wags about once a second.
+  // Ground shadow.
   ctx.save();
-  ctx.translate(270, 410);
-  ctx.rotate(((1 - 13 * Math.cos(t * 2 * Math.PI)) * Math.PI) / 180);
-  ctx.translate(-270, -410);
-  put("tail");
+  ctx.globalAlpha = 0.32;
+  ctx.translate(590, 1384);
+  ctx.scale(ss, ss);
+  ctx.drawImage(art.shadow, -460, -94, 920, 188);
   ctx.restore();
 
-  put("body");
+  ctx.translate(sx, sy);
 
-  // Head: moves and tilts toward the cursor; the face, tuft and ears move a little more or less.
   ctx.save();
-  ctx.translate(hx * 7, hy * 5);
-  ctx.translate(200, 285);
-  ctx.rotate((hx * 5 * Math.PI) / 180);
-  ctx.translate(-200, -285);
-  ctx.save();
-  ctx.translate(-hx * 4, -hy * 2);
-  put("ears");
+  ctx.translate(TAIL_PIVOT.x, TAIL_PIVOT.y);
+  ctx.rotate((wag * Math.PI) / 180);
+  ctx.translate(-TAIL_PIVOT.x, -TAIL_PIVOT.y);
+  ctx.drawImage(art.tail, ...TAIL);
   ctx.restore();
-  put("head");
-  ctx.save();
-  ctx.translate(hx * 8, hy * 3);
-  put("tuft");
-  ctx.restore();
-  ctx.save();
-  ctx.translate(hx * 12, hy * 8);
-  put("face1");
-  if (blinking(t)) put("shut");
-  else {
-    put("eyeDark");
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(160, 180, 21.5, 0, Math.PI * 2);
-    ctx.arc(240, 180, 21.5, 0, Math.PI * 2);
-    ctx.clip();
-    ctx.translate(hx * 5, hy * 5);
-    put("iris");
-    ctx.restore();
-    put("eyeTop");
-  }
-  put("face2");
-  ctx.restore();
-  ctx.restore();
+
+  ctx.drawImage(art.body, ...BODY);
+
+  if (sim.prev && since >= 0 && since < FADE_KEEP) drawHead(ctx, art, sim.prev, sim, 1);
+  const fade = since >= 0 && since < FADE ? easeInOut(since / FADE) : 1;
+  drawHead(ctx, art, sim.cur, sim, fade);
 
   ctx.restore();
 }

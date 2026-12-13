@@ -621,7 +621,7 @@ const NEW_PET = { show: true, x: 0.86, y: 0.76, size: 220 };
 /** The pet's box on a canvas (its full size, before it shrinks for a zoom). */
 function petBox(pet: { x: number; y: number; size: number }, W: number, H: number) {
   const h = (pet.size * Math.min(W, H)) / 1080;
-  const w = (h * 400) / 450;
+  const w = (h * 1199) / 1492;
   return { x: pet.x * W - w / 2, y: pet.y * H - h / 2, w, h };
 }
 
