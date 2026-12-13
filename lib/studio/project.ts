@@ -122,6 +122,7 @@ export const CAMERA_TRANSITIONS: { value: CameraTransition; label: string }[] = 
 
 /** The layout the video starts with (older saves only have a corner). */
 export const baseLayout = (camera: Edits["camera"]): CameraLayout => camera.layout ?? camera.corner;
+export type PetSettings = { show: boolean; x: number; y: number; size: number };
 export type Edits = {
   version: 1;
   trim: Range;
@@ -139,6 +140,8 @@ export type Edits = {
   blurs?: BlurArea[];
   /** Texts over the video (titles, captions, callouts). */
   texts?: TextLayer[];
+  /** The pet (some accounts only, lib/pet-access.ts): its middle (shares of the frame) and height in pixels at 1080p. */
+  pet?: PetSettings;
   camera: {
     show: boolean;
     /** Where the small camera sits (older saves); `layout` takes over when set. */

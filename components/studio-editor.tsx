@@ -547,6 +547,15 @@ const ICONS = {
     </>,
   ),
   sound: icon(<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2" />),
+  pet: icon(
+    <>
+      <ellipse cx="12" cy="15.5" rx="4.2" ry="3.6" />
+      <circle cx="6" cy="10.5" r="1.8" />
+      <circle cx="9.6" cy="6.6" r="1.8" />
+      <circle cx="14.4" cy="6.6" r="1.8" />
+      <circle cx="18" cy="10.5" r="1.8" />
+    </>,
+  ),
   text: icon(<path d="M5 6V5h14v1M12 5v14M9 19h6" />),
   addText: icon(<path d="M5 6V5h14v1M12 5v14M9 19h6" />, 16),
   blur: icon(<><rect x="4" y="5" width="16" height="14" rx="2.5" /><path d="M8 9h.01M12 9h.01M16 9h.01M10 12h.01M14 12h.01M8 15h.01M12 15h.01M16 15h.01" strokeWidth="2.6" /></>),
@@ -594,7 +603,7 @@ const ICONS = {
   ),
   follow: icon(<path d="M5 3.5l13 6.2-5.6 1.8 3.6 6.6-2.6 1.4-3.6-6.6L5.5 16.9z" />, 16),
 };
-type Panel = "background" | "zoom" | "cursor" | "camera" | "text" | "blur" | "sound";
+type Panel = "background" | "zoom" | "cursor" | "camera" | "text" | "blur" | "sound" | "pet";
 const PANELS: { key: Panel; label: string }[] = [
   { key: "background", label: "Frame" },
   { key: "zoom", label: "Zoom" },
@@ -603,7 +612,18 @@ const PANELS: { key: Panel; label: string }[] = [
   { key: "text", label: "Text" },
   { key: "blur", label: "Blur" },
   { key: "sound", label: "Sound" },
+  // Some accounts only (the `pet` prop).
+  { key: "pet", label: "Pet" },
 ];
+
+/** Where a new pet sits: bottom right, 220 px tall at 1080p. */
+const NEW_PET = { show: true, x: 0.86, y: 0.76, size: 220 };
+/** The pet's box on a canvas (its full size, before it shrinks for a zoom). */
+function petBox(pet: { x: number; y: number; size: number }, W: number, H: number) {
+  const h = (pet.size * Math.min(W, H)) / 1080;
+  const w = (h * 400) / 450;
+  return { x: pet.x * W - w / 2, y: pet.y * H - h / 2, w, h };
+}
 
 /** Steps for the timeline's ruler: about one mark per 90 px. */
 function rulerStep(span: number, width: number) {
@@ -1142,6 +1162,7 @@ export function StudioEditor({
   signInHref = null,
   backHref = "/dashboard",
   initialTitle,
+  pet = false,
 }: {
   source: StudioSource;
   /** Not signed in: where to sign in before exporting (it comes back to this page). */
@@ -1150,6 +1171,8 @@ export function StudioEditor({
   watermark: boolean;
   backHref?: string;
   initialTitle?: string;
+  /** This account has the pet (lib/pet-access.ts). Its code only loads when this is on. */
+  pet?: boolean;
 }) {
   const [phase, setPhase] = useState<"loading" | "ready" | "missing" | "noext" | "error">("loading");
   const [loadError, setLoadError] = useState("");
@@ -1165,6 +1188,19 @@ export function StudioEditor({
   const [cropping, setCropping] = useState(false);
   const [cropAspect, setCropAspect] = useState<"free" | "16:9" | "4:3" | "1:1" | "9:16">("free");
   const [panel, setPanel] = useState<Panel>("background");
+  // The pet's pictures, loaded only for accounts that have it (nobody else downloads its code).
+  const [petReady, setPetReady] = useState(false);
+  useEffect(() => {
+    if (!pet) return;
+    let live = true;
+    import("@/lib/studio/pet")
+      .then((m) => m.loadPet())
+      .then(() => live && setPetReady(true))
+      .catch((err) => console.error("Could not load the pet", err));
+    return () => {
+      live = false;
+    };
+  }, [pet]);
   const [job, setJob] = useState<{ kind: "download" | "cloud"; step: Step; progress: number; error?: string; url?: string } | null>(null);
   const screenRef = useRef<HTMLVideoElement>(null);
   const cameraRef = useRef<HTMLVideoElement>(null);
@@ -1412,7 +1448,7 @@ export function StudioEditor({
 
   useEffect(() => {
     draw();
-  }, [draw, preview, pictureTick]);
+  }, [draw, preview, pictureTick, petReady]);
 
   // The preview's size follows the space it has (in the chosen shape), in device pixels, up to
   // the recording's.
@@ -1833,6 +1869,28 @@ export function StudioEditor({
     const r = canvas.getBoundingClientRect();
     const px = ((e.clientX - r.left) / r.width) * canvas.width;
     const py = ((e.clientY - r.top) / r.height) * canvas.height;
+    // The pet is on top of everything, so it's picked first.
+    const petNow = pet && edits?.pet?.show ? edits.pet : null;
+    const pb = petNow && petBox(petNow, canvas.width, canvas.height);
+    if (petNow && pb && px >= pb.x && px <= pb.x + pb.w && py >= pb.y && py <= pb.y + pb.h) {
+      setPanel("pet");
+      canvas.setPointerCapture(e.pointerId);
+      const grabX = e.clientX;
+      const grabY = e.clientY;
+      const from = { x: petNow.x, y: petNow.y };
+      const move = (ev: PointerEvent) => {
+        const x = Math.min(1, Math.max(0, from.x + (ev.clientX - grabX) / r.width));
+        const y = Math.min(1, Math.max(0, from.y + (ev.clientY - grabY) / r.height));
+        change((ed) => ({ ...ed, pet: { ...(ed.pet ?? NEW_PET), x, y } }));
+      };
+      const up = () => {
+        canvas.removeEventListener("pointermove", move);
+        canvas.removeEventListener("pointerup", up);
+      };
+      canvas.addEventListener("pointermove", move);
+      canvas.addEventListener("pointerup", up);
+      return;
+    }
     const hit = [...texts].reverse().find((l) => {
       if (time < l.start || time > l.end) return false;
       const b = textBox(ctx, canvas.width, canvas.height, l);
@@ -1966,6 +2024,7 @@ export function StudioEditor({
     abortRef.current = abort;
     setJob({ kind: "download", step: "preparing", progress: 0 });
     try {
+      if (pet && edits.pet?.show) await import("@/lib/studio/pet").then((m) => m.loadPet());
       const blob = await exportMp4({
         recording,
         input,
@@ -2004,6 +2063,7 @@ export function StudioEditor({
       const res = await fetch("/api/studio/upload", { method: "POST" });
       const data = (await res.json().catch(() => ({}))) as Grant & { error?: string };
       if (!res.ok) throw new Error(data.error || "Couldn't start the upload.");
+      if (pet && edits.pet?.show) await import("@/lib/studio/pet").then((m) => m.loadPet());
       const url = await exportToCloud({
         recording,
         input,
@@ -2109,7 +2169,7 @@ export function StudioEditor({
       <div className="flex min-h-0 flex-1">
         {/* Tool rail */}
         <nav aria-label="Edit" className="flex w-[76px] shrink-0 flex-col items-center gap-1 border-r border-line py-3">
-          {PANELS.filter((p) => p.key !== "cursor" || input.drawCursor).map((p) => (
+          {PANELS.filter((p) => (p.key !== "cursor" || input.drawCursor) && (p.key !== "pet" || pet)).map((p) => (
             <button
               key={p.key}
               type="button"
@@ -2410,6 +2470,35 @@ export function StudioEditor({
                 <p className="text-[13px] text-muted">This recording has no camera.</p>
               </Group>
             ))}
+
+          {panel === "pet" && pet && (
+            <Group title="Pet">
+              {edits.pet ? (
+                <>
+                  <Toggle label="Show" on={edits.pet.show} onChange={(v) => change((e) => ({ ...e, pet: { ...(e.pet ?? NEW_PET), show: v } }))} />
+                  <Slider
+                    label="Size"
+                    value={edits.pet.size}
+                    min={60}
+                    max={600}
+                    step={5}
+                    format={(v) => `${Math.round(v)} px`}
+                    onChange={(v) => change((e) => ({ ...e, pet: { ...(e.pet ?? NEW_PET), size: v } }))}
+                  />
+                  <p className="text-[12px] text-muted">Drag it on the preview to move it. It gets 30% smaller while the screen is zoomed in.</p>
+                  <button type="button" onClick={() => change((e) => ({ ...e, pet: undefined }))} className={buttonClass("ghost", "sm", "w-full")}>
+                    Remove pet
+                  </button>
+                </>
+              ) : (
+                <button type="button" onClick={() => change((e) => ({ ...e, pet: NEW_PET }))} className={buttonClass("secondary", "md", "w-full")}>
+                  {ICONS.pet}
+                  Add pet
+                </button>
+              )}
+              {!petReady && <p className="text-[12px] text-muted">Loading the pet…</p>}
+            </Group>
+          )}
 
           {panel === "text" &&
             (textPicked ? (

@@ -5,6 +5,7 @@ import { ownerFeatures } from "@/lib/plan";
 import { getSession } from "@/lib/session";
 import { STUDIO_ID } from "@/lib/studio/project";
 import { getTeamContext } from "@/lib/team";
+import { petAllowed } from "@/lib/pet-access";
 
 export const metadata: Metadata = { title: "Studio", robots: { index: false } };
 
@@ -33,5 +34,5 @@ export default async function StudioPage({
   const team = await getTeamContext(session.user);
   // The paid plan has no Showthrough mark on the video.
   const paid = (await ownerFeatures(team.ownerId)).editor;
-  return <StudioEditor source={source} watermark={!paid} />;
+  return <StudioEditor source={source} watermark={!paid} pet={petAllowed(session.user.email)} />;
 }

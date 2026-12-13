@@ -9,6 +9,7 @@ import { editAccess } from "@/lib/edit-access";
 import { ownerFeatures } from "@/lib/plan";
 import { isScreenshot } from "@/lib/screenshots";
 import { requireSession } from "@/lib/session";
+import { petAllowed } from "@/lib/pet-access";
 import { videoFileNames } from "@/lib/video-files-names";
 
 export const metadata: Metadata = { title: "Edit video", robots: { index: false } };
@@ -54,7 +55,7 @@ export default async function EditorPage({ params }: { params: Promise<{ space: 
     const saved = await fetch(`${mediaBase}/studio.json`, { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(4000) }).catch(() => null);
     if (saved?.ok) {
       if (locked) return <Message title="Editing comes with the paid plan" body="Upgrade to edit this Studio video again." />;
-      return <StudioEditor source={{ kind: "cloud", base: mediaBase, space: ws.space, id }} watermark={false} initialTitle={meta.title || undefined} />;
+      return <StudioEditor source={{ kind: "cloud", base: mediaBase, space: ws.space, id }} watermark={false} initialTitle={meta.title || undefined} pet={petAllowed(user.email)} />;
     }
   }
   const names = videoFileNames(meta.thumbnail);

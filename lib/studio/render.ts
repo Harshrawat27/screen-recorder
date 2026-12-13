@@ -266,6 +266,13 @@ function drawBackground(ctx: Ctx, W: number, H: number, background: Edits["backg
   ctx.fillRect(0, 0, W, H);
 }
 
+/** Draws the pet; set by lib/studio/pet.ts once its pictures are ready (never for most accounts). */
+type PetDrawer = (ctx: Ctx, box: { cx: number; cy: number; h: number }, t: number, look: { x: number; y: number } | null) => void;
+let petDrawer: PetDrawer | null = null;
+export function setPetDrawer(draw: PetDrawer | null) {
+  petDrawer = draw;
+}
+
 export function drawFrame(ctx: Ctx, W: number, H: number, edits: Edits, input: Input, frame: Frame, watermark: boolean) {
   // Sizes are designed for 1080p and scale with the picture's short side (so a vertical or
   // square video gets the same cursor rings, camera and badge as a wide one).
@@ -386,6 +393,18 @@ export function drawFrame(ctx: Ctx, W: number, H: number, edits: Edits, input: I
 
   // Texts, over everything but the badge.
   if (edits.texts?.length) drawTexts(ctx, W, H, edits.texts, frame.t);
+
+  // The pet, over everything else (only once lib/studio/pet.ts has been loaded for this account).
+  // It looks toward the cursor, and gets 30% smaller (from its middle) while the screen is zoomed in.
+  if (edits.pet?.show && petDrawer) {
+    const p = toCanvas(frame.view.cursorX, frame.view.cursorY);
+    const look = {
+      x: (p.x - (rect.x + centerX * rect.w)) * zoom + rect.x + rect.w / 2,
+      y: (p.y - (rect.y + centerY * rect.h)) * zoom + rect.y + rect.h / 2,
+    };
+    const shrink = 1 - 0.3 * Math.min(1, Math.max(0, (zoom - 1) / 0.8));
+    petDrawer(ctx, { cx: edits.pet.x * W, cy: edits.pet.y * H, h: edits.pet.size * unit * shrink }, frame.t, look);
+  }
 
   // Free plan: a small Showthrough mark in the very bottom-right corner of the picture, like a
   // channel's mark on TV: the logo and the name in white, with a soft shadow so it reads on
