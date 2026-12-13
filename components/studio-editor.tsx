@@ -625,6 +625,21 @@ function petBox(pet: { x: number; y: number; size: number }, W: number, H: numbe
   return { x: pet.x * W - w / 2, y: pet.y * H - h / 2, w, h };
 }
 
+/** The nine spots the pet can be snapped to: rows top/middle/bottom, columns left/middle/right. */
+const PET_SPOTS = ["00", "01", "02", "10", "11", "12", "20", "21", "22"] as const;
+/** Where the pet's middle goes so the drawing (not its empty box) sits a little in from the edges. */
+function petSpot(spot: string, size: number, W: number, H: number) {
+  const s = (size * Math.min(W, H)) / 1080 / 1492;
+  const m = Math.min(W, H) * 0.03;
+  // The drawing reaches this far from the box's middle, in the artwork's units.
+  const [left, right, top, bottom] = [376, 572, 565, 654];
+  const r = +spot[0];
+  const c = +spot[1];
+  const x = c === 0 ? m + left * s : c === 2 ? W - m - right * s : W / 2 + ((left - right) / 2) * s;
+  const y = r === 0 ? m + top * s : r === 2 ? H - m - bottom * s : H / 2 + ((top - bottom) / 2) * s;
+  return { x: Math.min(1, Math.max(0, x / W)), y: Math.min(1, Math.max(0, y / H)) };
+}
+
 /** Steps for the timeline's ruler: about one mark per 90 px. */
 function rulerStep(span: number, width: number) {
   const want = (span / Math.max(1, width)) * 90;
@@ -2483,9 +2498,49 @@ export function StudioEditor({
                     max={600}
                     step={5}
                     format={(v) => `${Math.round(v)} px`}
-                    onChange={(v) => change((e) => ({ ...e, pet: { ...(e.pet ?? NEW_PET), size: v } }))}
+                    onChange={(v) =>
+                      change((e) => {
+                        const cur = e.pet ?? NEW_PET;
+                        const cv = canvasRef.current;
+                        // Snapped to a spot: stay in it as the size changes.
+                        const spot = cv && PET_SPOTS.find((k) => {
+                          const at = petSpot(k, cur.size, cv.width, cv.height);
+                          return Math.abs(at.x - cur.x) < 0.003 && Math.abs(at.y - cur.y) < 0.003;
+                        });
+                        return { ...e, pet: { ...cur, size: v, ...(cv && spot ? petSpot(spot, v, cv.width, cv.height) : {}) } };
+                      })
+                    }
                   />
-                  <p className="text-[12px] text-muted">Drag it on the preview to move it. It gets 30% smaller while the screen is zoomed in.</p>
+                  <div>
+                    <p className="mb-2 text-[13px] text-muted">Position</p>
+                    <div className="grid aspect-video w-full grid-cols-3 gap-1 rounded-lg border border-line p-1">
+                      {PET_SPOTS.map((spot) => {
+                        const c = canvasRef.current;
+                        const at = c && edits.pet ? petSpot(spot, edits.pet.size, c.width, c.height) : null;
+                        const on = !!at && !!edits.pet && Math.abs(at.x - edits.pet.x) < 0.003 && Math.abs(at.y - edits.pet.y) < 0.003;
+                        return (
+                          <button
+                            key={spot}
+                            type="button"
+                            aria-label={`${["Top", "Middle", "Bottom"][+spot[0]]} ${["left", "middle", "right"][+spot[1]]}`}
+                            aria-pressed={on}
+                            onClick={() => {
+                              const cv = canvasRef.current;
+                              if (!cv) return;
+                              change((e) => {
+                                const cur = e.pet ?? NEW_PET;
+                                return { ...e, pet: { ...cur, ...petSpot(spot, cur.size, cv.width, cv.height) } };
+                              });
+                            }}
+                            className={`grid place-items-center rounded-md transition-colors hover:bg-sunken ${on ? "bg-sunken" : ""}`}
+                          >
+                            <span className={`size-2 rounded-full ${on ? "bg-text" : "bg-faint"}`} />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <p className="text-[12px] text-muted">Or drag it on the preview. It gets 30% smaller while the screen is zoomed in.</p>
                   <button type="button" onClick={() => change((e) => ({ ...e, pet: undefined }))} className={buttonClass("ghost", "sm", "w-full")}>
                     Remove pet
                   </button>
