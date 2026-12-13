@@ -1,4 +1,3 @@
-import { WatchDemoButton } from '@/components/hero-video';
 import { HeroModes } from '@/components/hero-modes';
 import { HeroShader } from '@/components/hero-shader';
 import { ModeHeadline } from '@/components/mode-headline';
@@ -65,9 +64,6 @@ export function SkyHero({ price, locale = 'en' }: { price: number; locale?: Loca
           <a href='/start' className={buttonClass('primary', 'lg', 'px-7')}>
             {t.startFree}
           </a>
-          <WatchDemoButton locale={locale} className={buttonClass('secondary', 'lg', 'px-7')}>
-            {t.seeHow}
-          </WatchDemoButton>
         </div>
         <p className='mt-5 text-sm font-medium text-text'>{t.freeLine}</p>
         {/* The most asked question on this page (most-opened FAQ). */}

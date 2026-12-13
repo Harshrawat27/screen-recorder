@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { site } from "@/lib/site";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { WatchDemoButton } from "@/components/hero-video";
 import { LogoMark, buttonClass } from "@/components/ui";
 
 export function Logo() {
@@ -23,7 +22,9 @@ export function Header() {
             <Link href="/pricing" className={buttonClass("ghost", "sm")}>
               Pricing
             </Link>
-            <WatchDemoButton className={buttonClass("ghost", "sm")}>How it works</WatchDemoButton>
+            <Link href="/#instant-mode" className={buttonClass("ghost", "sm")}>
+              How it works
+            </Link>
           </div>
           <ThemeToggle />
           <Link href="/login" className={buttonClass("ghost", "sm")}>
