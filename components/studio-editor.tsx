@@ -104,6 +104,48 @@ function Toggle({ label, on, onChange, disabled }: { label: string; on: boolean;
 }
 
 /** A row of choices, one picked. */
+/** A small number box: type a value, or use the arrow keys (hold Shift for steps of 10). */
+function NumberField({ label, value, onChange, min, max, suffix }: { label: string; value: number; onChange: (v: number) => void; min?: number; max?: number; suffix?: string }) {
+  const [text, setText] = useState(String(Math.round(value)));
+  const [editing, setEditing] = useState(false);
+  const shown = editing ? text : String(Math.round(value));
+  const commit = (raw: string) => {
+    const n = Number(raw);
+    if (raw.trim() === "" || !Number.isFinite(n)) return;
+    onChange(Math.min(max ?? Infinity, Math.max(min ?? -Infinity, n)));
+  };
+  return (
+    <label className="block min-w-0">
+      <span className="mb-1 block text-[12px] text-muted">{label}</span>
+      <span className="flex h-9 items-center rounded-[10px] border border-line px-2.5 focus-within:border-line-strong">
+        <input
+          type="text"
+          inputMode="numeric"
+          value={shown}
+          onFocus={() => {
+            setText(String(Math.round(value)));
+            setEditing(true);
+          }}
+          onBlur={() => setEditing(false)}
+          onChange={(e) => {
+            setText(e.target.value);
+            commit(e.target.value);
+          }}
+          onKeyDown={(e) => {
+            if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+            e.preventDefault();
+            const next = Math.round(value) + (e.key === "ArrowUp" ? 1 : -1) * (e.shiftKey ? 10 : 1);
+            setText(String(next));
+            commit(String(next));
+          }}
+          className="tabular w-full min-w-0 bg-transparent text-[13px] outline-none"
+        />
+        {suffix && <span className="text-[12px] text-faint">{suffix}</span>}
+      </span>
+    </label>
+  );
+}
+
 function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: React.ReactNode; title?: string }[]; onChange: (v: T) => void; label: string }) {
   return (
     <div role="radiogroup" aria-label={label} className="flex gap-1 rounded-[11px] bg-sunken p-1">
@@ -2540,6 +2582,22 @@ export function StudioEditor({
                       })}
                     </div>
                   </div>
+                  {(() => {
+                    const cv = canvasRef.current;
+                    if (!cv || !edits.pet) return null;
+                    // In pixels of a 1080p video (the same pixels as the size), measured to the pet's middle.
+                    const unit = Math.min(cv.width, cv.height) / 1080;
+                    const W = cv.width / unit;
+                    const H = cv.height / unit;
+                    const setPet = (patch: Partial<NonNullable<typeof edits.pet>>) => change((e) => ({ ...e, pet: { ...(e.pet ?? NEW_PET), ...patch } }));
+                    return (
+                      <div className="grid grid-cols-3 gap-2">
+                        <NumberField label="X" suffix="px" value={edits.pet.x * W} min={-W / 2} max={W * 1.5} onChange={(v) => setPet({ x: v / W })} />
+                        <NumberField label="Y" suffix="px" value={edits.pet.y * H} min={-H / 2} max={H * 1.5} onChange={(v) => setPet({ y: v / H })} />
+                        <NumberField label="Size" suffix="px" value={edits.pet.size} min={20} max={2000} onChange={(v) => setPet({ size: v })} />
+                      </div>
+                    );
+                  })()}
                   <p className="text-[12px] text-muted">Or drag it on the preview. It gets 30% smaller while the screen is zoomed in.</p>
                   <button type="button" onClick={() => change((e) => ({ ...e, pet: undefined }))} className={buttonClass("ghost", "sm", "w-full")}>
                     Remove pet
