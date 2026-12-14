@@ -70,9 +70,11 @@ export function SiteNav({ locale = "en" }: { locale?: Locale } = {}) {
           <Link href="/login" className={`hidden whitespace-nowrap rounded-[10px] px-3 py-2 text-[15px] font-medium text-text hover:bg-sunken ${locale === "en" ? "sm:block" : "md:block"}`}>
             {t.signIn}
           </Link>
-          {/* Free plan: sign in with Google if needed, then the dashboard (see /start). */}
+          {/* The Chrome extension first: Studio works right away; Instant mode leads to sign-up (/start). */}
           <a
-            href="/start"
+            href={site.chromeStoreUrl}
+            target="_blank"
+            rel="noopener"
             className="btn-primary inline-flex h-10 items-center whitespace-nowrap rounded-[10px] bg-text px-4 text-sm font-semibold text-canvas transition-colors hover:bg-text/85"
           >
             {t.cta}

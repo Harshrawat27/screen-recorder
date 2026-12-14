@@ -30,8 +30,8 @@ export function Header() {
           <Link href="/login" className={buttonClass("ghost", "sm")}>
             Sign in
           </Link>
-          {/* Free plan: sign in with Google if needed, then the dashboard (see /start). */}
-          <a href="/start" className={buttonClass("primary", "sm", "ml-1")}>
+          {/* The Chrome extension first: Studio works right away; Instant mode leads to sign-up (/start). */}
+          <a href={site.chromeStoreUrl} target="_blank" rel="noopener" className={buttonClass("primary", "sm", "ml-1")}>
             Start free
           </a>
         </nav>

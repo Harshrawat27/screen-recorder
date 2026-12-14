@@ -3,6 +3,7 @@ import { HeroShader } from '@/components/hero-shader';
 import { ModeHeadline } from '@/components/mode-headline';
 import { SendToComputer } from '@/components/send-to-computer';
 import { SiteNav } from '@/components/site-nav';
+import { site } from '@/lib/site';
 import { buttonClass } from '@/components/ui';
 import { type Locale, fill, localePath } from '@/lib/i18n';
 import { homeCopy } from '@/lib/i18n/home';
@@ -60,8 +61,8 @@ export function SkyHero({ price, locale = 'en' }: { price: number; locale?: Loca
         <p className='mt-7 max-w-[52ch] text-lg leading-relaxed text-muted'>{withCloudflareLogo(t.sub)}</p>
 
         <div className='mt-9 flex flex-wrap justify-center gap-3'>
-          {/* /start signs in with Google if needed, then goes to the dashboard to connect Cloudflare. */}
-          <a href='/start' className={buttonClass('primary', 'lg', 'px-7')}>
+          {/* The Chrome extension first: Studio works right away; Instant mode leads to sign-up (/start). */}
+          <a href={site.chromeStoreUrl} target='_blank' rel='noopener' className={buttonClass('primary', 'lg', 'px-7')}>
             {t.startFree}
           </a>
         </div>
