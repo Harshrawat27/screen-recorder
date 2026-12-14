@@ -21,8 +21,11 @@ import { openUpgrade } from "@/components/upgrade";
 import {
   ACCEPT,
   Cancelled,
+  type LoomSource,
   type Phase,
+  type Source,
   isVideo,
+  sourceName,
   uploadFile,
 } from "@/lib/upload-video";
 
@@ -35,7 +38,12 @@ type Job = {
   waiting: number;
 };
 
-type Context = { pick: () => void };
+type Context = {
+  pick: () => void;
+  /** Queue public Loom videos (components/loom-import.tsx), optionally into a new folder. */
+  importLoom: (videos: LoomSource[], folderName: string | null) => Promise<void>;
+  locked: boolean;
+};
 const UploadContext = createContext<Context | null>(null);
 
 /**
@@ -55,7 +63,7 @@ export function VideoUploads({
   const [job, setJob] = useState<Job | null>(null);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const queue = useRef<File[]>([]);
+  const queue = useRef<{ source: Source; folderId: string | null }[]>([]);
   const running = useRef(false);
   const abort = useRef<AbortController | null>(null);
   const busy = Boolean(job && job.phase !== "done" && job.phase !== "error");
@@ -65,23 +73,28 @@ export function VideoUploads({
     running.current = true;
     let last: string | null = null;
     while (queue.current.length) {
-      const file = queue.current.shift()!;
+      const { source: file, folderId } = queue.current.shift()!;
+      const name = sourceName(file);
       const controller = new AbortController();
       abort.current = controller;
       setJob({
-        name: file.name,
+        name,
         phase: "preparing",
         progress: 0,
         waiting: queue.current.length,
       });
       try {
-        last = await uploadFile(file, controller.signal, (phase, progress) =>
-          setJob((j) =>
-            j ? { ...j, phase, progress, waiting: queue.current.length } : j,
-          ),
+        last = await uploadFile(
+          file,
+          controller.signal,
+          (phase, progress) =>
+            setJob((j) =>
+              j ? { ...j, phase, progress, waiting: queue.current.length } : j,
+            ),
+          folderId,
         );
         setJob({
-          name: file.name,
+          name,
           phase: "done",
           progress: 1,
           link: last,
@@ -95,13 +108,15 @@ export function VideoUploads({
         }
         console.error("Upload failed", err);
         setJob({
-          name: file.name,
+          name,
           phase: "error",
           progress: 0,
           error: (err as Error).message || "Upload failed.",
-          waiting: 0,
+          waiting: queue.current.length,
         });
-        queue.current = [];
+        // One Loom video failing (private now, too old) shouldn't stop the rest of an import.
+        if (file instanceof File) queue.current = [];
+        else if (queue.current.length) await new Promise((r) => setTimeout(r, 2500));
       }
     }
     abort.current = null;
@@ -134,10 +149,31 @@ export function VideoUploads({
         });
         return;
       }
-      queue.current.push(...videos);
+      queue.current.push(...videos.map((source) => ({ source, folderId: null })));
       void run();
     },
     [locked, connected, run],
+  );
+
+  const importLoom = useCallback(
+    async (videos: LoomSource[], folderName: string | null) => {
+      if (locked) return openUpgrade("upload");
+      if (!videos.length) return;
+      // A folder for them, if folders are on this plan and backend; otherwise the library.
+      let folderId: string | null = null;
+      if (folderName) {
+        const res = await fetch("/api/folders", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ name: folderName }),
+        }).catch(() => null);
+        const body = res?.ok ? ((await res.json().catch(() => ({}))) as { folder?: { id?: string }; id?: string }) : null;
+        folderId = body?.folder?.id ?? body?.id ?? null;
+      }
+      queue.current.push(...videos.map((source) => ({ source, folderId })));
+      void run();
+    },
+    [locked, run],
   );
 
   const pick = useCallback(() => {
@@ -213,7 +249,7 @@ export function VideoUploads({
             : "Upload failed";
 
   return (
-    <UploadContext.Provider value={{ pick }}>
+    <UploadContext.Provider value={{ pick, importLoom, locked }}>
       {children}
       <input
         ref={inputRef}
@@ -323,6 +359,8 @@ function UploadIcon({ className = "size-4" }: { className?: string }) {
     </svg>
   );
 }
+
+export const useVideoUploads = () => useContext(UploadContext);
 
 /** "Upload" next to "New video" in the library header. Nothing outside the dashboard. */
 export function UploadButton({ className }: { className?: string }) {

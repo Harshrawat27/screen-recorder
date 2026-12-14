@@ -35,6 +35,7 @@
 //   GET    /live?ticket=…                   WebSocket: new notifications as they happen (signed ticket)
 //   POST   /api/ai/<id>/part?n=…&start=…    a piece of speech while recording: captions, title (version 8)
 //   POST   /api/ai/<id>/finish?…            after Stop: captions, transcript, summary, chapters (version 8)
+//   GET    /api/import?url=…               a public Loom video, passed through for importing (version 9)
 //   GET    /health                          version check
 //
 // From version 7, team members record with their own key (a member key). A member key can
@@ -63,7 +64,7 @@
 // endpoints are only called by the Showthrough website, which checks who is signed in and
 // passes their name along. Viewers never talk to these endpoints directly.
 
-const VERSION = 8;
+const VERSION = 9;
 const VIDEO_ID = /^[a-z0-9]{8,64}$/;
 const EMOJIS = ["👍", "❤️", "😂", "🎉", "😮", "🔥"];
 const FILE = /^videos\/[a-z0-9]{8,64}\/[A-Za-z0-9._-]{1,100}$/;
@@ -71,7 +72,7 @@ const FILE = /^videos\/[a-z0-9]{8,64}\/[A-Za-z0-9._-]{1,100}$/;
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, HEAD, PUT, POST, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Authorization, Content-Type, Cache-Control",
+  "Access-Control-Allow-Headers": "Authorization, Content-Type, Cache-Control, Range",
   "Access-Control-Max-Age": "86400",
 };
 
@@ -1146,8 +1147,36 @@ async function handleMembers(request, env, path) {
 }
 
 /** What a member key may do: upload and delete its own recordings' files, read its own photo. */
+// Importing from Loom (version 9). The browser converts a public Loom video into a Showthrough
+// video and uploads it here, like an uploaded file. Loom's video files can't be read by another
+// website's page, so this Worker fetches them and passes them through, with byte ranges, to the
+// signed-in dashboard (it needs this Worker's key). Only Loom's own video addresses are
+// fetched. Nothing is stored here: the browser uploads the converted video afterwards.
+const IMPORT_HOST = /(^|\.)loom\.com$/;
+
+async function importFetch(request, url) {
+  let target;
+  try {
+    target = new URL(url.searchParams.get("url") || "");
+  } catch {
+    return json({ error: "bad_url" }, 400);
+  }
+  if (target.protocol !== "https:" || !IMPORT_HOST.test(target.hostname)) return json({ error: "not_allowed" }, 400);
+  const range = request.headers.get("range");
+  const upstream = await fetch(target.toString(), { method: request.method, headers: range ? { range } : {} });
+  const headers = new Headers(CORS);
+  for (const name of ["content-type", "content-length", "content-range", "accept-ranges", "etag", "last-modified"]) {
+    const value = upstream.headers.get(name);
+    if (value) headers.set(name, value);
+  }
+  headers.set("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges, Content-Type, ETag");
+  headers.set("cache-control", "no-store");
+  return new Response(upstream.body, { status: upstream.status, headers });
+}
+
 async function memberRoute(request, env, path, url, userId, ctx) {
   const method = request.method;
+  if (path === "/api/import" && (method === "GET" || method === "HEAD")) return importFetch(request, url);
   // Captions and titles for their own recordings (version 8).
   if (path.startsWith("/api/ai/")) {
     const id = path.split("/")[3] ?? "";
@@ -1543,6 +1572,7 @@ async function route(request, env, ctx) {
       return json({ error: "unauthorized" }, 401);
     }
     if (path === "/api/members" || path.startsWith("/api/members/")) return handleMembers(request, env, path);
+    if (path === "/api/import" && (method === "GET" || method === "HEAD")) return importFetch(request, url);
 
     if (path === "/api/videos" && method === "GET") {
       const [videos, stats] = await Promise.all([listRecordings(env), counts(env).catch(() => ({}))]);

@@ -33,6 +33,7 @@ import { type TeamPerson, VisibilityDialog } from '@/components/visibility-dialo
 import { site } from '@/lib/site';
 import { openUpgrade } from '@/components/upgrade';
 import { UploadButton } from '@/components/video-upload';
+import { LoomImportButton } from '@/components/loom-import';
 import { EmbedDialog } from '@/components/embed-dialog';
 
 // The library: tabs, view toggle, folders and video cards.
@@ -1230,6 +1231,7 @@ export function LibraryActions({
       />
       {/* Upload a video file (paid plan; free accounts get the upgrade popup). Also drag and drop. */}
       <UploadButton className='inline-flex h-10 items-center gap-2 rounded-control border border-line bg-surface px-4 text-sm font-semibold transition-colors hover:border-line-strong hover:bg-sunken' />
+      <LoomImportButton className='inline-flex h-10 items-center gap-2 rounded-control border border-line bg-surface px-4 text-sm font-semibold transition-colors hover:border-line-strong hover:bg-sunken' />
       {/* /record opens the extension's recording panel by itself (or explains how to install it). */}
       <a
         href='/record'

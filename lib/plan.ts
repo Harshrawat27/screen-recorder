@@ -35,6 +35,8 @@ export const PAID_FEATURES = {
   screenshotDownload: { label: "Downloading screenshots", since: 0 },
   // Served by our own Worker in front of this website: nothing new in the customer's Worker.
   customDomain: { label: "Share links on your own domain", since: 0 },
+  // Needs version 9 of the customer's Worker, which fetches the Loom video for the browser.
+  loomImport: { label: "Importing from Loom", since: 9 },
 } as const;
 
 export type PaidFeature = keyof typeof PAID_FEATURES;

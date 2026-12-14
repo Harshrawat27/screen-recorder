@@ -16,6 +16,20 @@ export type Grant = {
 };
 export type Phase = "preparing" | "uploading" | "finishing" | "done" | "error";
 
+/**
+ * A public Loom video to import (lib/loom.ts). It's read through the workspace's own Worker
+ * (version 9, /api/import), so the video never passes through our servers either.
+ */
+export type LoomSource = {
+  kind: "loom";
+  id: string;
+  title: string;
+  bytes: number | null;
+  createdAt: number | null;
+};
+export type Source = File | LoomSource;
+export const sourceName = (source: Source) => (source instanceof File ? source.name : source.title);
+
 export const ACCEPT = "video/*,.mp4,.m4v,.mov,.webm,.mkv";
 export const isVideo = (file: File) =>
   file.type.startsWith("video/") ||
@@ -228,9 +242,11 @@ async function thumbnails(
  * share link. Throws Cancelled when `signal` is aborted; whatever was uploaded is deleted first.
  */
 export async function uploadFile(
-  file: File,
+  file: Source,
   signal: AbortSignal,
   report: (phase: Phase, progress: number) => void,
+  /** Put the new video in this folder afterwards (a Loom import's folder). */
+  folderId: string | null = null,
 ): Promise<string> {
   const res = await fetch("/api/uploads", { method: "POST" });
   const data = (await res.json().catch(() => ({}))) as Partial<Grant> & {
@@ -250,8 +266,26 @@ export async function uploadFile(
   const grant = data as Grant;
 
   const mb = await import("mediabunny");
+  let source: import("mediabunny").Source;
+  if (file instanceof File) source = new mb.BlobSource(file);
+  else {
+    // A fresh address for the Loom file (they expire), read through this workspace's Worker.
+    const found = await fetch("/api/import/loom/file", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id: file.id }),
+    });
+    const body = (await found.json().catch(() => ({}))) as { url?: string; error?: string };
+    if (!found.ok || !body.url) throw new Error(body.error ?? "Loom didn't give us this video's file.");
+    source = new mb.UrlSource(`${grant.uploadUrl}/api/import?url=${encodeURIComponent(body.url)}`, {
+      requestInit: { headers: { authorization: `Bearer ${grant.uploadKey}` } },
+      // A few retries for a dropped connection, then give up (an expired link won't come back).
+      getRetryDelay: (attempts) => (attempts < 4 ? 2 ** attempts : null),
+    });
+  }
+  const fileSize = file instanceof File ? file.size : (file.bytes ?? 0);
   const input = new mb.Input({
-    source: new mb.BlobSource(file),
+    source,
     formats: mb.ALL_FORMATS,
   });
   const uploader = new Uploader(grant, signal);
@@ -373,7 +407,7 @@ export async function uploadFile(
     let shown = 0;
     const update = () => {
       const expected = copyVideo
-        ? Math.max(file.size, uploader.producedBytes)
+        ? Math.max(fileSize, uploader.producedBytes)
         : converted > 0.02
           ? uploader.producedBytes / converted
           : Infinity;
@@ -430,8 +464,8 @@ export async function uploadFile(
     // The summary the dashboard and the share page read. Sent last: it marks the video as ready.
     const meta = {
       id: grant.id,
-      title: titleOf(file.name),
-      createdAt: Date.now(),
+      title: file instanceof File ? titleOf(file.name) : file.title.slice(0, 120) || "Loom video",
+      createdAt: file instanceof File ? Date.now() : (file.createdAt ?? Date.now()),
       durationSec: duration,
       thumbnail: thumbs ? "thumb.jpg" : null,
     };
@@ -441,6 +475,14 @@ export async function uploadFile(
       "application/json",
       "no-cache",
     );
+    // Into its folder; the video is already saved, so a failure here only leaves it in the library.
+    if (folderId) {
+      await fetch(`/api/videos/${grant.id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ folderId }),
+      }).catch(() => {});
+    }
     return grant.shareUrl;
   } catch (err) {
     await uploader.removeAll();
