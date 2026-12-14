@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { MEDIA_URL } from "@/lib/config";
+import { shareLink } from "@/lib/custom-domain";
 import { requestOrigin } from "@/lib/origin";
 import { getSession } from "@/lib/session";
 import { getTeamContext, memberKey } from "@/lib/team";
@@ -54,7 +55,7 @@ export async function POST() {
       uploadUrl: ws.worker_url,
       uploadKey,
       mediaBase: `${MEDIA_URL}/${ws.space}`,
-      shareUrl: `${await requestOrigin()}/v/${ws.space}/${id}`,
+      shareUrl: shareLink(ws, id, await requestOrigin()),
     },
     { headers: { "cache-control": "no-store" } },
   );

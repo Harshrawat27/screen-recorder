@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { editAccess } from "@/lib/edit-access";
 import { ownerFeatures } from "@/lib/plan";
 import { planRequired } from "@/lib/plan-response";
+import { shareLink } from "@/lib/custom-domain";
 import { requestOrigin } from "@/lib/origin";
 import { getSession } from "@/lib/session";
 import { memberKey } from "@/lib/team";
@@ -39,7 +40,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const target = mode === "replace" ? id : randomBytes(16).toString("hex");
   return NextResponse.json(
-    { id: target, uploadUrl: ws.worker_url, uploadKey, shareUrl: `${await requestOrigin()}/v/${ws.space}/${target}` },
+    { id: target, uploadUrl: ws.worker_url, uploadKey, shareUrl: shareLink(ws, target, await requestOrigin()) },
     { headers: { "cache-control": "no-store" } },
   );
 }

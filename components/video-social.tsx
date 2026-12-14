@@ -151,6 +151,7 @@ export function VideoSocial({
   editLocked = false,
   aiOn = false,
   owner = false,
+  signInUrl = null,
 }: {
   space: string;
   id: string;
@@ -175,6 +176,8 @@ export function VideoSocial({
   aiOn?: boolean;
   /** Whoever recorded it (or the admin) is looking: they see captions and the summary being written. */
   owner?: boolean;
+  /** Opened on the sender's own domain: signing in happens on showthrough.com, at this address. */
+  signInUrl?: string | null;
 }) {
   const api = `/api/v/${space}/${id}/social`;
   const cta = useCta(space, id);
@@ -1096,7 +1099,13 @@ export function VideoSocial({
             </DialogDescription>
           </DialogHeader>
           <div className="mt-6">
-            <GoogleSignInButton callbackURL={`/v/${space}/${id}`} />
+            {signInUrl ? (
+              <a href={signInUrl} className={buttonClass("secondary", "lg", "w-full")}>
+                Continue on Showthrough
+              </a>
+            ) : (
+              <GoogleSignInButton callbackURL={`/v/${space}/${id}`} />
+            )}
           </div>
           <p className="mt-4 text-center text-xs text-faint">
             Free. No purchase needed to comment.

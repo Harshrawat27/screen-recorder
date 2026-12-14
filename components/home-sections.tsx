@@ -580,7 +580,7 @@ const faqs: { q: string; a: React.ReactNode; text?: string }[] = [
   },
   {
     q: "Individual or Team?",
-    a: `Individual ($${INDIVIDUAL_PRICE} once) gives one person every feature, with ${MACS.individual} Mac licenses. Team ($${TEAM_PRICE} once) adds unlimited team members in one shared library, with ${MACS.team} Mac licenses. Both include every future update. Start with Individual and you can move to Team later for $${UPGRADE_PRICE}.`,
+    a: `Individual ($${INDIVIDUAL_PRICE} once) gives one person every feature, with ${MACS.individual} Mac licenses. Team ($${TEAM_PRICE} once) adds unlimited team members in one shared library and share links on your own domain, with ${MACS.team} Mac licenses. Both include every future update. Start with Individual and you can move to Team later for $${UPGRADE_PRICE}.`,
   },
   {
     q: "Is it a subscription?",

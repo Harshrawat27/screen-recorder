@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { MEDIA_URL } from "@/lib/config";
-import { getWorkspace, pool } from "@/lib/db";
+import { shareBase } from "@/lib/custom-domain";
+import { type Workspace, getWorkspace, pool } from "@/lib/db";
 import { open, seal } from "@/lib/secret-box";
 import { firstName, getMemberships, getPerson, listMembers, memberKey } from "@/lib/team";
 
@@ -73,7 +74,7 @@ export async function macAccounts(user: { id: string; email: string }, origin: s
 
 function account(
   user: { id: string; email: string },
-  ws: { space: string; worker_url: string },
+  ws: Workspace,
   uploadKey: string,
   ownerId: string,
   teamName: string,
@@ -88,7 +89,7 @@ function account(
     ownerId,
     teamName,
     mediaBase: `${MEDIA_URL}/${ws.space}`,
-    playerBase: `${origin}/v/${ws.space}`,
+    playerBase: shareBase(ws, origin),
   };
 }
 

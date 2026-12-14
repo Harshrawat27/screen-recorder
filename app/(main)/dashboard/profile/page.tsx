@@ -10,6 +10,8 @@ import { firstName, getTeamContext } from "@/lib/team";
 import { requireSession } from "@/lib/session";
 import { BadgeSetting } from "@/components/badge-setting";
 import { getHideBadge, lockOf, ownerAccess } from "@/lib/plan";
+import { DomainSetting } from "@/components/domain-setting";
+import { DOMAIN_TARGET, getDomain } from "@/lib/custom-domain";
 
 export const metadata: Metadata = { title: pages.profile.title, robots: { index: false } };
 
@@ -55,7 +57,10 @@ export default async function ProfilePage() {
   // Hiding our name on share pages is paid; free accounts see the switch, and turning it off
   // opens the upgrade popup.
   const badge = member ? null : (
-    <BadgeSetting initialHidden={!lockOf(await ownerAccess(team.ownerId), "hideBadge") && (await getHideBadge(user.id).catch(() => false))} />
+    <>
+      <BadgeSetting initialHidden={!lockOf(await ownerAccess(team.ownerId), "hideBadge") && (await getHideBadge(user.id).catch(() => false))} />
+      <DomainSetting initial={await getDomain(user.id).catch(() => null)} target={DOMAIN_TARGET} />
+    </>
   );
   if (!avatarEnabled(workspace)) {
     return (

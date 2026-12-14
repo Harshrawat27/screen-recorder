@@ -129,6 +129,7 @@ export const fr: HomeCopy = {
     teamIncluded: [
       "Invitez toute votre équipe, sans prix par personne",
       "Une bibliothèque partagée où tout le monde enregistre",
+      "Des liens de partage sur votre propre domaine",
     ],
     macs: "{n} licences Mac pour l’app Mac (bientôt disponible)",
     launch: { in: "L’app Mac arrive dans", live: "L’app Mac est disponible", d: " j", h: " h", m: " min", s: " s" },
@@ -179,7 +180,7 @@ export const fr: HomeCopy = {
     },
     {
       q: "Individual ou Team ?",
-      a: "Individual (39 $ une fois) donne toutes les fonctionnalités à une personne, avec 3 licences Mac. Team (79 $ une fois) ajoute des membres d’équipe illimités dans une bibliothèque partagée, avec 7 licences Mac. Les deux incluent toutes les mises à jour futures. Commencez avec Individual et passez à Team plus tard pour 40 $.",
+      a: "Individual (39 $ une fois) donne toutes les fonctionnalités à une personne, avec 3 licences Mac. Team (79 $ une fois) ajoute des membres d’équipe illimités dans une bibliothèque partagée et des liens de partage sur votre propre domaine, avec 7 licences Mac. Les deux incluent toutes les mises à jour futures. Commencez avec Individual et passez à Team plus tard pour 40 $.",
     },
     {
       q: "Est-ce un abonnement ?",

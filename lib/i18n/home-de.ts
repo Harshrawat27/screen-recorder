@@ -129,6 +129,7 @@ export const de: HomeCopy = {
     teamIncluded: [
       "Lade dein ganzes Team ein, ohne Preis pro Person",
       "Eine gemeinsame Bibliothek, in die alle aufnehmen",
+      "Teilen-Links auf deiner eigenen Domain",
     ],
     macs: "{n} Mac-Lizenzen für die Mac-App (bald verfügbar)",
     launch: { in: "Die Mac-App startet in", live: "Die Mac-App ist da", d: " T", h: " Std", m: " Min", s: " Sek" },
@@ -179,7 +180,7 @@ export const de: HomeCopy = {
     },
     {
       q: "Individual oder Team?",
-      a: "Individual (einmalig 39 $) gibt einer Person alle Funktionen, mit 3 Mac-Lizenzen. Team (einmalig 79 $) fügt unbegrenzt viele Teammitglieder in einer gemeinsamen Bibliothek hinzu, mit 7 Mac-Lizenzen. Beide enthalten alle künftigen Updates. Starte mit Individual und wechsle später für 40 $ zu Team.",
+      a: "Individual (einmalig 39 $) gibt einer Person alle Funktionen, mit 3 Mac-Lizenzen. Team (einmalig 79 $) fügt unbegrenzt viele Teammitglieder in einer gemeinsamen Bibliothek und Teilen-Links auf deiner eigenen Domain hinzu, mit 7 Mac-Lizenzen. Beide enthalten alle künftigen Updates. Starte mit Individual und wechsle später für 40 $ zu Team.",
     },
     {
       q: "Ist es ein Abo?",

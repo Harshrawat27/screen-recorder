@@ -46,6 +46,9 @@ export type Workspace = {
   worker_version: number;
   extension_connected_at: Date | null;
   created_at: Date;
+  /** Share links on their own domain (lib/custom-domain.ts); set once that's added. */
+  custom_domain?: string | null;
+  custom_domain_active?: boolean;
 };
 
 /**

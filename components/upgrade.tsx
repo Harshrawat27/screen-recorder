@@ -98,7 +98,7 @@ export function UpgradeHost() {
             <DialogDescription>Your Individual plan is for one person. Move to Team once, and keep it for life.</DialogDescription>
           </DialogHeader>
           <ul className="mt-5 space-y-3.5">
-            {["Unlimited team members in one shared library", `${MACS.upgrade} more Mac licenses, ${MACS.team} in all`, "Every future update"].map((text) => (
+            {["Unlimited team members in one shared library", "Share links on your own domain", `${MACS.upgrade} more Mac licenses, ${MACS.team} in all`, "Every future update"].map((text) => (
               <li key={text} className="flex items-start gap-3">
                 <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-text text-canvas">
                   <CheckIcon className="size-3" />

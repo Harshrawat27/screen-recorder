@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { VideoSocial } from "@/components/video-social";
 import { FrameToEmbed } from "@/components/frame-to-embed";
 import { MEDIA_URL } from "@/lib/config";
 import { site } from "@/lib/site";
 import { getWorkspaceBySpace } from "@/lib/db";
+import { spaceForDomain } from "@/lib/custom-domain";
 import { ownerFeatures, showsBadge } from "@/lib/plan";
 import { getSession } from "@/lib/session";
 import { managesVideo } from "@/lib/video-files";
@@ -71,6 +73,10 @@ export default async function SharedVideoPage({ params, searchParams }: PageProp
   const viewer = ws ? (await getSession())?.user.id : undefined;
   const owner = Boolean(ws && viewer && (await managesVideo(ws, id, viewer)));
   const ownerOnFree = Boolean(ws && features && !features.comments && owner);
+  // Opened on the sender's own domain (through ../domain-proxy). Signing in only works on
+  // showthrough.com, so the sign-in button opens this video there.
+  const domain = (await headers()).get("x-showthrough-domain");
+  const onDomain = Boolean(domain && (await spaceForDomain(domain).catch(() => null)) === space);
 
   return (
     <div className="min-h-screen">
@@ -91,6 +97,7 @@ export default async function SharedVideoPage({ params, searchParams }: PageProp
         editLocked={!features?.editor}
         aiOn={Boolean(ws && ws.worker_version >= 8 && features?.ai)}
         owner={owner}
+        signInUrl={onDomain ? `${site.url}/v/${space}/${id}` : null}
       />
     </div>
   );

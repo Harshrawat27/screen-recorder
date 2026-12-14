@@ -1,6 +1,7 @@
 import type { LibraryVideo } from "@/components/library-ui";
 import type { VideoSummary } from "@/lib/cloudflare";
 import { MEDIA_URL } from "@/lib/config";
+import { shareLink } from "@/lib/custom-domain";
 import type { Workspace } from "@/lib/db";
 import { canManage, canSee, recorderOf } from "@/lib/team-access";
 import { SHOT_FILE, isScreenshot } from "@/lib/screenshots";
@@ -44,6 +45,8 @@ export function toLibraryVideos(
     id: video.id,
     title: video.title || "Untitled recording",
     href: `/v/${ws.space}/${video.id}`,
+    // On their own domain, the link to copy (lib/custom-domain.ts); otherwise the page's own address.
+    link: ws.custom_domain && ws.custom_domain_active ? shareLink(ws, video.id, "") : undefined,
     thumb: `${MEDIA_URL}/${ws.space}/videos/${video.id}/${videoFileNames(video.thumbnail).thumbSmall}`,
     src: `${MEDIA_URL}/${ws.space}/videos/${video.id}/${videoFileNames(video.thumbnail).master}`,
     length: duration(video.durationSec),

@@ -33,6 +33,8 @@ export const PAID_FEATURES = {
   editor: { label: "Trimming and cutting videos", since: 0 },
   // Taking, marking up and sharing screenshots is free; saving the image file is paid.
   screenshotDownload: { label: "Downloading screenshots", since: 0 },
+  // Served by our own Worker in front of this website: nothing new in the customer's Worker.
+  customDomain: { label: "Share links on your own domain", since: 0 },
 } as const;
 
 export type PaidFeature = keyof typeof PAID_FEATURES;
@@ -47,7 +49,9 @@ export const planOf = (access: Access): "free" | "paid" => (access.paid ? "paid"
 
 export function lockOf(access: Access, feature: PaidFeature): Lock | null {
   if (!access.paid) return "plan";
-  if (feature === "team" && access.teams === false) return "upgrade";
+  // Individual plan: no team members and no own domain. Every other purchase has both: Team,
+  // the upgrade, every plan sold before Individual existed, and all AppSumo codes.
+  if ((feature === "team" || feature === "customDomain") && access.teams === false) return "upgrade";
   const since = PAID_FEATURES[feature].since;
   if (access.free || !access.purchase || since === 0) return null;
   const until = access.purchase.updates_until;

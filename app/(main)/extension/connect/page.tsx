@@ -6,6 +6,7 @@ import { buttonClass } from "@/components/ui";
 import { MEDIA_URL } from "@/lib/config";
 import { firstName, getMemberships, getTeamContext, listMembers, memberKey } from "@/lib/team";
 import { getWorkspace } from "@/lib/db";
+import { shareBase } from "@/lib/custom-domain";
 import { requestOrigin } from "@/lib/origin";
 import { requireSession } from "@/lib/session";
 
@@ -67,7 +68,7 @@ export default async function ExtensionConnectPage({ searchParams }: { searchPar
                 ownerId: team.ownerId,
                 teamName: team.role === "member" ? `${firstName(team.owner)}'s team` : (await listMembers(user.id)).length ? "Your team" : "Personal",
                 mediaBase: `${MEDIA_URL}/${workspace.space}`,
-                playerBase: `${origin}/v/${workspace.space}`,
+                playerBase: shareBase(workspace, origin),
                 teams,
               }}
             />

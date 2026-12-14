@@ -43,6 +43,8 @@ export type LibraryVideo = {
   id: string;
   title: string;
   href: string;
+  /** The share link to copy when it's on the owner's own domain (else href on this site). */
+  link?: string;
   /** The HLS playlist, for downloading as MP4. */
   src: string;
   thumb: string | null;
@@ -420,7 +422,7 @@ function VideoMenu({
   const download = useVideoDownload();
   const copy = () =>
     navigator.clipboard?.writeText(
-      new URL(video.href, window.location.origin).toString()
+      video.link ?? new URL(video.href, window.location.origin).toString()
     );
   return (
     <>

@@ -131,6 +131,7 @@ export const en: HomeCopy = {
     teamIncluded: [
       "Invite your whole team, no per-seat pricing",
       "One shared library everyone records into",
+      "Share links on your own domain",
     ],
     macs: "{n} Mac licenses for the Mac app (coming soon)",
     launch: { in: "Mac app launches in", live: "The Mac app is live", d: "d", h: "h", m: "m", s: "s" },
