@@ -1,4 +1,5 @@
 import { pool } from "@/lib/db";
+import { purchasesChanged } from "@/lib/memo";
 
 // AppSumo lifetime-deal codes. We generate the codes (scripts/appsumo-codes.mjs), upload the
 // same list to AppSumo as a CSV, and AppSumo hands one to each buyer. Redeeming a code at
@@ -75,6 +76,7 @@ export async function redeemCode(userId: string, raw: string): Promise<RedeemRes
       [`appsumo_${code}`, userId],
     );
     await client.query("commit");
+    purchasesChanged.emit();
     return { ok: true };
   } catch (err) {
     await client.query("rollback").catch(() => undefined);

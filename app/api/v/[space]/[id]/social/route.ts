@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse, after } from "next/server";
 import { type Workspace, getWorkspaceBySpace } from "@/lib/db";
-import { getMembership, getTeamContext, people } from "@/lib/team";
+import { getMembership, getTeamContext, personCached } from "@/lib/team";
 import { managesVideo } from "@/lib/video-files";
 import { addPersonal, personalEnabled } from "@/lib/personal";
 import { getSession } from "@/lib/session";
@@ -74,7 +74,10 @@ async function moments(data: WorkerSocial, meId: string | null) {
     return true;
   });
   const recent = list.slice(-300);
-  const names = await people([...new Set(recent.map((r) => r.userId))]).catch(() => new Map());
+  const ids = [...new Set(recent.map((r) => r.userId))];
+  const names = new Map(
+    (await Promise.all(ids.map((uid) => personCached(uid).catch(() => null)))).flatMap((p, i) => (p ? [[ids[i], p] as const] : [])),
+  );
   return recent.map((r, i) => {
     const person = names.get(r.userId);
     return {

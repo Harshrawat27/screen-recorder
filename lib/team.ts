@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { type Workspace, getWorkspace, pool } from "@/lib/db";
 import { isSealed, open, seal, sealingEnabled } from "@/lib/secret-box";
+import { memo } from "@/lib/memo";
 
 // Teams. The admin is the account owner who connected Cloudflare; everyone they invite records
 // into the same Cloudflare with their own Showthrough login. Teams are keyed by the admin's
@@ -66,6 +67,9 @@ export async function people(ids: string[]): Promise<Map<string, Person>> {
   const { rows } = await pool.query<Person>('select id, name, email, image from "user" where id = any($1)', [ids]);
   return new Map(rows.map((p) => [p.id, p]));
 }
+
+/** One person's name and photo, kept a minute: share pages show them on every refresh. */
+export const personCached = memo(60_000, async (id: string): Promise<Person | null> => (await people([id])).get(id) ?? null);
 
 export async function getPerson(id: string): Promise<Person | null> {
   return (await people([id])).get(id) ?? null;

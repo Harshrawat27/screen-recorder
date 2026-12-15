@@ -5,6 +5,7 @@ import { track } from "@/lib/analytics";
 import { pool } from "@/lib/db";
 import { WORKER_VERSION } from "@/lib/cloudflare";
 import { NO_TEAM_TIERS, type SalePlan, type Tier, type TierId, tierOf, tiers } from "@/lib/pricing";
+import { purchasesChanged } from "@/lib/memo";
 
 // Payments with Dodo. A purchase row means the account has paid; that is what unlocks the
 // dashboard and "Connect Cloudflare". Rows are written by the Dodo webhook, and also when the
@@ -220,6 +221,7 @@ export async function recordPayment(payment: DodoPayment) {
   );
   // Counted once, the first time this payment is saved (the webhook and the return page can both get here).
   if (inserted.rowCount) {
+    purchasesChanged.emit();
     const buyer = userId;
     after(() =>
       track(buyer, "purchased", { tier, revenue: (payment.total_amount ?? 0) / 100, currency: payment.currency ?? "USD" }, payment.payment_id),
@@ -231,6 +233,7 @@ export async function recordPayment(payment: DodoPayment) {
 export async function markRefunded(paymentId: string) {
   await ensureSchema();
   await pool.query("update purchase set status = 'refunded', updated_at = now() where payment_id = $1", [paymentId]);
+  purchasesChanged.emit();
 }
 
 /**

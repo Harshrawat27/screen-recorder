@@ -1,4 +1,5 @@
 import { Pool } from "pg";
+import { memo } from "@/lib/memo";
 import { isSealed, open, seal, sealingEnabled } from "@/lib/secret-box";
 
 // One pool per server instance (and one across hot reloads in development).
@@ -88,14 +89,18 @@ export async function saveWorkspace(w: Omit<Workspace, "id" | "created_at" | "ex
        updated_at = now()`,
     [crypto.randomUUID(), w.owner_id, w.cf_account_id, w.cf_account_name, w.space, w.worker_url, w.bucket, seal(w.upload_key), w.worker_version, sameKey],
   );
+  getWorkspaceBySpace.clear();
 }
 
-/** The workspace behind a share link (/v/<space>/<id>). */
-export async function getWorkspaceBySpace(space: string): Promise<Workspace | null> {
+/**
+ * The workspace behind a share link (/v/<space>/<id>). Asked on every share page, embed and view
+ * count, so it's kept in memory for a minute (lib/memo.ts); changes here clear it.
+ */
+export const getWorkspaceBySpace = memo(60_000, async (space: string): Promise<Workspace | null> => {
   await ensureSchema();
   const { rows } = await pool.query<Workspace>("select * from workspace where space = $1 limit 1", [space]);
   return readable(rows[0]);
-}
+});
 
 export async function markExtensionConnected(userId: string) {
   await ensureSchema();

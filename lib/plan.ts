@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { type Access, ownAccess } from "@/lib/billing";
 import { pool } from "@/lib/db";
+import { memo, purchasesChanged } from "@/lib/memo";
 import { getPerson } from "@/lib/team";
 
 // Free and paid plans.
@@ -68,11 +69,17 @@ export function featuresFor(access: Access): Features {
 
 const FREE: Access = { paid: false, purchase: null, free: false };
 
-/** The plan of whoever owns a workspace (connected its Cloudflare). Once per request. */
-export const ownerAccess = cache(async (ownerId: string): Promise<Access> => {
+/**
+ * The plan of whoever owns a workspace (connected its Cloudflare). Asked by every share page,
+ * embed and view count, so it's kept in memory for a minute (lib/memo.ts); a purchase or refund
+ * clears it (lib/billing.ts, lib/appsumo.ts).
+ */
+export const ownerAccessCache = memo(60_000, async (ownerId: string): Promise<Access> => {
   const owner = await getPerson(ownerId).catch(() => null);
   return owner ? ownAccess(owner) : FREE;
 });
+export const ownerAccess = cache((ownerId: string) => ownerAccessCache(ownerId));
+purchasesChanged.listeners.add(() => ownerAccessCache.clear());
 
 export const ownerFeatures = async (ownerId: string) => featuresFor(await ownerAccess(ownerId));
 
@@ -95,11 +102,11 @@ function ensureSettings() {
   });
 }
 
-export async function getHideBadge(ownerId: string): Promise<boolean> {
+export const getHideBadge = memo(60_000, async (ownerId: string): Promise<boolean> => {
   await ensureSettings();
   const { rows } = await pool.query<{ hide_badge: boolean }>("select hide_badge from share_setting where owner_id = $1", [ownerId]);
   return rows[0]?.hide_badge ?? false;
-}
+});
 
 export async function setHideBadge(ownerId: string, hide: boolean) {
   await ensureSettings();
@@ -108,6 +115,7 @@ export async function setHideBadge(ownerId: string, hide: boolean) {
      on conflict (owner_id) do update set hide_badge = excluded.hide_badge, updated_at = now()`,
     [ownerId, hide],
   );
+  getHideBadge.clear(ownerId);
 }
 
 /** Whether a share page shows "Recorded with Showthrough": always on free; paid owners choose. */

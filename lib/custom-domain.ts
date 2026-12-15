@@ -1,4 +1,5 @@
-import { type Workspace, ensureSchema, pool } from "@/lib/db";
+import { type Workspace, ensureSchema, getWorkspaceBySpace, pool } from "@/lib/db";
+import { memo } from "@/lib/memo";
 
 // Share links on a customer's own domain, e.g. https://videos.acme.com/<id>.
 //
@@ -123,6 +124,7 @@ export async function addDomain(ownerId: string, domain: string): Promise<{ erro
     "update workspace set custom_domain = $2, custom_domain_cf_id = $3, custom_domain_active = $4, updated_at = now() where owner_id = $1",
     [ownerId, domain, hostname.id, works(hostname)],
   );
+  forget();
   return { state: { domain, active: works(hostname) } };
 }
 
@@ -136,6 +138,7 @@ export async function refreshDomain(ownerId: string): Promise<DomainState> {
   const active = works(got.result);
   if (active !== r.custom_domain_active) {
     await pool.query("update workspace set custom_domain_active = $2, updated_at = now() where owner_id = $1", [ownerId, active]);
+    forget();
   }
   return { domain: r.custom_domain, active };
 }
@@ -147,11 +150,18 @@ export async function removeDomain(ownerId: string) {
     "update workspace set custom_domain = null, custom_domain_cf_id = null, custom_domain_active = false, updated_at = now() where owner_id = $1",
     [ownerId],
   );
+  forget();
 }
 
-/** The space a working custom domain belongs to (for the Worker), or null. */
-export async function spaceForDomain(domain: string): Promise<string | null> {
+/** The space a working custom domain belongs to (for the Worker), or null. Kept a minute. */
+export const spaceForDomain = memo(60_000, async (domain: string): Promise<string | null> => {
   await ensureDomains();
   const { rows } = await pool.query<{ space: string }>("select space from workspace where custom_domain = $1 and custom_domain_active", [domain]);
   return rows[0]?.space ?? null;
+});
+
+/** After a domain change: share pages pick it up straight away (on this server). */
+function forget() {
+  getWorkspaceBySpace.clear();
+  spaceForDomain.clear();
 }

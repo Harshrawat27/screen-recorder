@@ -23,6 +23,9 @@ export const auth = betterAuth({
   session: {
     expiresIn: 60 * 60 * 24 * 30, // 30 days
     updateAge: 60 * 60 * 24, // refresh the expiry at most once a day
+    // The signed-in check reads a signed cookie for 5 minutes instead of the database on every
+    // request (lets Neon scale to zero). Signing out on one device reaches others within 5 minutes.
+    cookieCache: { enabled: true, maxAge: 5 * 60 },
   },
   plugins: [nextCookies()], // must stay last
 });
