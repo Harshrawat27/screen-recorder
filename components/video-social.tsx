@@ -1182,7 +1182,9 @@ function EditableTitle({ id, title, onSaved, className = "" }: { id: string; tit
           if (e.key === "Enter") e.currentTarget.blur();
           if (e.key === "Escape") setEditing(false);
         }}
-        className={`-mx-2 w-full min-w-0 rounded-control bg-sunken px-2 py-0.5 outline-none ring-1 ring-line-strong ${className}`}
+        // As wide as the title (field-sizing in Chrome and Safari; `size` elsewhere), never wider than the bar.
+        size={Math.max(8, draft.length + 1)}
+        className={`-mx-2 field-sizing-content min-w-[8ch] max-w-full rounded-control bg-sunken px-2 py-0.5 outline-none ring-1 ring-line-strong ${className}`}
       />
     );
   }
