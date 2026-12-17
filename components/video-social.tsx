@@ -658,9 +658,15 @@ export function VideoSocial({
         <div className="flex items-center gap-4">
           <Logo />
           <span aria-hidden className="hidden h-6 w-px bg-line sm:block" />
-          <h1 className="hidden min-w-0 flex-1 truncate text-xl font-semibold tracking-[-0.01em] sm:block">
-            {meta.title || <span aria-hidden className="animate-pulse bg-sunken inline-block h-5 w-56 rounded align-middle" />}
-          </h1>
+          <div className="hidden min-w-0 flex-1 sm:block">
+            {owner && meta.title ? (
+              <EditableTitle id={id} title={meta.title} onSaved={(title) => setMeta((m) => ({ ...m, title }))} className="text-xl font-semibold tracking-[-0.01em]" />
+            ) : (
+              <h1 className="truncate text-xl font-semibold tracking-[-0.01em]">
+                {meta.title || <span aria-hidden className="animate-pulse bg-sunken inline-block h-5 w-56 rounded align-middle" />}
+              </h1>
+            )}
+          </div>
           <div className="ml-auto flex shrink-0 items-center gap-2">
             <ThemeToggle />
             <button type="button" onClick={copyLink} className={buttonClass("primary", "sm")}>
@@ -669,7 +675,15 @@ export function VideoSocial({
           </div>
         </div>
         {/* On phones the title gets its own line. */}
-        {meta.title && <h1 className="mt-3 text-lg font-semibold leading-snug sm:hidden">{meta.title}</h1>}
+        {meta.title && (
+          <div className="mt-3 sm:hidden">
+            {owner ? (
+              <EditableTitle id={id} title={meta.title} onSaved={(title) => setMeta((m) => ({ ...m, title }))} className="text-lg font-semibold leading-snug" />
+            ) : (
+              <h1 className="text-lg font-semibold leading-snug">{meta.title}</h1>
+            )}
+          </div>
+        )}
         <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 sm:mt-3">
           {statsLine}
           <div className="flex flex-wrap items-center gap-2">
@@ -1113,5 +1127,87 @@ export function VideoSocial({
         </DialogContent>
       </Dialog>
     </VideoDownloads>
+  );
+}
+
+/**
+ * The title, renamable by whoever recorded the video (or the admin): the pencil, or a double
+ * click, turns it into a text box. Enter or clicking away saves, Escape cancels. Saved through
+ * /api/videos/<id>, which also updates the library and the link previews.
+ */
+function EditableTitle({ id, title, onSaved, className = "" }: { id: string; title: string; onSaved: (title: string) => void; className?: string }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(title);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const start = () => {
+    setDraft(title);
+    setError("");
+    setEditing(true);
+  };
+
+  async function save() {
+    const next = draft.replace(/\s+/g, " ").trim().slice(0, 120);
+    if (!next || next === title) return setEditing(false);
+    setSaving(true);
+    setEditing(false);
+    onSaved(next);
+    try {
+      const res = await fetch(`/api/videos/${id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ title: next }),
+      });
+      if (!res.ok) throw new Error();
+    } catch {
+      onSaved(title);
+      setError("Couldn’t rename it. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (editing) {
+    return (
+      <input
+        autoFocus
+        value={draft}
+        maxLength={120}
+        aria-label="Video title"
+        onFocus={(e) => e.currentTarget.select()}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={save}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur();
+          if (e.key === "Escape") setEditing(false);
+        }}
+        className={`-mx-2 w-full min-w-0 rounded-control bg-sunken px-2 py-0.5 outline-none ring-1 ring-line-strong ${className}`}
+      />
+    );
+  }
+  return (
+    <div className="group flex min-w-0 items-center gap-1.5">
+      <h1 onDoubleClick={start} title="Double-click to rename" className={`min-w-0 cursor-text truncate ${saving ? "opacity-60" : ""} ${className}`}>
+        {title}
+      </h1>
+      <button
+        type="button"
+        onClick={start}
+        aria-label="Rename video"
+        title="Rename"
+        className="grid size-7 shrink-0 place-items-center rounded-control text-muted transition-colors hover:bg-sunken hover:text-text"
+      >
+        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3z" />
+          <path d="M14 8l2 2" />
+        </svg>
+      </button>
+      {error && (
+        <span role="alert" className="shrink-0 text-xs text-danger">
+          {error}
+        </span>
+      )}
+    </div>
   );
 }
