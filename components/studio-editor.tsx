@@ -2480,13 +2480,23 @@ export function StudioEditor({
                     onChange={(shadow) => change((e) => ({ ...e, camera: { ...e.camera, shadow } }))}
                   />
                 </Group>
-                <Group title="Border">
-                  <Toggle
-                    label="Show a border"
-                    on={Boolean(edits.camera.border?.on)}
-                    onChange={(on) => change((e) => ({ ...e, camera: { ...e.camera, border: { width: 4, color: "#ffffff", ...e.camera.border, on } } }))}
+                <Group title="Frame">
+                  <Segmented
+                    label="Frame"
+                    value={edits.camera.glass ? "glass" : edits.camera.border?.on ? "solid" : "none"}
+                    options={[
+                      { value: "none", label: "None" },
+                      { value: "glass", label: "Glass" },
+                      { value: "solid", label: "Solid" },
+                    ]}
+                    onChange={(frame) =>
+                      change((e) => ({
+                        ...e,
+                        camera: { ...e.camera, glass: frame === "glass", border: { width: 4, color: "#ffffff", ...e.camera.border, on: frame === "solid" } },
+                      }))
+                    }
                   />
-                  {edits.camera.border?.on && (
+                  {!edits.camera.glass && edits.camera.border?.on && (
                     <>
                       <Slider
                         label="Width"

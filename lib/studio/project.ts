@@ -150,6 +150,8 @@ export type Edits = {
     shape: CameraShape;
     /** Off unless turned on. */
     border?: { on: boolean; width: number; color: string };
+    /** A frosted-glass rim around the camera (blurs what's behind). Off unless turned on. */
+    glass?: boolean;
     shadow?: "none" | "soft" | "deep";
     /** Gets a bit smaller while the screen is zoomed in. On unless turned off. */
     shrinkOnZoom?: boolean;

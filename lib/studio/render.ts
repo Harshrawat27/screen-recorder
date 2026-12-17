@@ -558,11 +558,69 @@ function cameraPath(ctx: Ctx, d: CamBox, smooth: boolean) {
   ctx.closePath();
 }
 
+let glassScratch: OffscreenCanvas | HTMLCanvasElement | null = null;
+
+/** A copy of what's already drawn under the box (plus `pad` around it), to blur for the glass rim. */
+function snapshot(ctx: Ctx, x: number, y: number, w: number, h: number) {
+  const cw = Math.max(1, Math.ceil(w));
+  const ch = Math.max(1, Math.ceil(h));
+  if (!glassScratch || glassScratch.width < cw || glassScratch.height < ch) {
+    glassScratch = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(cw, ch) : Object.assign(document.createElement("canvas"), { width: cw, height: ch });
+  }
+  const g = glassScratch.getContext("2d") as Ctx | null;
+  if (!g) return null;
+  g.clearRect(0, 0, glassScratch.width, glassScratch.height);
+  g.drawImage(ctx.canvas, x, y, w, h, 0, 0, w, h);
+  return glassScratch;
+}
+
+/** The frosted rim: the blurred picture behind, a white wash, and light catching the top edge. */
+type Behind = { image: OffscreenCanvas | HTMLCanvasElement; x: number; y: number; w: number; h: number; blur: number } | null;
+
+/** Grabs what's under the box (before the shadow is drawn there) for the glass to blur. */
+function grabBehind(ctx: Ctx, d: CamBox, unit: number): Behind {
+  const blur = Math.max(6, 18 * unit);
+  const pad = blur * 2;
+  const x = Math.max(0, Math.floor(d.x - pad));
+  const y = Math.max(0, Math.floor(d.y - pad));
+  const w = Math.min(ctx.canvas.width, Math.ceil(d.x + d.w + pad)) - x;
+  const h = Math.min(ctx.canvas.height, Math.ceil(d.y + d.h + pad)) - y;
+  const image = w > 0 && h > 0 ? snapshot(ctx, x, y, w, h) : null;
+  return image ? { image, x, y, w, h, blur } : null;
+}
+
+function drawGlassRim(ctx: Ctx, d: CamBox, smooth: boolean, unit: number, behind: Behind) {
+  ctx.save();
+  cameraPath(ctx, d, smooth);
+  ctx.clip();
+  if (behind) {
+    ctx.filter = `blur(${behind.blur}px) saturate(1.4)`;
+    ctx.drawImage(behind.image, 0, 0, behind.w, behind.h, behind.x, behind.y, behind.w, behind.h);
+    ctx.filter = "none";
+  }
+  ctx.fillStyle = "rgba(255,255,255,0.26)";
+  ctx.fillRect(d.x, d.y, d.w, d.h);
+  const shine = ctx.createLinearGradient(0, d.y, 0, d.y + d.h);
+  shine.addColorStop(0, "rgba(255,255,255,0.34)");
+  shine.addColorStop(0.45, "rgba(255,255,255,0.04)");
+  shine.addColorStop(1, "rgba(255,255,255,0.12)");
+  ctx.fillStyle = shine;
+  ctx.fillRect(d.x, d.y, d.w, d.h);
+  ctx.restore();
+  // A thin bright edge on the outside.
+  cameraPath(ctx, d, smooth);
+  ctx.lineWidth = Math.max(1, 1.5 * unit);
+  ctx.strokeStyle = "rgba(255,255,255,0.55)";
+  ctx.stroke();
+}
+
 function drawCamera(ctx: Ctx, d: CamBox, edits: Edits, frame: Frame, unit: number) {
   const smooth = edits.camera.shape === "squircle";
   const shadow = edits.camera.shadow ?? "soft";
+  const glass = Boolean(edits.camera.glass) && !d.fixed && d.w < ctx.canvas.width * 0.95;
   ctx.save();
   ctx.globalAlpha = d.alpha;
+  const behind = glass ? grabBehind(ctx, d, unit) : null;
   if (shadow !== "none") {
     ctx.save();
     ctx.shadowColor = shadow === "deep" ? "rgba(0,0,0,0.55)" : "rgba(0,0,0,0.3)";
@@ -573,19 +631,33 @@ function drawCamera(ctx: Ctx, d: CamBox, edits: Edits, frame: Frame, unit: numbe
     ctx.fill();
     ctx.restore();
   }
+  // With glass, the rim takes the outside of the box and the camera sits inside it.
+  let cam = d;
+  if (glass) {
+    drawGlassRim(ctx, d, smooth, unit, behind);
+    const rim = Math.max(3 * unit, Math.min(d.w, d.h) * 0.05);
+    cam = { ...d, x: d.x + rim, y: d.y + rim, w: d.w - rim * 2, h: d.h - rim * 2, r: Math.max(0, d.r - rim) };
+  }
   ctx.save();
-  cameraPath(ctx, d, smooth);
+  cameraPath(ctx, cam, smooth);
   ctx.clip();
   // Filled (cropped from the middle) and mirrored, like the camera preview while recording.
-  const scale = Math.max(d.w / frame.cameraW, d.h / frame.cameraH);
+  const scale = Math.max(cam.w / frame.cameraW, cam.h / frame.cameraH);
   const dw = frame.cameraW * scale;
   const dh = frame.cameraH * scale;
-  ctx.translate(d.x + d.w, d.y);
+  ctx.translate(cam.x + cam.w, cam.y);
   ctx.scale(-1, 1);
-  ctx.drawImage(frame.camera!, (d.w - dw) / 2, (d.h - dh) / 2, dw, dh);
+  ctx.drawImage(frame.camera!, (cam.w - dw) / 2, (cam.h - dh) / 2, dw, dh);
   ctx.restore();
+  if (glass) {
+    // A soft dark line where glass meets the picture, so the camera looks set into it.
+    cameraPath(ctx, cam, smooth);
+    ctx.lineWidth = Math.max(1, unit);
+    ctx.strokeStyle = "rgba(0,0,0,0.14)";
+    ctx.stroke();
+  }
   const border = edits.camera.border;
-  if (border?.on && border.width > 0) {
+  if (!glass && border?.on && border.width > 0) {
     cameraPath(ctx, d, smooth);
     ctx.lineWidth = border.width * unit;
     ctx.strokeStyle = border.color || "#ffffff";
