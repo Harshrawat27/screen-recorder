@@ -261,14 +261,15 @@ export type VideoSummary = {
   reactions?: number;
 };
 
-export async function listVideos(workerUrl: string, uploadKey: string): Promise<{ videos: VideoSummary[]; reachable: boolean }> {
+export async function listVideos(workerUrl: string, uploadKey: string): Promise<{ videos: VideoSummary[]; reachable: boolean; keyRejected?: boolean }> {
   try {
     const res = await fetch(`${workerUrl}/api/videos`, {
       headers: { authorization: `Bearer ${uploadKey}` },
       cache: "no-store",
       signal: AbortSignal.timeout(6000),
     });
-    if (!res.ok) return { videos: [], reachable: false };
+    // 401: the Worker is up but holds a different upload key (connected again from another account).
+    if (!res.ok) return { videos: [], reachable: false, keyRejected: res.status === 401 };
     const data = (await res.json()) as { videos: VideoSummary[] };
     // Leftover connection-check files (videos/stcheck…/) are not recordings.
     return { videos: (data.videos ?? []).filter((v) => !v.id.startsWith("stcheck")), reachable: true };

@@ -88,6 +88,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const videos = workspace ? videosBy(library.videos, workspace, user.id, user.id) : [];
 
   const connected = Boolean(workspace);
+  // Connected here, but the Worker no longer accepts our key: needs connecting again.
+  const keyRejected = connected && "keyRejected" in library && Boolean(library.keyRejected);
   const extension = team.extensionConnected;
   const recorded = videos.length > 0;
   const setupDone = connected && extension && recorded;
@@ -179,15 +181,17 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
             <ol className="mt-6 divide-y divide-line">
               <Step
                 n={1}
-                done={connected}
+                done={connected && !keyRejected}
                 title="Connect your Cloudflare"
                 body={
-                  connected
-                    ? `Connected${workspace?.cf_account_name ? ` to ${workspace.cf_account_name}` : ""}. Your videos are stored there.`
-                    : "Just one click: press Allow on Cloudflare and we handle the rest, setting up private storage for your videos in your own account. About 30 seconds."
+                  keyRejected
+                    ? "Your Cloudflare no longer accepts this connection. Connect it again."
+                    : connected
+                      ? `Connected${workspace?.cf_account_name ? ` to ${workspace.cf_account_name}` : ""}. Your videos are stored there.`
+                      : "Just one click: press Allow on Cloudflare and we handle the rest, setting up private storage for your videos in your own account. About 30 seconds."
                 }
               >
-                {connected ? <Pill>Done</Pill> : <ConnectCloudflareButton />}
+                {keyRejected ? <ConnectCloudflareButton label="Connect again" /> : connected ? <Pill>Done</Pill> : <ConnectCloudflareButton />}
               </Step>
               <Step n={2} done={extension} title="Connect the Chrome extension" body={extensionBody}>
                 {extension ? (
@@ -208,7 +212,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           </section>
         )}
 
-        {workspace && !library.reachable && (
+        {workspace && !library.reachable && !keyRejected && (
           <p role="alert" className="mt-8 max-w-3xl rounded-control bg-brand-soft px-4 py-3 text-sm text-brand-ink">
             We couldn&rsquo;t reach your video backend just now. If you connected Cloudflare a moment ago, give it a minute and refresh.
           </p>

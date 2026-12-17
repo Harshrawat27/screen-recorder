@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckIcon, buttonClass } from "@/components/ui";
+import { ConnectCloudflareButton } from "@/components/connect-cloudflare";
 
 // Checks the user's own video backend from *this* browser, the same path the
 // extension uploads through: reach the workers.dev address, upload a chunk,
@@ -9,7 +10,7 @@ import { CheckIcon, buttonClass } from "@/components/ui";
 // Test files live under videos/stcheck…/ and are hidden from the library.
 
 type State = "waiting" | "running" | "ok" | "fail";
-type Row = { state: State; detail: string };
+type Row = { state: State; detail: string; reconnect?: boolean };
 type Steps = { address: Row; upload: Row; playback: Row };
 
 type Stress = {
@@ -119,7 +120,7 @@ export function ConnectionCheck({
       version = JSON.parse(new TextDecoder().decode(health.body)).version;
     } catch {}
     if (!health.ok) {
-      set("address", { state: "fail", detail: explain(health.status, "Your video backend") });
+      set("address", { state: "fail", detail: explain(health.status, "Your video backend"), reconnect: health.status === 404 });
       skip("upload", "playback");
       setRunning(false);
       setCheckedAt(Date.now());
@@ -137,7 +138,7 @@ export function ConnectionCheck({
       body: payload,
     });
     if (!put.ok) {
-      set("upload", { state: "fail", detail: explain(put.status, "The upload") });
+      set("upload", { state: "fail", detail: explain(put.status, "The upload"), reconnect: put.status === 401 || put.status === 404 });
       skip("playback");
       setRunning(false);
       setCheckedAt(Date.now());
@@ -203,6 +204,7 @@ export function ConnectionCheck({
   ];
   const allOk = rows.every((r) => steps[r.key].state === "ok");
   const anyFail = rows.some((r) => steps[r.key].state === "fail");
+  const needsReconnect = !running && rows.some((r) => steps[r.key].reconnect);
   const host = workerUrl.replace(/^https?:\/\//, "");
 
   const avg = stress.times.length ? stress.times.reduce((a, b) => a + b, 0) / stress.times.length : 0;
@@ -233,9 +235,12 @@ export function ConnectionCheck({
             Tested from this browser against <span className="font-mono text-[13px] text-text">{host}</span>
           </p>
         </div>
-        <button type="button" onClick={run} disabled={running || stress.state === "running"} className={buttonClass("secondary", "sm")}>
-          {running ? "Checking…" : "Check again"}
-        </button>
+        <div className="flex items-center gap-2">
+          {needsReconnect && <ConnectCloudflareButton label="Connect again" />}
+          <button type="button" onClick={run} disabled={running || stress.state === "running"} className={buttonClass("secondary", "sm")}>
+            {running ? "Checking…" : "Check again"}
+          </button>
+        </div>
       </div>
 
       <ol className="mt-6 space-y-4">
