@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getWorkspaceBySpace } from "@/lib/db";
-import { ownerFeatures } from "@/lib/plan";
+import { AI_PAUSED, ownerFeatures } from "@/lib/plan";
 
 // Asked by a user's own Worker before it writes captions, titles and summaries with Workers AI:
 // is that part of the account owner's plan? The question is signed with the Worker's key, which
@@ -13,6 +13,9 @@ const SPACE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const MAX_AGE_MS = 5 * 60 * 1000;
 
 export async function GET(request: Request) {
+  // Paused for everyone (lib/plan.ts): answer at once, before any database lookup, so a slow
+  // first query can never time out the Worker's question (it treats a timeout as "allowed").
+  if (AI_PAUSED) return NextResponse.json({ allowed: false });
   const url = new URL(request.url);
   const space = url.searchParams.get("space") ?? "";
   const ts = Number(url.searchParams.get("ts"));
