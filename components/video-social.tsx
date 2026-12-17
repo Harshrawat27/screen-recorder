@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { GoogleSignInButton } from "@/components/auth-buttons";
+import { EmailSignIn, GoogleSignInButton, OrDivider } from "@/components/auth-buttons";
 import { Logo } from "@/components/header";
 import { Player } from "@/components/player";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -152,6 +152,7 @@ export function VideoSocial({
   aiOn = false,
   owner = false,
   signInUrl = null,
+  emailSignIn = false,
 }: {
   space: string;
   id: string;
@@ -178,6 +179,8 @@ export function VideoSocial({
   owner?: boolean;
   /** Opened on the sender's own domain: signing in happens on showthrough.com, at this address. */
   signInUrl?: string | null;
+  /** Email sign-in is set up on the server (lib/email.ts). */
+  emailSignIn?: boolean;
 }) {
   const api = `/api/v/${space}/${id}/social`;
   const cta = useCta(space, id);
@@ -1118,7 +1121,15 @@ export function VideoSocial({
                 Continue on Showthrough
               </a>
             ) : (
-              <GoogleSignInButton callbackURL={`/v/${space}/${id}`} />
+              <>
+                <GoogleSignInButton callbackURL={`/v/${space}/${id}`} />
+                {emailSignIn && (
+                  <>
+                    <OrDivider />
+                    <EmailSignIn callbackURL={`/v/${space}/${id}`} />
+                  </>
+                )}
+              </>
             )}
           </div>
           <p className="mt-4 text-center text-xs text-faint">

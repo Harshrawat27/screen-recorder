@@ -3,7 +3,7 @@ import { MEDIA_URL } from "@/lib/config";
 import { shareBase } from "@/lib/custom-domain";
 import { type Workspace, getWorkspace, pool } from "@/lib/db";
 import { open, seal } from "@/lib/secret-box";
-import { firstName, getMemberships, getPerson, listMembers, memberKey } from "@/lib/team";
+import { getMemberships, getPerson, getTeamName, listMembers, memberKey, teamLabel } from "@/lib/team";
 
 // Connecting the Mac app. The browser page (signed in) collects every place this person can
 // record into, stores it under a one-time code for a few minutes, and opens
@@ -63,7 +63,7 @@ export async function macAccounts(user: { id: string; email: string }, origin: s
   for (const membership of await getMemberships(user.id)) {
     const [ws, owner] = await Promise.all([getWorkspace(membership.owner_id), getPerson(membership.owner_id)]);
     if (!ws) continue;
-    const name = owner ? `${firstName(owner)}'s team` : "Your team";
+    const name = owner ? teamLabel(owner, await getTeamName(membership.owner_id).catch(() => null)) : "Your team";
     // The same member key the extension uses, so connecting the Mac doesn't log the extension out.
     const key = await memberKey(ws, user.id).catch(() => null);
     if (key) accounts.push(account(user, ws, key, membership.owner_id, name, origin));

@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import { GoogleSignInButton } from "@/components/auth-buttons";
+import { EmailSignIn, GoogleSignInButton, OrDivider } from "@/components/auth-buttons";
 import { Logo } from "@/components/header";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { buttonClass } from "@/components/ui";
 import { getAccess } from "@/lib/billing";
 import { getSession } from "@/lib/session";
+import { emailConfigured } from "@/lib/email";
 
 export const metadata: Metadata = { title: "Redeem your AppSumo code", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -44,6 +45,12 @@ export default async function AppsumoPage({ searchParams }: PageProps<"/appsumo"
               </p>
               <div className="mt-8">
                 <GoogleSignInButton callbackURL={next} />
+                {emailConfigured() && (
+                  <>
+                    <OrDivider />
+                    <EmailSignIn callbackURL={next} />
+                  </>
+                )}
               </div>
             </>
           ) : (

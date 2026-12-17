@@ -83,7 +83,7 @@ export function TeamInvites({ initial }: { initial: PendingInvite[] }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [invites, setInvites] = useState(initial);
-  const [fresh, setFresh] = useState<PendingInvite | null>(null);
+  const [fresh, setFresh] = useState<(PendingInvite & { emailed?: boolean }) | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -93,9 +93,9 @@ export function TeamInvites({ initial }: { initial: PendingInvite[] }) {
     setBusy(true);
     setError("");
     try {
-      const { invite } = (await call("/api/team/invites", "POST", { email })) as unknown as { invite: PendingInvite };
+      const { invite, emailed } = (await call("/api/team/invites", "POST", { email })) as unknown as { invite: PendingInvite; emailed?: boolean };
       setInvites((list) => [invite, ...list.filter((i) => i.token !== invite.token)]);
-      setFresh(invite);
+      setFresh({ ...invite, emailed });
       setEmail("");
       router.refresh();
     } catch (err) {
@@ -137,7 +137,7 @@ export function TeamInvites({ initial }: { initial: PendingInvite[] }) {
       )}
       {fresh && (
         <div className="mt-4 rounded-card border border-line bg-sunken p-4">
-          <p className="text-sm font-semibold">Send this link to {fresh.email}</p>
+          <p className="text-sm font-semibold">{fresh.emailed ? `We emailed ${fresh.email} this link` : `Send this link to ${fresh.email}`}</p>
           <div className="mt-2 flex items-center gap-2">
             <code className="min-w-0 flex-1 truncate rounded-control bg-canvas px-3 py-2 text-[13px]">{fresh.link}</code>
             <CopyButton text={fresh.link} />

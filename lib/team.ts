@@ -45,6 +45,12 @@ create table if not exists team_invite (
   accepted_by text
 );
 create index if not exists team_invite_owner on team_invite (owner_id);
+-- The team's own name ("Acme Inc."), set by the admin. Empty: "Harsh's team".
+create table if not exists team_setting (
+  owner_id text primary key references "user"(id) on delete cascade,
+  name text,
+  updated_at timestamptz not null default now()
+);
 `;
 
 function ensureSchema() {
@@ -143,9 +149,10 @@ export type TeamChoice = { ownerId: string; label: string; personal: boolean };
 export async function teamChoices(user: { id: string; name: string; email: string }, ownPaid: boolean): Promise<TeamChoice[]> {
   const [own, memberships, ownMembers] = await Promise.all([getWorkspace(user.id), getMemberships(user.id), listMembers(user.id)]);
   const admins = await people(memberships.map((m) => m.owner_id));
-  const teams = memberships.flatMap((m) => {
+  const names = await Promise.all(memberships.map((m) => getTeamName(m.owner_id).catch(() => null)));
+  const teams = memberships.flatMap((m, i) => {
     const admin = admins.get(m.owner_id);
-    return admin ? [{ ownerId: m.owner_id, label: `${firstName(admin)}'s team`, personal: false }] : [];
+    return admin ? [{ ownerId: m.owner_id, label: teamLabel(admin, names[i]), personal: false }] : [];
   });
   // Their own: "Your team" once they've invited people, otherwise "Personal".
   const personal = { ownerId: user.id, label: ownMembers.length ? "Your team" : "Personal", personal: true };
@@ -181,6 +188,28 @@ export async function getTeamContext(user: { id: string; name: string; email: st
 
 /** First name for "Ask Harsh to update". */
 export const firstName = (person: Person) => person.name.trim().split(/\s+/)[0] || person.email.split("@")[0] || "your admin";
+
+export const TEAM_NAME_MAX = 60;
+
+/** The name the admin gave their team, or null. Kept a minute (invites, switchers). */
+export const getTeamName = memo(60_000, async (ownerId: string): Promise<string | null> => {
+  await ensureSchema();
+  const { rows } = await pool.query<{ name: string | null }>("select name from team_setting where owner_id = $1", [ownerId]);
+  return rows[0]?.name?.trim() || null;
+});
+
+export async function setTeamName(ownerId: string, name: string | null) {
+  await ensureSchema();
+  await pool.query(
+    `insert into team_setting (owner_id, name) values ($1, $2)
+     on conflict (owner_id) do update set name = excluded.name, updated_at = now()`,
+    [ownerId, name],
+  );
+  getTeamName.clear(ownerId);
+}
+
+/** How a team is called: its own name, or "Harsh's team". */
+export const teamLabel = (owner: Person, name: string | null) => name || `${firstName(owner)}'s team`;
 
 // ---- The team ---------------------------------------------------------------------------------
 

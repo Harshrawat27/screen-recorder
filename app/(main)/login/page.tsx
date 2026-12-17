@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { GoogleSignInButton } from "@/components/auth-buttons";
+import { EmailSignIn, GoogleSignInButton, OrDivider } from "@/components/auth-buttons";
 import { Logo } from "@/components/header";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getSession } from "@/lib/session";
+import { emailConfigured } from "@/lib/email";
 
 export const metadata: Metadata = { title: "Sign in", robots: { index: false } };
 
@@ -32,8 +33,10 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           <h1 className="text-[28px] font-bold tracking-[-0.02em]">{buying ? "Sign in to continue" : "Sign in to Showthrough"}</h1>
           <p className="mt-2 text-muted">
             {buying
-              ? "Your purchase is tied to your account. Sign in with Google and we'll take you straight to checkout."
-              : "Use your Google account. New here? This creates your account."}
+              ? "Your purchase is tied to your account. Sign in and we'll take you straight to checkout."
+              : emailConfigured()
+                ? "Use Google or your email. New here? This creates your account."
+                : "Use your Google account. New here? This creates your account."}
           </p>
           {error && (
             <p role="alert" className="mt-6 rounded-control bg-brand-soft px-4 py-3 text-sm text-brand-ink">
@@ -42,6 +45,13 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           )}
           <div className="mt-8">
             <GoogleSignInButton callbackURL={next} />
+            {/* Email sign-in turns on by itself once email sending is set up (RESEND_API_KEY). */}
+            {emailConfigured() && (
+              <>
+                <OrDivider />
+                <EmailSignIn callbackURL={next} />
+              </>
+            )}
           </div>
           <p className="mt-8 text-xs leading-relaxed text-faint">
             By continuing you agree to our{" "}

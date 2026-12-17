@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { requestOrigin } from "@/lib/origin";
 import { getSession } from "@/lib/session";
-import { createInvite, revokeInvite, teamsEnabled } from "@/lib/team";
+import { createInvite, getPerson, getTeamName, revokeInvite, teamLabel, teamsEnabled } from "@/lib/team";
+import { emailConfigured, layout, sendEmail } from "@/lib/email";
 import { getWorkspace } from "@/lib/db";
 import { lockOf, ownerAccess } from "@/lib/plan";
 import { planRequired, upgradeRequired } from "@/lib/plan-response";
@@ -33,7 +34,31 @@ export async function POST(request: Request) {
   if (result === "self") return NextResponse.json({ error: "That's your own email." }, { status: 400 });
   if (result === "already_member") return NextResponse.json({ error: "They're already on your team." }, { status: 409 });
   const origin = await requestOrigin();
-  return NextResponse.json({ invite: { ...result, link: `${origin}/join/${result.token}` } });
+  const link = `${origin}/join/${result.token}`;
+  // Emailed too, when email is set up (the admin can still copy the link and send it).
+  let emailed = false;
+  if (emailConfigured()) {
+    try {
+      const admin = await getPerson(me.userId);
+      if (admin) {
+        const team = teamLabel(admin, await getTeamName(me.userId).catch(() => null));
+        const { html, text } = layout({
+          heading: `Join ${team} on Showthrough`,
+          lines: [
+            `${admin.name} (${admin.email}) invited you to record into the team's shared library.`,
+            `Sign in with ${result.email} to join. Nothing to pay: the team's license covers you.`,
+          ],
+          button: { label: "Join the team", url: link },
+          footer: "Not expecting this? You can ignore this email.",
+        });
+        await sendEmail({ to: result.email, subject: `${admin.name} invited you to ${team} on Showthrough`, html, text, replyTo: admin.email });
+        emailed = true;
+      }
+    } catch (err) {
+      console.error("Could not email the invite", err);
+    }
+  }
+  return NextResponse.json({ invite: { ...result, link }, emailed });
 }
 
 export async function DELETE(request: Request) {

@@ -4,7 +4,7 @@ import { ExtensionHandoff } from "@/components/extension-handoff";
 import { Logo } from "@/components/header";
 import { buttonClass } from "@/components/ui";
 import { MEDIA_URL } from "@/lib/config";
-import { firstName, getMemberships, getTeamContext, listMembers, memberKey } from "@/lib/team";
+import { getMemberships, getTeamContext, getTeamName, listMembers, memberKey, teamLabel } from "@/lib/team";
 import { getWorkspace } from "@/lib/db";
 import { shareBase } from "@/lib/custom-domain";
 import { requestOrigin } from "@/lib/origin";
@@ -66,7 +66,7 @@ export default async function ExtensionConnectPage({ searchParams }: { searchPar
                 uploadKey,
                 // Which team this connection records into, for the extension's "Save to" picker.
                 ownerId: team.ownerId,
-                teamName: team.role === "member" ? `${firstName(team.owner)}'s team` : (await listMembers(user.id)).length ? "Your team" : "Personal",
+                teamName: team.role === "member" ? teamLabel(team.owner, await getTeamName(team.ownerId).catch(() => null)) : (await listMembers(user.id)).length ? "Your team" : "Personal",
                 mediaBase: `${MEDIA_URL}/${workspace.space}`,
                 playerBase: shareBase(workspace, origin),
                 teams,

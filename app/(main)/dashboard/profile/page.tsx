@@ -9,6 +9,8 @@ import { pages } from "@/lib/dashboard-pages";
 import { firstName, getTeamContext } from "@/lib/team";
 import { requireSession } from "@/lib/session";
 import { BadgeSetting } from "@/components/badge-setting";
+import { AccountSettings } from "@/components/account-settings";
+import { emailConfigured } from "@/lib/email";
 import { getHideBadge, lockOf, ownerAccess } from "@/lib/plan";
 import { DomainSetting } from "@/components/domain-setting";
 import { DOMAIN_TARGET, getDomain } from "@/lib/custom-domain";
@@ -30,7 +32,12 @@ export default async function ProfilePage() {
   const team = await getTeamContext(user);
   const member = team.role === "member";
   const workspace = team.workspace;
-  const header = <PageHeader title={pages.profile.title} description={pages.profile.description} />;
+  const header = (
+    <>
+      <PageHeader title={pages.profile.title} description={pages.profile.description} />
+      <AccountSettings name={user.name} email={user.email} canChangeEmail={emailConfigured()} />
+    </>
+  );
   // Only the admin owns the Cloudflare connection.
   const disconnect = workspace && !member && <DisconnectCloudflare accountName={workspace.cf_account_name} email={user.email} space={workspace.space} />;
 

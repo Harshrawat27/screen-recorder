@@ -5,7 +5,7 @@ import { Logo } from "@/components/header";
 import { JoinTeamButton, SwitchAccountButton } from "@/components/team-ui";
 import { buttonClass } from "@/components/ui";
 import { getSession } from "@/lib/session";
-import { firstName, getInvite, getMembership } from "@/lib/team";
+import { getInvite, getMembership, getTeamName, teamLabel } from "@/lib/team";
 
 export const metadata: Metadata = { title: "Join a team", robots: { index: false } };
 
@@ -16,6 +16,8 @@ export default async function JoinPage({ params }: { params: Promise<{ token: st
   if (!session) redirect(`/login?next=${encodeURIComponent(`/join/${token}`)}`);
   const invite = await getInvite(token);
   const alreadyIn = Boolean(invite && (await getMembership(session.user.id, invite.owner.id)));
+  // "Acme Inc." when the admin named their team, otherwise "Harsh's team".
+  const label = invite ? teamLabel(invite.owner, await getTeamName(invite.owner.id).catch(() => null)) : "";
   const back = `/join/${token}`;
 
   let body: React.ReactNode;
@@ -32,7 +34,7 @@ export default async function JoinPage({ params }: { params: Promise<{ token: st
   } else if (alreadyIn) {
     body = (
       <>
-        <h1 className="text-[28px] font-bold tracking-[-0.02em]">You&rsquo;re on {firstName(invite.owner)}&rsquo;s team</h1>
+        <h1 className="text-[28px] font-bold tracking-[-0.02em]">You&rsquo;re on {label}</h1>
         <p className="mt-2 text-muted">You already joined. Your recordings go to the team&rsquo;s library.</p>
         <Link href="/dashboard" className={buttonClass("primary", "md", "mt-8")}>
           Go to dashboard
@@ -44,9 +46,10 @@ export default async function JoinPage({ params }: { params: Promise<{ token: st
     body = (
       <>
         <p className="text-sm font-semibold text-muted">Team invite</p>
-        <h1 className="mt-2 text-[28px] font-bold leading-tight tracking-[-0.02em]">
-          Join {invite.owner.name}&rsquo;s team on Showthrough
-        </h1>
+        <h1 className="mt-2 text-[28px] font-bold leading-tight tracking-[-0.02em]">Join {label} on Showthrough</h1>
+        <p className="mt-2 text-sm text-muted">
+          Invited by {invite.owner.name} ({invite.owner.email})
+        </p>
         <p className="mt-3 text-muted">
           You&rsquo;ll record with your own account, and your videos are saved in the team&rsquo;s storage. Nothing to pay: the team&rsquo;s
           license covers you. Already on other teams, or have your own library? Keep them: you switch between them in the dashboard.

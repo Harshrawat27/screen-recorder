@@ -11,7 +11,8 @@ import { lockOf, ownerAccess } from "@/lib/plan";
 import { syncPayment } from "@/lib/billing";
 import { LockedFeature } from "@/components/locked-feature";
 import { canSee, recorderOf } from "@/lib/team-access";
-import { type Person, firstName, getTeamContext, listInvites, listMembers, teamPeople, teamsEnabled } from "@/lib/team";
+import { type Person, firstName, getTeamContext, getTeamName, listInvites, listMembers, teamLabel, teamPeople, teamsEnabled } from "@/lib/team";
+import { TeamNameSetting } from "@/components/team-name";
 
 export const metadata: Metadata = { title: pages.team.title, robots: { index: false } };
 
@@ -69,10 +70,11 @@ export default async function TeamPage({ searchParams }: PageProps<"/dashboard/t
   const team = await getTeamContext(user);
   const member = team.role === "member";
   const ws = team.workspace;
+  const teamName = await getTeamName(team.ownerId).catch(() => null);
   const header = (
     <PageHeader
       title={member ? "Team" : pages.team.title}
-      description={member ? `You're on ${firstName(team.owner)}'s team.` : pages.team.description}
+      description={member ? `You're on ${teamLabel(team.owner, teamName)}.` : pages.team.description}
     />
   );
   const frame = (body: React.ReactNode) => (
@@ -139,6 +141,7 @@ export default async function TeamPage({ searchParams }: PageProps<"/dashboard/t
 
   return frame(
     <>
+      {!member && <TeamNameSetting initial={teamName} fallback={teamLabel(team.owner, null)} />}
       {!member && <TeamInvites initial={invites.map((i) => ({ token: i.token, email: i.email, link: `${origin}/join/${i.token}` }))} />}
 
       <section className="mt-8 max-w-3xl rounded-panel border border-line bg-surface p-6 sm:p-8">
