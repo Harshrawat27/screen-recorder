@@ -361,7 +361,7 @@ function BackgroundPicker({ value, onChange }: { value: Edits["background"]; onC
 /** A small picture of a camera layout: the frame, the screen in it, and where the camera goes. */
 function LayoutThumb({ layout, shape, ratio }: { layout: CameraLayout; shape: string; ratio: number }) {
   const large = layout.endsWith("-lg");
-  const cam = shape === "circle" ? { w: large ? 38 : 22, h: large ? 38 : 22 } : { w: large ? 46 : 28, h: large ? 34 : 21 };
+  const cam = shape === "circle" || shape === "squircle" ? { w: large ? 38 : 22, h: large ? 38 : 22 } : { w: large ? 46 : 28, h: large ? 34 : 21 };
   const radius = shape === "circle" ? "9999px" : shape === "square" ? "2px" : shape === "squircle" ? "30%" : "18%";
   const pos = layout.slice(0, 2);
   if (isSplit(layout)) {

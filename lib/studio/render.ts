@@ -480,7 +480,8 @@ function layoutBox(layout: CameraLayout, edits: Edits, W: number, H: number, uni
   const large = layout.endsWith("-lg");
   const corner = (layout === "hidden" ? (edits.camera.corner ?? "bl") : layout.slice(0, 2)) as "bl" | "br" | "tl" | "tr";
   const size = Math.min(short * 0.62, edits.camera.size * short * (large ? 1.9 : 1));
-  const w = edits.camera.shape === "circle" ? size : size * (4 / 3);
+  // Circle and smooth are square; the others are 4:3.
+  const w = edits.camera.shape === "circle" || edits.camera.shape === "squircle" ? size : size * (4 / 3);
   const h = size;
   const margin = Math.max(24 * unit, edits.background.padding * short * 0.5);
   const x = corner.endsWith("l") ? margin : W - margin - w;
