@@ -110,6 +110,11 @@ export default function Privacy() {
           microphone and audio choices in your browser.
         </li>
         <li>Recordings are uploaded only to the video app in your own Cloudflare account.</li>
+        <li>
+          If a recording stops by itself or fails, the extension sends us a short error report so we can fix the problem: the
+          error, the extension and browser versions, and technical details of the recording (such as how long it ran), linked
+          to your account email. It never includes your video, sound, screenshots or the pages you visit.
+        </li>
         <li>The extension has no ads, trackers or analytics, and we don&rsquo;t sell or share your data.</li>
       </ul>
 

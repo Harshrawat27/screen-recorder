@@ -54,6 +54,7 @@ export const privacyDe: LegalDoc = {
         "Während du aufnimmst, werden Teile der Aufnahme im Speicher deines Browsers gehalten, bis sie in dein Cloudflare hochgeladen sind. Wird ein Upload unterbrochen, bleiben sie dort, damit er später fertig werden kann.",
         "Sie speichert deine Verbindungsdaten (die Adresse deiner Video-App und ihren Upload-Schlüssel) sowie deine Kamera-, Mikrofon- und Audioeinstellungen in deinem Browser.",
         "Aufnahmen werden nur in die Video-App in deinem eigenen Cloudflare-Konto hochgeladen.",
+        "Wenn eine Aufnahme von selbst stoppt oder fehlschlägt, sendet uns die Erweiterung einen kurzen Fehlerbericht, damit wir das Problem beheben können: den Fehler, die Versionen von Erweiterung und Browser sowie technische Details der Aufnahme (zum Beispiel, wie lange sie lief), verknüpft mit der E-Mail-Adresse deines Kontos. Er enthält niemals dein Video, deinen Ton, Screenshots oder die Seiten, die du besuchst.",
         "Die Erweiterung enthält keine Werbung, keine Tracker und keine Analyse, und wir verkaufen oder teilen deine Daten nicht.",
       ],
     },

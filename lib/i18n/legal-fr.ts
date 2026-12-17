@@ -54,6 +54,7 @@ export const privacyFr: LegalDoc = {
         "Pendant l’enregistrement, des parties de la vidéo sont gardées dans le stockage de votre navigateur jusqu’à leur envoi vers votre Cloudflare. Si un envoi est interrompu, elles y restent pour qu’il puisse se terminer plus tard.",
         "Elle enregistre vos informations de connexion (l’adresse de votre app vidéo et sa clé d’envoi) ainsi que vos choix de caméra, de micro et d’audio dans votre navigateur.",
         "Les enregistrements sont envoyés uniquement vers l’app vidéo de votre propre compte Cloudflare.",
+        "Si un enregistrement s’arrête tout seul ou échoue, l’extension nous envoie un court rapport d’erreur pour que nous puissions corriger le problème : l’erreur, les versions de l’extension et du navigateur, et des détails techniques de l’enregistrement (par exemple sa durée), associés à l’adresse e-mail de votre compte. Il ne contient jamais votre vidéo, votre son, des captures d’écran ou les pages que vous visitez.",
         "L’extension ne contient ni publicité, ni traceurs, ni outil d’analyse, et nous ne vendons ni ne partageons vos données.",
       ],
     },
