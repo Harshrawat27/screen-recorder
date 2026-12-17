@@ -23,7 +23,8 @@ export function openUpgrade(feature?: Feature) {
 // What the paid plan adds, in the order people care about. Kept in step with lib/plan.ts.
 const PERKS: { key: Feature; title: string; body: string }[] = [
   { key: "comments", title: "Comments and reactions", body: "Viewers reply at the exact moment in the video, and you see the views." },
-  { key: "ai", title: "AI captions, titles and summaries", body: "Written while you record, ready the moment you stop." },
+  // AI captions, titles and summaries: paused while they're polished (lib/plan.ts AI_PAUSED).
+  // { key: "ai", title: "AI captions, titles and summaries", body: "Written while you record, ready the moment you stop." },
   { key: "notifications", title: "Live notifications", body: "Know the moment someone watches, comments or reacts." },
   { key: "team", title: "Your whole team", body: `With the Team plan ($${TEAM_PRICE}): invite people into one shared library. No per-seat pricing.` },
   { key: "folders", title: "Folders", body: "Keep clients and projects apart." },

@@ -50,7 +50,15 @@ export type Lock = "plan" | "update" | "upgrade";
 
 export const planOf = (access: Access): "free" | "paid" => (access.paid ? "paid" : "free");
 
+/**
+ * AI captions, titles and summaries are switched off for everyone while they're polished. Every
+ * Worker asks this website before writing them (/api/worker/ai), so they stop within ten
+ * minutes without a Worker update; share pages hide them. Set to false to turn them back on.
+ */
+export const AI_PAUSED = true;
+
 export function lockOf(access: Access, feature: PaidFeature): Lock | null {
+  if (feature === "ai" && AI_PAUSED) return "plan";
   if (!access.paid) return "plan";
   // Individual plan: no team members and no own domain. Every other purchase has both: Team,
   // the upgrade, every plan sold before Individual existed, and all AppSumo codes.
