@@ -288,6 +288,13 @@ export function drawFrame(ctx: Ctx, W: number, H: number, edits: Edits, input: I
   const { rect, full, crop, zoom, centerX, centerY } = layoutFor(W, H, sw, sh, edits.background.padding, edits.crop, frame.view, place);
   const radius = edits.background.padding > 0 ? edits.background.radius * Math.min(W, H) : 0;
   ctx.save();
+  // Side by side: a zoom stays on the screen's side, so the screen never slides under the camera.
+  if (zoom !== 1 && (place.area.w < W - 0.5 || place.area.h < H - 0.5)) {
+    drawBackground(ctx, W, H, edits.background);
+    ctx.beginPath();
+    ctx.rect(place.area.x, place.area.y, place.area.w, place.area.h);
+    ctx.clip();
+  }
   if (zoom !== 1 || centerX !== 0.5 || centerY !== 0.5) {
     ctx.translate(rect.x + rect.w / 2, rect.y + rect.h / 2);
     ctx.scale(zoom, zoom);
@@ -380,9 +387,11 @@ export function drawFrame(ctx: Ctx, W: number, H: number, edits: Edits, input: I
     let draws = cameraAt(edits, frame.t, W, H, unit);
     // Zoomed in: the camera gets a bit smaller (toward its corner), so the screen has more room.
     if (edits.camera.shrinkOnZoom !== false && zoom > 1) {
-      const s = 1 - 0.3 * Math.min(1, (zoom - 1) / 1.2);
+      const full = 1 - 0.3 * Math.min(1, (zoom - 1) / 1.2);
       draws = draws.map((d) => {
-        if (d.fixed || (d.w >= W * 0.98 && d.h >= H * 0.98)) return d; // full frame and side by side stay as they are
+        // Full frame and side by side stay as they are; on the way to or from one, the shrink eases in or out.
+        const s = 1 - (1 - full) * (1 - (d.stay ?? 0));
+        if (s > 0.999) return d;
         const ax = d.x + d.w / 2 < W / 2 ? d.x : d.x + d.w;
         const ay = d.y + d.h / 2 < H / 2 ? d.y : d.y + d.h;
         return { ...d, x: ax + (d.x - ax) * s, y: ay + (d.y - ay) * s, w: d.w * s, h: d.h * s, r: d.r * s };
@@ -459,7 +468,8 @@ function drawMark(ctx: Ctx, W: number, H: number, unit: number) {
 
 // ---- The camera -------------------------------------------------------------------------------
 
-type CamBox = { x: number; y: number; w: number; h: number; r: number; alpha: number; corner: string | null; fixed?: boolean };
+/** `stay`: 1 for side by side and full frame, which don't shrink on zoom or take a glass rim; in between while moving to or from one. */
+type CamBox = { x: number; y: number; w: number; h: number; r: number; alpha: number; corner: string | null; fixed?: boolean; stay?: number };
 
 const EASE: Record<Exclude<CameraTransition, "fade" | "cut">, (k: number) => number> = {
   smooth: (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2),
@@ -475,8 +485,8 @@ const EASE: Record<Exclude<CameraTransition, "fade" | "cut">, (k: number) => num
 /** The camera's box for a layout. */
 function layoutBox(layout: CameraLayout, edits: Edits, W: number, H: number, unit: number): CamBox {
   const short = Math.min(W, H);
-  if (layout === "full") return { x: 0, y: 0, w: W, h: H, r: 0, alpha: 1, corner: null };
-  if (isSplit(layout)) return { ...splitBoxes(layout, edits, W, H).cam, alpha: 1, corner: null, fixed: true };
+  if (layout === "full") return { x: 0, y: 0, w: W, h: H, r: 0, alpha: 1, corner: null, stay: 1 };
+  if (isSplit(layout)) return { ...splitBoxes(layout, edits, W, H).cam, alpha: 1, corner: null, fixed: true, stay: 1 };
   const large = layout.endsWith("-lg");
   const corner = (layout === "hidden" ? (edits.camera.corner ?? "bl") : layout.slice(0, 2)) as "bl" | "br" | "tl" | "tr";
   const size = Math.min(short * 0.62, edits.camera.size * short * (large ? 1.9 : 1));
@@ -528,6 +538,7 @@ export function cameraAt(edits: Edits, t: number, W: number, H: number, unit: nu
       alpha: Math.min(1, Math.max(0, mix(a.alpha, b.alpha, Math.min(1, e)))),
       corner: k < 0.5 ? a.corner : b.corner,
       fixed: a.fixed && b.fixed,
+      stay: mix(a.stay ?? 0, b.stay ?? 0, Math.min(1, Math.max(0, e))),
     };
     return box.alpha > 0.001 ? [box] : [];
   }
@@ -618,7 +629,9 @@ function drawGlassRim(ctx: Ctx, d: CamBox, smooth: boolean, unit: number, behind
 function drawCamera(ctx: Ctx, d: CamBox, edits: Edits, frame: Frame, unit: number) {
   const smooth = edits.camera.shape === "squircle";
   const shadow = edits.camera.shadow ?? "soft";
-  const glass = Boolean(edits.camera.glass) && !d.fixed && d.w < ctx.canvas.width * 0.95;
+  // The glass rim thins away as the camera moves to side by side or full frame (no pop at the end).
+  const glassK = edits.camera.glass ? 1 - (d.stay ?? 0) : 0;
+  const glass = glassK > 0.01;
   ctx.save();
   ctx.globalAlpha = d.alpha;
   const behind = glass ? grabBehind(ctx, d, unit) : null;
@@ -636,7 +649,7 @@ function drawCamera(ctx: Ctx, d: CamBox, edits: Edits, frame: Frame, unit: numbe
   let cam = d;
   if (glass) {
     drawGlassRim(ctx, d, smooth, unit, behind);
-    const rim = Math.max(3 * unit, Math.min(d.w, d.h) * 0.05);
+    const rim = Math.max(3 * unit, Math.min(d.w, d.h) * 0.05) * glassK;
     cam = { ...d, x: d.x + rim, y: d.y + rim, w: d.w - rim * 2, h: d.h - rim * 2, r: Math.max(0, d.r - rim) };
   }
   ctx.save();

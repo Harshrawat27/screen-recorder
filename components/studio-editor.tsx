@@ -2306,13 +2306,28 @@ export function StudioEditor({
                 )}
               </Group>
               <Group title="Background">
-                <BackgroundPicker value={edits.background} onChange={(next) => change((e) => ({ ...e, background: { ...e.background, ...next } }))} />
+                <Toggle
+                  label="Show a background"
+                  on={!edits.background.off}
+                  onChange={(on) =>
+                    change((e) => {
+                      const b = e.background;
+                      // Off: the screen fills the frame. What was set is kept, to come back with it.
+                      if (!on) return { ...e, background: { ...b, kind: "color", color: "#000000", padding: 0, shadow: false, off: { kind: b.kind, color: b.color, padding: b.padding, shadow: b.shadow } } };
+                      const was = b.off;
+                      return { ...e, background: { ...b, kind: was?.kind, color: was?.color, padding: was?.padding || 0.06, shadow: was?.shadow ?? true, off: null } };
+                    })
+                  }
+                />
+                {!edits.background.off && <BackgroundPicker value={edits.background} onChange={(next) => change((e) => ({ ...e, background: { ...e.background, ...next } }))} />}
               </Group>
+              {!edits.background.off && (
               <Group title="Spacing">
                 <Slider label="Padding" value={edits.background.padding} min={0} max={0.15} step={0.005} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => change((e) => ({ ...e, background: { ...e.background, padding: v } }))} />
                 <Slider label="Rounded corners" value={edits.background.radius} min={0} max={0.05} step={0.002} format={(v) => `${Math.round(v * 1000)}`} onChange={(v) => change((e) => ({ ...e, background: { ...e.background, radius: v } }))} />
                 <Toggle label="Shadow" on={edits.background.shadow} onChange={(v) => change((e) => ({ ...e, background: { ...e.background, shadow: v } }))} />
               </Group>
+              )}
             </>
           )}
 

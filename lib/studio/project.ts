@@ -175,6 +175,11 @@ export type Edits = {
     padding: number;
     radius: number;
     shadow: boolean;
+    /**
+     * Set while the background is switched off (the screen fills the frame, on black): what it
+     * was before, to bring back when it's switched on again.
+     */
+    off?: { kind?: "gradient" | "color" | "image"; color?: string; padding: number; shadow: boolean } | null;
   };
   sound: { voice: boolean; sound: boolean };
   /** The finished video's shape. Older saves have none: 16:9. */
