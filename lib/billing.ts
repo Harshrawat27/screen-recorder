@@ -4,7 +4,7 @@ import { after } from "next/server";
 import { track } from "@/lib/analytics";
 import { pool } from "@/lib/db";
 import { WORKER_VERSION } from "@/lib/cloudflare";
-import { NO_TEAM_TIERS, type SalePlan, type Tier, type TierId, tierOf, tiers } from "@/lib/pricing";
+import { MAC_ONLY_TIERS, NO_TEAM_TIERS, type SalePlan, type Tier, type TierId, tierOf, tiers } from "@/lib/pricing";
 import { purchasesChanged } from "@/lib/memo";
 
 // Payments with Dodo. A purchase row means the account has paid; that is what unlocks the
@@ -50,6 +50,8 @@ const productIds: Record<TierId, string | undefined> = {
   individual: process.env.DODO_INDIVIDUAL_PRODUCT || "pdt_0NtqZWTY6lqUjvATGUHTV",
   team: process.env.DODO_TEAM_PRODUCT || "pdt_0NtqZG08kdxfSsXeIjRMr",
   upgrade: process.env.DODO_UPGRADE_PRODUCT || "pdt_0NtqZeuOaRvY6ctZDpmgX",
+  // The Mac app by itself ($19, a license key for 1 Mac). Create it in Dodo and set this.
+  mac: process.env.DODO_MAC_PRODUCT,
 };
 
 function tierForProduct(productId: string): TierId | null {
@@ -77,7 +79,7 @@ export type Purchase = {
 export async function soldCount(): Promise<number> {
   await ensureSchema();
   const { rows } = await pool.query<{ n: string }>(
-    "select count(distinct user_id) as n from purchase where status = 'paid' and tier <> 'appsumo'",
+    "select count(distinct user_id) as n from purchase where status = 'paid' and tier not in ('appsumo', 'mac')",
   );
   return Number(rows[0]?.n ?? 0);
 }
@@ -85,7 +87,7 @@ export async function soldCount(): Promise<number> {
 export async function getPurchase(userId: string): Promise<Purchase | null> {
   await ensureSchema();
   const { rows } = await pool.query<Purchase>(
-    "select * from purchase where user_id = $1 and status = 'paid' order by created_at asc limit 1",
+    "select * from purchase where user_id = $1 and status = 'paid' and tier <> 'mac' order by created_at asc limit 1",
     [userId],
   );
   return rows[0] ?? null;
@@ -115,7 +117,8 @@ export type Access = { paid: boolean; purchase: Purchase | null; free: boolean; 
 
 export async function ownAccess(user: { id: string; email: string }): Promise<Access> {
   if (hasFreeAccess(user.email)) return { paid: true, purchase: null, free: true, teams: true };
-  const purchases = await getPurchases(user.id);
+  // A Mac-only license is not a paid plan on the website.
+  const purchases = (await getPurchases(user.id)).filter((p) => !MAC_ONLY_TIERS.includes(p.tier));
   const purchase = purchases[0] ?? null;
   return { paid: Boolean(purchase), purchase, free: false, teams: purchases.some((p) => !NO_TEAM_TIERS.includes(p.tier)) };
 }
@@ -166,8 +169,9 @@ export async function createCheckout(
         product_cart: [{ product_id: productId, quantity: 1 }],
         customer: { email: user.email, name: user.name || user.email },
         // An upgrade is for someone already set up: back to their team page. Everyone else: onboarding.
-        return_url: plan === "upgrade" ? `${origin}/dashboard/team?checkout=done` : `${origin}/onboarding?checkout=done`,
-        cancel_url: `${origin}/pricing`,
+        return_url:
+          plan === "mac" ? `${origin}/dashboard/mac?checkout=done` : plan === "upgrade" ? `${origin}/dashboard/team?checkout=done` : `${origin}/onboarding?checkout=done`,
+        cancel_url: plan === "mac" ? `${origin}/mac` : `${origin}/pricing`,
         metadata: { user_id: user.id, tier: tier.id },
         ...(codes.length ? { discount_codes: codes } : {}),
       }),
@@ -286,7 +290,7 @@ export async function currentOffer(): Promise<{ sold: number; tier: Tier | null;
 // store keys: the Mac licenses page asks Dodo for them, with how many Macs each one is on.
 
 /** Purchases that come with a Mac license key. Older purchases get theirs when the Mac app launches. */
-export const MAC_KEY_TIERS: string[] = ["individual", "team", "upgrade"];
+export const MAC_KEY_TIERS: string[] = ["individual", "team", "upgrade", "mac"];
 
 export type MacLicense = { paymentId: string; tier: TierId; key: string | null; used: number; limit: number | null; status: string };
 

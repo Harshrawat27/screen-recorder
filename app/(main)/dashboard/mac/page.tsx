@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/dashboard-ui";
 import { LicenseKey } from "@/components/license-key";
-import { MAC_KEY_TIERS, type MacLicense, getPurchases, macLicenses } from "@/lib/billing";
+import { MAC_KEY_TIERS, type MacLicense, getPurchases, macLicenses, syncPayment } from "@/lib/billing";
 import { pages } from "@/lib/dashboard-pages";
 import { MACS } from "@/lib/pricing";
 import { requireSession } from "@/lib/session";
@@ -10,12 +10,15 @@ import { requireSession } from "@/lib/session";
 export const metadata: Metadata = { title: pages.mac.title, robots: { index: false } };
 export const dynamic = "force-dynamic";
 
-const NAMES: Record<string, string> = { individual: "Individual", team: "Team", upgrade: "Upgrade to Team" };
+const NAMES: Record<string, string> = { individual: "Individual", team: "Team", upgrade: "Upgrade to Team", mac: "Mac app" };
 
 // The Mac app's license keys. Only accounts that bought Individual, Team or the upgrade see this
 // for now; everyone who bought earlier gets keys when the Mac app launches.
-export default async function MacLicensesPage() {
+export default async function MacLicensesPage({ searchParams }: PageProps<"/dashboard/mac">) {
   const { user } = await requireSession();
+  // Back from checkout (the Mac-only plan): save the payment now, in case the webhook is a few seconds late.
+  const params = await searchParams;
+  if (typeof params.payment_id === "string") await syncPayment(params.payment_id, user.id).catch((err) => console.error("Could not confirm payment on return", err));
   const purchases = (await getPurchases(user.id)).filter((p) => MAC_KEY_TIERS.includes(p.tier));
   if (!purchases.length) notFound();
 

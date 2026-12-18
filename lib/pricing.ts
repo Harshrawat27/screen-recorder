@@ -7,13 +7,14 @@
 //   $39  Individual: every feature but team members, 3 Mac licenses
 //   $79  Team: every feature with unlimited team members, 7 Mac licenses
 //   $40  Upgrade: Individual to Team (4 more Mac licenses), offered only to Individual buyers
+//   $19  Mac: the Mac app only (1 Mac license), sold on /mac. No paid features on the website.
 //
 // Everyone who bought before Individual and Team existed (the $29 and old $39 plans, AppSumo)
 // keeps unlimited team members. The tier ids are stored on every purchase, so old ones stay.
 
-export type TierId = "first20" | "first100" | "launch" | "individual" | "team" | "upgrade";
+export type TierId = "first20" | "first100" | "launch" | "individual" | "team" | "upgrade" | "mac";
 /** The plans on sale now. */
-export type SalePlan = "individual" | "team" | "upgrade";
+export type SalePlan = "individual" | "team" | "upgrade" | "mac";
 
 // The end of Black Friday in US Pacific time. Only the India offer still reads it (it ended with the sale).
 export const EARLY_ENDS = "2026-11-27T23:59:59-08:00";
@@ -26,14 +27,18 @@ export const INDIVIDUAL_PRICE = LIFETIME_PRICE;
 export const TEAM_PRICE = 79;
 /** Individual to Team. */
 export const UPGRADE_PRICE = TEAM_PRICE - INDIVIDUAL_PRICE;
+/** Mac: the Mac app by itself (/mac). */
+export const MAC_PRICE = 19;
 /** When the Mac app launches (the countdown on the home and pricing pages ends here). */
 export const MAC_LAUNCH = "2026-12-19T17:00:00+05:30";
 /** The prices shown struck through next to the real ones. */
 export const WAS_PRICE = { individual: 59, team: 99 } as const;
 /** Mac licenses each plan comes with (one license key; this many Macs can use it). */
-export const MACS = { individual: 3, team: 7, upgrade: 4 } as const;
+export const MACS = { individual: 3, team: 7, upgrade: 4, mac: 1 } as const;
 /** Plans that can't add team members. Every other paid plan can (old ones included). */
 export const NO_TEAM_TIERS: string[] = ["individual"];
+/** Plans that are only a Mac license: they don't unlock the website's paid features. */
+export const MAC_ONLY_TIERS: string[] = ["mac"];
 
 export type Tier = {
   id: TierId;
@@ -50,6 +55,7 @@ export const tiers: Tier[] = [
   { id: "individual", name: "Individual", price: INDIVIDUAL_PRICE, updates: "Lifetime updates", note: "Every feature for one person." },
   { id: "team", name: "Team", price: TEAM_PRICE, updates: "Lifetime updates", note: "Every feature, with your whole team." },
   { id: "upgrade", name: "Upgrade to Team", price: UPGRADE_PRICE, updates: "Lifetime updates", note: "Individual to Team." },
+  { id: "mac", name: "Mac app", price: MAC_PRICE, updates: "Lifetime updates", note: "The Mac app, on one Mac." },
 ];
 
 /** Discount codes a "Buy" link may pre-apply at checkout (/buy?code=...). Create each one in Dodo. */
@@ -65,7 +71,7 @@ export const earlyOpen = (now = Date.now()) => now < Date.parse(EARLY_ENDS);
 /** The state of each tier: Individual and Team are on sale; the old ones are closed. */
 export function tierStates() {
   return tiers.map((tier) => {
-    const state: TierState = tier.id === "individual" || tier.id === "team" || tier.id === "upgrade" ? "open" : "closed";
+    const state: TierState = tier.id === "individual" || tier.id === "team" || tier.id === "upgrade" || tier.id === "mac" ? "open" : "closed";
     return { tier, state };
   });
 }

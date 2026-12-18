@@ -19,6 +19,7 @@ const languages = (path: string) =>
 const pages: { path: string; updated: string }[] = [
   { path: "/", updated: "2026-11-28" },
   { path: "/pricing", updated: "2026-11-28" },
+  { path: "/mac", updated: "2026-12-18" },
   { path: "/roadmap", updated: "2026-11-21" },
   { path: "/support", updated: "2026-11-10" },
   { path: "/about", updated: "2026-11-22" },
