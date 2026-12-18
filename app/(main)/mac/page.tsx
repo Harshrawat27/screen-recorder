@@ -14,8 +14,8 @@ import { site } from "@/lib/site";
 // (/buy?plan=mac). English only for now.
 
 export const metadata: Metadata = {
-  title: `Showthrough for Mac: screen recorder, $${MAC_PRICE} once`,
-  description: `Record any app on your Mac with your camera, mic and computer sound. Share a link the second you stop, or keep the video on your Mac. $${MAC_PRICE} once, no subscription.`,
+  title: `Showthrough for Mac: cinematic screen recordings, $${MAC_PRICE} once`,
+  description: `Record your Mac and get a polished video without editing: automatic zooms, a smooth cursor, beautiful backgrounds and your camera in a glass frame. $${MAC_PRICE} once, no subscription.`,
   alternates: { canonical: "/mac" },
 };
 
@@ -33,7 +33,33 @@ function Scene({ wallpaper, children }: { wallpaper: string; children: React.Rea
   );
 }
 
-function Feature({ title, follow, body, points, flip, children }: { title: string; follow: string; body: string; points: string[]; flip?: boolean; children: React.ReactNode }) {
+/** A looping clip of the Mac app (drop the address in `video` on a Feature to replace its drawn scene). */
+function Clip({ src }: { src: string }) {
+  return (
+    <div className="overflow-hidden rounded-[22px] border border-line bg-canvas shadow-[0_30px_60px_-36px_rgb(0_0_0/0.4)]">
+      <video src={src} autoPlay muted loop playsInline preload="metadata" disablePictureInPicture aria-hidden className="pointer-events-none block h-auto w-full" />
+    </div>
+  );
+}
+
+function Feature({
+  title,
+  follow,
+  body,
+  points,
+  flip,
+  video,
+  children,
+}: {
+  title: string;
+  follow: string;
+  body: string;
+  points: string[];
+  flip?: boolean;
+  /** A real clip, once there is one; until then the drawn scene (children) shows. */
+  video?: string;
+  children: React.ReactNode;
+}) {
   return (
     <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
       <div className={flip ? "lg:order-2" : ""}>
@@ -52,7 +78,26 @@ function Feature({ title, follow, body, points, flip, children }: { title: strin
           ))}
         </ul>
       </div>
-      <div>{children}</div>
+      <div>{video ? <Clip src={video} /> : children}</div>
+    </div>
+  );
+}
+
+/** A plain app window, as the recorded screen in the drawn scenes. */
+function Window({ className = "" }: { className?: string }) {
+  return (
+    <div className={`overflow-hidden rounded-[12px] border border-white/40 bg-surface shadow-[0_24px_48px_-24px_rgb(0_0_0/0.6)] ${className}`}>
+      <div className="flex h-7 items-center gap-1.5 border-b border-line bg-sunken px-3">
+        {[0, 1, 2].map((i) => (
+          <span key={i} className="size-2 rounded-full bg-line-strong" />
+        ))}
+      </div>
+      <div className="space-y-2.5 p-4">
+        <div className="h-3 w-2/5 rounded-full bg-sunken" />
+        <div className="h-3 w-4/5 rounded-full bg-sunken" />
+        <div className="h-3 w-3/5 rounded-full bg-sunken" />
+        <div className="mt-4 h-16 rounded-[8px] bg-sunken" />
+      </div>
     </div>
   );
 }
@@ -65,17 +110,17 @@ const Key = ({ children }: { children: React.ReactNode }) => (
 
 const more: [string, string][] = [
   ["Captions, made on your Mac", "Your voice becomes captions on the Mac itself. Pick a style and they follow word by word."],
-  ["Draw while you record", "Circle a button or underline a number. In Studio, drawings zoom along with the screen."],
-  ["A 3D MacBook frame", "Show your recording on a MacBook that moves. Steer it with your iPhone if you like."],
-  ["Smooth cursor, soft backgrounds", "The cursor glides, clicks get a ring, and the screen sits on a wallpaper or a colour."],
-  ["Works with AI agents", "Let Claude or another agent start and stop recordings for you. You stay in control: ask each time, allow, or off."],
-  ["Uploads that don't get lost", "Wi-Fi drops or the Mac sleeps? Uploads retry and pick up where they stopped."],
+  ["Draw while you record", "Circle a button or underline a number. Drawings zoom along with the screen."],
+  ["Up to 4K, 60 frames a second", "Recorded sharp enough that zooming in still looks crisp."],
+  ["Any shape of video", "Wide for YouTube, square or vertical for social. Change it after recording."],
+  ["Share a link, or keep the file", "Export an MP4, or upload to your own Cloudflare and send a link."],
+  ["Works with AI agents", "Let Claude or another agent start and stop recordings for you. You decide: ask each time, allow, or off."],
 ];
 
 const included = [
-  "The full Mac app: instant recording and the Studio editor",
+  "The full Mac app: the Studio editor and instant recording",
   `A license key for ${MACS.mac} Mac`,
-  "Share links (with your own free Cloudflare) or MP4 files on your Mac",
+  "Automatic zooms, backgrounds, camera layouts, captions and the 3D MacBook",
   "Every future update",
 ];
 
@@ -170,11 +215,11 @@ export default async function MacPage({ searchParams }: PageProps<"/mac">) {
             </p>
           )}
           <MacCountdownPill label="Launches in" live="Available now" />
-          <h1 className="mt-6 max-w-[14ch] text-balance text-[52px] leading-[1] sm:text-[84px]" style={{ letterSpacing: "-0.035em" }}>
-            Record your Mac. Share it in a second.
+          <h1 className="mt-6 max-w-[15ch] text-balance text-[52px] leading-[1] sm:text-[84px]" style={{ letterSpacing: "-0.035em" }}>
+            Cinematic screen recordings. No editing.
           </h1>
           <p className="mt-6 max-w-xl text-xl leading-relaxed text-muted">
-            A screen recorder that lives in your menu bar. Record any app with your camera and voice, then send a link or keep the file.
+            Record your Mac the way you always do. Showthrough adds the zooms, the smooth cursor and the background, so it looks like a product video.
           </p>
           <div className="mt-9 flex flex-wrap items-center gap-3">
             <a href={BUY} className={buttonClass("primary", "lg")}>
@@ -206,20 +251,53 @@ export default async function MacPage({ searchParams }: PageProps<"/mac">) {
           </p>
         </section>
 
-        {/* Features */}
+        {/* Features. Each takes a `video` once there is a clip of it; until then its drawn scene shows. */}
         <section id="features" className="mx-auto max-w-6xl scroll-mt-20 space-y-24 px-5 py-20 sm:space-y-32 sm:px-8 sm:py-28">
           <Feature
-            title="Record anything."
-            follow="Not just Chrome."
-            body="Figma, Xcode, Keynote, a terminal, a game. If it's on your screen, you can record it."
-            points={["The whole screen, one window, or just a part of it", "Camera, microphone and computer sound together", "Controls float above everything and stay out of the video"]}
+            title="It zooms."
+            follow="So you don't have to."
+            body="Every click becomes a smooth zoom to what you're showing, then eases back out. Keep them, move them, or add your own."
+            points={["Automatic zooms on clicks and typing", "Change how far, how long and where, or remove one", "Zoom follows the cursor or stays on a spot"]}
+          >
+            <Scene wallpaper="neon-coastal-city-at-sunset">
+              <Window className="absolute inset-[9%]" />
+              <span className="absolute right-[13%] top-[21%] rounded-full bg-text px-2.5 py-1 text-[12px] font-semibold text-canvas">Zoom 1.8×</span>
+              <span className="absolute left-[38%] top-[52%] size-12 rounded-full border-2 border-text/40 bg-text/10" />
+              <svg viewBox="0 0 24 24" className="absolute left-[41%] top-[55%] size-7 drop-shadow-[0_3px_4px_rgb(0_0_0/0.35)]" aria-hidden>
+                <path d="M5 3l14 8-6 1.6L10 19z" fill="#18181b" stroke="#fff" strokeWidth="1.5" strokeLinejoin="round" />
+              </svg>
+            </Scene>
+          </Feature>
+
+          <Feature
+            flip
+            title="A cursor that glides."
+            follow="Even when your hand doesn't."
+            body="Shaky mouse movement becomes one smooth path. Clicks get a soft ring, and the cursor can be bigger so viewers never lose it."
+            points={["Smooth cursor movement, added after recording", "Click rings and a cursor size you choose", "Hide the cursor when it isn't needed"]}
           >
             <Scene wallpaper="alpine-sunrise-with-a-wooden-rowboat">
-              <div className="absolute inset-x-[14%] inset-y-[18%] rounded-[10px] border-2 border-dashed border-white/90 bg-white/10" />
-              <div className="absolute inset-x-0 bottom-5 flex justify-center gap-2 px-4">
-                {["Whole screen", "One window", "Part of the screen"].map((s, i) => (
-                  <span key={s} className={`rounded-full px-3 py-1.5 text-[13px] font-semibold shadow-sm ${i === 2 ? "bg-text text-canvas" : "bg-surface/90 text-text backdrop-blur"}`}>
-                    {s}
+              <Window className="absolute inset-[9%]" />
+              <svg viewBox="0 0 400 300" className="absolute inset-0 size-full" aria-hidden>
+                <path d="M70 230 C 140 120, 220 250, 320 110" fill="none" stroke="#18181b" strokeOpacity="0.35" strokeWidth="3" strokeDasharray="2 9" strokeLinecap="round" />
+                <circle cx="320" cy="110" r="20" fill="none" stroke="#18181b" strokeOpacity="0.4" strokeWidth="2.5" />
+                <path d="M314 102l22 12.5-9.5 2.5-4.5 9.5z" fill="#18181b" stroke="#fff" strokeWidth="2" strokeLinejoin="round" />
+              </svg>
+            </Scene>
+          </Feature>
+
+          <Feature
+            title="Any background."
+            follow="Not your messy desktop."
+            body="Your recording sits on a wallpaper, a gradient or a colour, with rounded corners and a soft shadow. Use ours or upload your own."
+            points={["Wallpapers, gradients and plain colours built in", "Padding, corner radius and shadow, all adjustable", "Crop to wide, square or vertical"]}
+          >
+            <Scene wallpaper="golden-hour-lavender-valley-cottage">
+              <Window className="absolute inset-[13%]" />
+              <div className="absolute inset-x-0 bottom-4 flex justify-center gap-2">
+                {["alpine-sunrise-with-a-wooden-rowboat", "golden-hour-lavender-valley-cottage", "neon-coastal-city-at-sunset"].map((w, i) => (
+                  <span key={w} className={`relative size-9 overflow-hidden rounded-[9px] border-2 shadow-sm ${i === 1 ? "border-white" : "border-white/50"}`}>
+                    <Image src={`${WALL}/${w}.jpg`} alt="" fill sizes="36px" className="object-cover" />
                   </span>
                 ))}
               </div>
@@ -228,49 +306,37 @@ export default async function MacPage({ searchParams }: PageProps<"/mac">) {
 
           <Feature
             flip
-            title="Stop."
-            follow="The link is already copied."
-            body="Videos upload to your own Cloudflare while you talk, so there is nothing to wait for at the end. Or skip the cloud and keep an MP4."
-            points={["A share link about a second after you stop", "Or save to a folder on your Mac, with nothing uploaded", "Your storage, your files: videos never sit on our servers"]}
+            title="You, in the frame."
+            follow="Wherever you want."
+            body="Your camera is recorded on its own, so you can move it, resize it or hide it later. Give it a frosted-glass frame, or go side by side with the screen."
+            points={["Any corner, side by side or full frame, changed along the timeline", "Circle, rounded or smooth shapes, with a glass frame", "Shrinks out of the way when the screen zooms in"]}
           >
-            <Scene wallpaper="golden-hour-lavender-valley-cottage">
-              <div className="absolute inset-0 grid place-items-center p-6">
-                <div className="w-full max-w-[340px] rounded-[16px] border border-line bg-surface p-4 shadow-[0_20px_40px_-20px_rgb(0_0_0/0.45)]">
-                  <div className="flex items-center gap-2.5">
-                    <span className="grid size-6 place-items-center rounded-full bg-success text-white">
-                      <CheckIcon className="size-3.5" />
-                    </span>
-                    <p className="text-[15px] font-semibold">Link copied</p>
-                  </div>
-                  <p className="mt-3 truncate rounded-[9px] bg-sunken px-3 py-2 font-mono text-[13px] text-muted">showthrough.com/v/you/weekly-update</p>
-                </div>
+            <Scene wallpaper="neon-coastal-city-at-sunset">
+              <Window className="absolute inset-[9%]" />
+              <div className="absolute bottom-[6%] right-[6%] size-[30%] rounded-[30%] border border-white/60 bg-white/30 p-[1.4%] shadow-[0_16px_32px_-12px_rgb(0_0_0/0.5)] backdrop-blur-md">
+                <Image src="/harsh.jpg" alt="" width={160} height={160} className="size-full rounded-[27%] object-cover" />
               </div>
             </Scene>
           </Feature>
 
           <Feature
-            title="Studio mode."
-            follow="It zooms so you don't have to."
-            body="Record once, then polish. The editor follows your clicks with smooth zooms and lets you change the camera, the background and the cuts afterwards."
-            points={["Automatic zooms on every click, all editable", "Camera in any corner, side by side or full frame, with a glass frame", "Cut, trim and export, all on your Mac"]}
+            title="On a 3D MacBook."
+            follow="That moves."
+            body="Put your recording on a MacBook that drifts in and settles, like a launch video. Steer it with your iPhone to set the moves yourself."
+            points={["Your screen on a 3D MacBook, lit and shadowed", "Move it with your iPhone as a remote", "The camera comes in to the screen when you zoom"]}
           >
-            <Scene wallpaper="neon-coastal-city-at-sunset">
-              <div className="absolute inset-[9%] overflow-hidden rounded-[12px] border border-white/40 bg-surface shadow-[0_24px_48px_-24px_rgb(0_0_0/0.6)]">
-                <div className="flex h-7 items-center gap-1.5 border-b border-line bg-sunken px-3">
-                  {[0, 1, 2].map((i) => (
-                    <span key={i} className="size-2 rounded-full bg-line-strong" />
-                  ))}
+            <Scene wallpaper="alpine-sunrise-with-a-wooden-rowboat">
+              <div className="absolute inset-0 grid place-items-center" style={{ perspective: "900px" }}>
+                <div className="w-[62%]" style={{ transform: "rotateX(14deg) rotateY(-22deg) rotateZ(2deg)", transformStyle: "preserve-3d" }}>
+                  <div className="rounded-[10px] border-[5px] border-[#1c1c1f] bg-surface shadow-[0_30px_50px_-20px_rgb(0_0_0/0.6)]">
+                    <div className="space-y-2 p-3">
+                      <div className="h-2.5 w-2/5 rounded-full bg-sunken" />
+                      <div className="h-2.5 w-4/5 rounded-full bg-sunken" />
+                      <div className="mt-3 h-14 rounded-[6px] bg-sunken" />
+                    </div>
+                  </div>
+                  <div className="mx-auto h-2.5 w-[108%] -translate-x-[3.7%] rounded-b-[10px] bg-gradient-to-b from-[#d4d4d8] to-[#a1a1aa]" />
                 </div>
-                <div className="space-y-2.5 p-4">
-                  <div className="h-3 w-2/5 rounded-full bg-sunken" />
-                  <div className="h-3 w-4/5 rounded-full bg-sunken" />
-                  <div className="h-3 w-3/5 rounded-full bg-sunken" />
-                  <div className="mt-4 h-16 rounded-[8px] bg-sunken" />
-                </div>
-              </div>
-              <span className="absolute right-[13%] top-[21%] rounded-full bg-text px-2.5 py-1 text-[12px] font-semibold text-canvas">Zoom 1.8×</span>
-              <div className="absolute bottom-[6%] right-[6%] size-[26%] rounded-[30%] border border-white/60 bg-white/30 p-[1.2%] shadow-[0_16px_32px_-12px_rgb(0_0_0/0.5)] backdrop-blur-md">
-                <Image src="/harsh.jpg" alt="" width={160} height={160} className="size-full rounded-[27%] object-cover" />
               </div>
             </Scene>
           </Feature>
