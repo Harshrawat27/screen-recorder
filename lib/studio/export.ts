@@ -194,7 +194,7 @@ export async function stillJpeg(recording: StudioRecording, input: Input, edits:
   const mb = await mediabunny();
   if (edits.background.kind === "image") await loadBackground(edits.background.image);
   await loadTextFonts(edits.texts);
-  const ratio = aspectRatio(edits);
+  const ratio = aspectRatio(edits, recording.project);
   const height = Math.round(width / ratio / 2) * 2;
   const canvas = new OffscreenCanvas(width, height);
   const keep = keptRanges(edits);

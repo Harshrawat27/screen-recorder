@@ -146,7 +146,8 @@ function NumberField({ label, value, onChange, min, max, suffix }: { label: stri
   );
 }
 
-function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: React.ReactNode; title?: string }[]; onChange: (v: T) => void; label: string }) {
+/** `snug`: many options in one row; each is as wide as its label instead of all being equal. */
+function Segmented<T extends string>({ value, options, onChange, label, snug }: { value: T; options: { value: T; label: React.ReactNode; title?: string }[]; onChange: (v: T) => void; label: string; snug?: boolean }) {
   return (
     <div role="radiogroup" aria-label={label} className="flex gap-1 rounded-[11px] bg-sunken p-1">
       {options.map((o) => (
@@ -157,7 +158,7 @@ function Segmented<T extends string>({ value, options, onChange, label }: { valu
           aria-checked={value === o.value}
           title={o.title}
           onClick={() => onChange(o.value)}
-          className={`flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[8px] text-[13px] font-semibold transition-colors ${
+          className={`flex h-8 items-center justify-center gap-1.5 rounded-[8px] font-semibold transition-colors ${snug ? "flex-auto px-0.5 text-[12px]" : "flex-1 text-[13px]"} ${
             value === o.value ? "bg-surface text-text shadow-[0_1px_2px_rgba(0,0,0,.08),0_0_0_1px_rgba(0,0,0,.04)]" : "text-muted hover:text-text"
           }`}
         >
@@ -1384,7 +1385,7 @@ export function StudioEditor({
   }, [readyToTrack, recording, rawInput, offX, offY]);
   const fixes = tracked?.fixes ?? null;
   const duration = recording?.project.durationSec ?? 0;
-  const ratio = aspectRatio(edits);
+  const ratio = aspectRatio(edits, recording?.project);
   const sizes = useMemo(() => sizesFor(recording?.project.height ?? null, ratio), [recording, ratio]);
   const size: Size | null = sizes.find((o) => o.label === sizeLabel)?.size ?? null;
   const paths = useMemo(() => (input && edits ? buildPaths(input, edits, duration, fixes) : null), [input, edits, duration, fixes]);
@@ -2250,6 +2251,7 @@ export function StudioEditor({
               <Group title="Aspect ratio">
                 <Segmented
                   label="Aspect ratio"
+                  snug
                   value={edits.aspect ?? "16:9"}
                   onChange={(v) => change((e) => ({ ...e, aspect: v }))}
                   options={ASPECTS.map((a) => ({ value: a.value, label: a.label, title: a.title }))}

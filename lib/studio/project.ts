@@ -186,8 +186,10 @@ export type Edits = {
   aspect?: Aspect;
 };
 
-export type Aspect = "16:9" | "9:16" | "1:1" | "4:3" | "4:5";
+/** "original": the recording's own shape (what's left of it after cropping). */
+export type Aspect = "original" | "16:9" | "9:16" | "1:1" | "4:3" | "4:5";
 export const ASPECTS: { value: Aspect; label: string; title: string }[] = [
+  { value: "original", label: "Original", title: "The shape you recorded" },
   { value: "16:9", label: "16:9", title: "Wide: YouTube, websites" },
   { value: "9:16", label: "9:16", title: "Vertical: Reels, Shorts, TikTok" },
   { value: "1:1", label: "1:1", title: "Square" },
@@ -195,7 +197,12 @@ export const ASPECTS: { value: Aspect; label: string; title: string }[] = [
   { value: "4:3", label: "4:3", title: "Classic" },
 ];
 /** Width divided by height of the finished video. */
-export function aspectRatio(edits: Pick<Edits, "aspect"> | null | undefined) {
+export function aspectRatio(edits: Pick<Edits, "aspect" | "crop"> | null | undefined, source?: { width: number | null; height: number | null } | null) {
+  if (edits?.aspect === "original") {
+    // The recording's shape, or 16:9 when its size isn't known.
+    if (!source?.width || !source.height) return 16 / 9;
+    return (source.width * (edits.crop?.w ?? 1)) / (source.height * (edits.crop?.h ?? 1));
+  }
   const [w, h] = (edits?.aspect ?? "16:9").split(":").map(Number);
   return w / h;
 }
