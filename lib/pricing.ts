@@ -29,6 +29,8 @@ export const TEAM_PRICE = 79;
 export const UPGRADE_PRICE = TEAM_PRICE - INDIVIDUAL_PRICE;
 /** Mac: the Mac app by itself (/mac). */
 export const MAC_PRICE = 19;
+/** Where the Mac app downloads from (set NEXT_PUBLIC_MAC_DOWNLOAD_URL once the DMG is up; empty hides the button). */
+export const MAC_DOWNLOAD_URL: string = process.env.NEXT_PUBLIC_MAC_DOWNLOAD_URL ?? "";
 /** When the Mac app launches (the countdown on the home and pricing pages ends here). */
 export const MAC_LAUNCH = "2026-12-19T17:00:00+05:30";
 /** The prices shown struck through next to the real ones. */

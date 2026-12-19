@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { MAC_KEY_TIERS, canUpgrade, createCheckout, getPurchases, ownAccess } from "@/lib/billing";
+import { canUpgrade, createCheckout, ownAccess } from "@/lib/billing";
 import { requestOrigin } from "@/lib/origin";
 import { getSession } from "@/lib/session";
 import { PUBLIC_CODES, type SalePlan } from "@/lib/pricing";
@@ -25,13 +25,11 @@ export async function GET(request: Request) {
   if (code) query.set("code", code);
   const back = query.size ? `/buy?${query}` : "/buy";
   const session = await getSession();
-  if (!session) return NextResponse.redirect(`${origin}/login?next=${encodeURIComponent(back)}`);
-
   if (plan === "mac") {
-    // Anyone who already has a Mac license (from any plan): straight to their keys.
-    if ((await getPurchases(session.user.id)).some((p) => MAC_KEY_TIERS.includes(p.tier))) return NextResponse.redirect(`${origin}/dashboard/mac`);
+    // The Mac app by itself needs no account: Dodo asks for an email and sends the license key there.
+    // Signed in: the purchase is also saved to the account, so the key shows under Mac licenses.
     try {
-      const checkout = await createCheckout(session.user, origin, code, "mac");
+      const checkout = await createCheckout(session?.user ?? null, origin, code, "mac");
       if (!checkout) return NextResponse.redirect(`${origin}/mac?error=checkout`);
       return NextResponse.redirect(checkout.url);
     } catch (err) {
@@ -39,6 +37,7 @@ export async function GET(request: Request) {
       return NextResponse.redirect(`${origin}/mac?error=checkout`);
     }
   }
+  if (!session) return NextResponse.redirect(`${origin}/login?next=${encodeURIComponent(back)}`);
 
   // Only their own purchase counts here: someone covered by a team may still want a plan of their own.
   const access = await ownAccess(session.user);

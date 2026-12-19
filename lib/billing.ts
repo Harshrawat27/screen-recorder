@@ -50,8 +50,8 @@ const productIds: Record<TierId, string | undefined> = {
   individual: process.env.DODO_INDIVIDUAL_PRODUCT || "pdt_0NtqZWTY6lqUjvATGUHTV",
   team: process.env.DODO_TEAM_PRODUCT || "pdt_0NtqZG08kdxfSsXeIjRMr",
   upgrade: process.env.DODO_UPGRADE_PRODUCT || "pdt_0NtqZeuOaRvY6ctZDpmgX",
-  // The Mac app by itself ($19, a license key for 1 Mac). Create it in Dodo and set this.
-  mac: process.env.DODO_MAC_PRODUCT,
+  // The Mac app by itself ($19, a license key for 1 Mac).
+  mac: process.env.DODO_MAC_PRODUCT || "pdt_0NuPBZglMHgAEhJE0irXz",
 };
 
 function tierForProduct(productId: string): TierId | null {
@@ -153,7 +153,8 @@ async function dodo<T>(path: string, init?: RequestInit): Promise<T> {
 
 /** Starts a Dodo checkout for a plan on sale. */
 export async function createCheckout(
-  user: { id: string; email: string; name: string },
+  /** Null: no account (the Mac app by itself). Dodo asks for their email and sends the license key there. */
+  user: { id: string; email: string; name: string } | null,
   origin: string,
   code?: string | null,
   plan: SalePlan = "individual",
@@ -167,12 +168,12 @@ export async function createCheckout(
       method: "POST",
       body: JSON.stringify({
         product_cart: [{ product_id: productId, quantity: 1 }],
-        customer: { email: user.email, name: user.name || user.email },
+        ...(user ? { customer: { email: user.email, name: user.name || user.email } } : {}),
         // An upgrade is for someone already set up: back to their team page. Everyone else: onboarding.
         return_url:
-          plan === "mac" ? `${origin}/dashboard/mac?checkout=done` : plan === "upgrade" ? `${origin}/dashboard/team?checkout=done` : `${origin}/onboarding?checkout=done`,
+          plan === "mac" ? `${origin}/mac/thanks` : plan === "upgrade" ? `${origin}/dashboard/team?checkout=done` : `${origin}/onboarding?checkout=done`,
         cancel_url: plan === "mac" ? `${origin}/mac` : `${origin}/pricing`,
-        metadata: { user_id: user.id, tier: tier.id },
+        metadata: { ...(user ? { user_id: user.id } : {}), tier: tier.id },
         ...(codes.length ? { discount_codes: codes } : {}),
       }),
     });
@@ -212,7 +213,8 @@ export async function recordPayment(payment: DodoPayment) {
   const productId = payment.product_cart?.[0]?.product_id ?? "";
   const tier = tierForProduct(productId) ?? (typeof payment.metadata?.tier === "string" ? (payment.metadata.tier as TierId) : null);
   if (!userId || !tier || !tiers.some((t) => t.id === tier)) {
-    console.warn("Dodo payment without a Showthrough user or product", payment.payment_id);
+    // The Mac app can be bought without an account: nothing to save then (Dodo holds the license).
+    if (tier !== "mac") console.warn("Dodo payment without a Showthrough user or product", payment.payment_id);
     return false;
   }
   // Early buyers ($29 and $39) get every future version; later buyers get the version available today.
@@ -291,6 +293,28 @@ export async function currentOffer(): Promise<{ sold: number; tier: Tier | null;
 
 /** Purchases that come with a Mac license key. Older purchases get theirs when the Mac app launches. */
 export const MAC_KEY_TIERS: string[] = ["individual", "team", "upgrade", "mac"];
+
+/**
+ * A Mac-only purchase, looked up by its payment (for the page shown after checkout, which needs
+ * no account): whether it was paid, the buyer's email and their license key once Dodo has made it.
+ */
+export async function macPurchase(paymentId: string): Promise<{ paid: boolean; email: string | null; key: string | null } | null> {
+  type Payment = DodoPayment & { customer?: { email?: string | null; customer_id?: string } | null };
+  const payment = await dodo<Payment>(`/payments/${encodeURIComponent(paymentId)}`);
+  if (tierForProduct(payment.product_cart?.[0]?.product_id ?? "") !== "mac") return null;
+  const email = payment.customer?.email ?? null;
+  if (payment.status !== "succeeded") return { paid: false, email, key: null };
+  // Bought while signed in (or with an account's email): it also shows under Mac licenses.
+  await recordPayment(payment).catch(() => false);
+  let key: string | null = null;
+  const customerId = payment.customer?.customer_id;
+  if (customerId) {
+    type Grant = { payment_id: string | null; license_key: { key: string } | null };
+    const res = await dodo<{ items: Grant[] }>(`/customers/${encodeURIComponent(customerId)}/entitlement-grants?integration_type=license_key&page_size=100`).catch(() => null);
+    key = res?.items?.find((g) => g.payment_id === paymentId && g.license_key)?.license_key?.key ?? null;
+  }
+  return { paid: true, email, key };
+}
 
 export type MacLicense = { paymentId: string; tier: TierId; key: string | null; used: number; limit: number | null; status: string };
 
