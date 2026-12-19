@@ -1,14 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { macAsset } from "@/lib/mac-assets";
 
 // The moving parts of the Mac landing page (/mac): clips that step through what they show, the
 // Studio / Instant switch in the hero, and the editor picture you can look around.
 // Clips load and play only while they're on screen, and stay still for people who ask for less motion.
 
-const BASE = "https://assets.showthrough.com/mac-app-landing-page";
-/** A file in the Mac landing page's folder on assets.showthrough.com, by its name there. */
-export const macAsset = (name: string) => `${BASE}/${encodeURIComponent(name)}`;
 
 export type Cue = { at: number; chip: string; text: string };
 
@@ -71,7 +69,14 @@ function useClip() {
   return { props, time, ratio, near, seek, duration };
 }
 
-const cueIndex = (cues: Cue[], time: number) => Math.max(0, cues.findLastIndex((c) => c.at <= time + 0.05));
+/** The step showing at `time` (the last one that has started). */
+function cueIndex(cues: Cue[], time: number) {
+  let index = 0;
+  cues.forEach((c, i) => {
+    if (c.at <= time + 0.05) index = i;
+  });
+  return index;
+}
 
 function Frame({ ratio, children, className = "" }: { ratio: number; children: React.ReactNode; className?: string }) {
   return (
