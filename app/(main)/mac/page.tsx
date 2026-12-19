@@ -210,7 +210,6 @@ export default async function MacPage({ searchParams }: PageProps<"/mac">) {
             tags={["Zooms", "Cuts", "Camera", "Text", "Blur"]}
           />
           <ClipSection
-            flip
             eyebrow="Glass lens"
             title="A lens for the small print."
             file="glass morphisam effect.mp4"
@@ -229,7 +228,6 @@ export default async function MacPage({ searchParams }: PageProps<"/mac">) {
             ]}
           />
           <ClipSection
-            flip
             eyebrow="Camera, mic and sound"
             title="Put a face and a voice to it."
             file="camera mic and sound.mp4"
@@ -247,7 +245,6 @@ export default async function MacPage({ searchParams }: PageProps<"/mac">) {
             tags={["1080p, 2K or 4K", "30 or 60 frames a second", "Zoom when typing", "Hide desktop icons", "Open in the editor when done"]}
           />
           <ClipSection
-            flip
             eyebrow="Screenshots"
             title="Screenshots that explain themselves."
             file="take-screenshot.mp4"

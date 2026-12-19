@@ -12,14 +12,13 @@ import { IndiaBar } from "@/components/india-sale";
 
 // A simple full-width navbar fixed to the top of the window: logo and links on the left,
 // language, theme, sign in and the call to action on the right.
-// (Roadmap and FAQ are linked from the footer.) "How it works" goes to the Instant mode section of the home page.
+// (Roadmap, FAQ and the setup guide are linked from the footer.) "How it works" goes to the Instant mode section of the home page.
 function navLinks(locale: Locale): { href: string; label: string; demo?: boolean }[] {
   const t = homeCopy(locale).nav;
   const home = localePath(locale, "/");
   return [
     { href: `${home === "/" ? "" : home}/#instant-mode`, label: t.how },
     { href: localePath(locale, "/pricing"), label: t.pricing },
-    { href: localePath(locale, "/guide"), label: t.guide },
     { href: blogPath(locale), label: t.blog },
   ];
 }

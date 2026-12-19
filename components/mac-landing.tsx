@@ -86,7 +86,7 @@ function Frame({ ratio, children, className = "" }: { ratio: number; children: R
   );
 }
 
-/** A feature: its words on one side, its clip on the other, the steps following the clip. */
+/** A feature, centred: its title, the steps as playing tabs, the step being shown, then its clip. */
 export function ClipSection({
   eyebrow,
   title,
@@ -96,7 +96,6 @@ export function ClipSection({
   cues,
   tags,
   note,
-  flip,
 }: {
   eyebrow: string;
   title: string;
@@ -106,37 +105,32 @@ export function ClipSection({
   cues: Cue[];
   tags?: string[];
   note?: string;
-  flip?: boolean;
 }) {
   const clip = useClip();
   return (
-    <div className={`grid items-center gap-10 lg:gap-14 ${flip ? "lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]" : "lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"}`}>
-      <div className={flip ? "lg:order-2" : ""}>
-        <p className="inline-flex rounded-full border border-line bg-surface px-3 py-1 text-[13px] font-medium">{eyebrow}</p>
-        <h2 className="mt-5 text-balance text-[34px] leading-[1.06] sm:text-[44px]" style={{ letterSpacing: "-0.025em" }}>
-          {title}
-        </h2>
-        {body && <p className="mt-4 max-w-md text-lg leading-relaxed text-muted">{body}</p>}
-        <div className="mt-7">
-          {cues.length > 1 && <ClipTabs cues={cues} time={clip.time} duration={clip.duration} onPick={clip.seek} className="mb-4" />}
-          <p aria-live="polite" className="min-h-[3.5rem] max-w-md text-[17px] leading-relaxed text-text">
-            {cues[cueIndex(cues, clip.time)]?.text}
-          </p>
-        </div>
-        {tags && (
-          <ul className="mt-6 flex flex-wrap gap-2">
-            {tags.map((t) => (
-              <li key={t} className="rounded-full bg-sunken px-3 py-1.5 text-[13px] font-medium">
-                {t}
-              </li>
-            ))}
-          </ul>
-        )}
-        {note && <p className="mt-6 text-sm text-faint">{note}</p>}
-      </div>
-      <Frame ratio={clip.ratio ?? ratio}>
+    <div className="text-center">
+      <p className="inline-flex rounded-full border border-line bg-surface px-3 py-1 text-[13px] font-medium">{eyebrow}</p>
+      <h2 className="mx-auto mt-5 max-w-3xl text-balance text-[34px] leading-[1.06] sm:text-[48px]" style={{ letterSpacing: "-0.025em" }}>
+        {title}
+      </h2>
+      {body && <p className="mx-auto mt-4 max-w-xl text-lg leading-relaxed text-muted">{body}</p>}
+      {cues.length > 1 && <ClipTabs cues={cues} time={clip.time} duration={clip.duration} onPick={clip.seek} className="mt-8 justify-center" />}
+      <p aria-live="polite" className="mx-auto mt-4 min-h-[3.25rem] max-w-xl text-balance text-lg leading-relaxed text-text">
+        {cues[cueIndex(cues, clip.time)]?.text}
+      </p>
+      <Frame ratio={clip.ratio ?? ratio} className="mx-auto mt-6 max-w-4xl">
         <video {...clip.props} src={clip.near ? macAsset(file) : undefined} aria-label={title} className="block size-full object-cover" />
       </Frame>
+      {tags && (
+        <ul className="mt-6 flex flex-wrap justify-center gap-2">
+          {tags.map((t) => (
+            <li key={t} className="rounded-full bg-sunken px-3 py-1.5 text-[13px] font-medium">
+              {t}
+            </li>
+          ))}
+        </ul>
+      )}
+      {note && <p className="mt-6 text-sm text-faint">{note}</p>}
     </div>
   );
 }
