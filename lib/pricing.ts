@@ -32,7 +32,7 @@ export const MAC_PRICE = 19;
 /** Where the Mac app downloads from (set NEXT_PUBLIC_MAC_DOWNLOAD_URL once the DMG is up; empty hides the button). */
 export const MAC_DOWNLOAD_URL: string = process.env.NEXT_PUBLIC_MAC_DOWNLOAD_URL ?? "";
 /** When the Mac app launches (the countdown on the home and pricing pages ends here). */
-export const MAC_LAUNCH = "2026-12-19T17:00:00+05:30";
+export const MAC_LAUNCH = "2026-12-20T17:00:00+05:30";
 /** The prices shown struck through next to the real ones. */
 export const WAS_PRICE = { individual: 59, team: 99 } as const;
 /** Mac licenses each plan comes with (one license key; this many Macs can use it). */
