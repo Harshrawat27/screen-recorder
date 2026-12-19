@@ -86,35 +86,6 @@ function Frame({ ratio, children, className = "" }: { ratio: number; children: R
   );
 }
 
-/** The steps of a clip, as a list: the one playing is lit, with a line filling until the next. Click one to jump to it. */
-function CueList({ cues, time, duration, onPick }: { cues: Cue[]; time: number; duration: number; onPick: (t: number) => void }) {
-  const active = cueIndex(cues, time);
-  return (
-    <ol className="space-y-1">
-      {cues.map((cue, i) => {
-        const end = cues[i + 1]?.at ?? (duration || cue.at + 6);
-        const fill = i === active ? Math.min(1, Math.max(0, (time - cue.at) / Math.max(0.5, end - cue.at))) : i < active ? 1 : 0;
-        return (
-          <li key={cue.chip}>
-            <button
-              type="button"
-              onClick={() => onPick(cue.at)}
-              aria-current={i === active ? "step" : undefined}
-              className={`group relative flex w-full gap-4 rounded-[12px] py-3 pl-5 pr-3 text-left transition-colors duration-300 ${i === active ? "bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.05),0_0_0_1px_rgb(0_0_0/0.04)]" : "hover:bg-sunken"}`}
-            >
-              <span aria-hidden className="absolute inset-y-3 left-2 w-[3px] overflow-hidden rounded-full bg-line">
-                <span className="block w-full origin-top rounded-full bg-text" style={{ height: "100%", transform: `scaleY(${fill})` }} />
-              </span>
-              <span className={`w-[76px] shrink-0 pt-px text-[13px] font-semibold transition-colors duration-300 ${i === active ? "text-text" : "text-faint"}`}>{cue.chip}</span>
-              <span className={`text-[15px] leading-snug transition-colors duration-300 ${i === active ? "text-text" : "text-muted"}`}>{cue.text}</span>
-            </button>
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
 /** A feature: its words on one side, its clip on the other, the steps following the clip. */
 export function ClipSection({
   eyebrow,
@@ -147,11 +118,10 @@ export function ClipSection({
         </h2>
         {body && <p className="mt-4 max-w-md text-lg leading-relaxed text-muted">{body}</p>}
         <div className="mt-7">
-          {cues.length > 1 ? (
-            <CueList cues={cues} time={clip.time} duration={clip.duration} onPick={clip.seek} />
-          ) : (
-            <p className="max-w-md text-[17px] leading-relaxed text-muted">{cues[0]?.text}</p>
-          )}
+          {cues.length > 1 && <ClipTabs cues={cues} time={clip.time} duration={clip.duration} onPick={clip.seek} className="mb-4" />}
+          <p aria-live="polite" className="min-h-[3.5rem] max-w-md text-[17px] leading-relaxed text-text">
+            {cues[cueIndex(cues, clip.time)]?.text}
+          </p>
         </div>
         {tags && (
           <ul className="mt-6 flex flex-wrap gap-2">
@@ -199,9 +169,10 @@ export function ModeShowcase({ modes }: { modes: { name: string; line: string; f
 }
 
 /**
- * A tab in a row that plays by itself: the others are faded, the one playing is lit and fills
- * from the left, showing how much of its part is left. `fill` (0 to 1) follows a clip; `runMs`
- * runs for that long by itself and calls `onDone` at the end.
+ * A tab in a row that plays by itself: the others are faded; the one playing fills from the left
+ * with solid colour, its text turning the other way as the fill passes it, so you can see how much
+ * of its part is left. `fill` (0 to 1) follows a clip; `runMs` runs for that long by itself and
+ * calls `onDone` at the end.
  */
 function PlayingTab({
   label,
@@ -222,6 +193,7 @@ function PlayingTab({
   onClick: () => void;
   role?: "tab";
 }) {
+  const left = 100 - Math.min(1, Math.max(0, fill ?? 0)) * 100;
   return (
     <button
       type="button"
@@ -229,40 +201,55 @@ function PlayingTab({
       aria-selected={role ? active : undefined}
       aria-current={!role && active ? "step" : undefined}
       onClick={onClick}
-      className={`relative isolate overflow-hidden rounded-full border px-4 py-1.5 text-[13px] font-semibold transition-[color,opacity,border-color,background-color] duration-300 ${
-        active ? "border-text bg-surface text-text" : "border-line bg-surface text-muted opacity-55 hover:opacity-100"
+      className={`relative overflow-hidden rounded-full border px-4 py-1.5 text-[13px] font-semibold transition-[opacity,border-color,color] duration-300 ${
+        active ? "border-text text-text" : "border-line text-muted opacity-55 hover:opacity-100"
       }`}
     >
+      {label}
       {active && (
+        // The same label on the solid colour, uncovered from the left as the part plays.
         <span
           aria-hidden
           onAnimationEnd={onDone}
-          className={`absolute inset-0 -z-10 origin-left bg-text/15 ${runMs ? "tab-run" : "transition-transform duration-300 ease-linear"}`}
-          style={runMs ? { animationDuration: `${runMs}ms`, animationPlayState: paused ? "paused" : "running" } : { transform: `scaleX(${Math.min(1, Math.max(0, fill ?? 0))})` }}
-        />
+          className={`absolute inset-0 grid place-items-center bg-text text-canvas ${runMs ? "tab-run" : "transition-[clip-path] duration-300 ease-linear"}`}
+          style={
+            runMs
+              ? { animationDuration: `${runMs}ms`, animationPlayState: paused ? "paused" : "running" }
+              : { clipPath: `inset(0 ${left}% 0 0)` }
+          }
+        >
+          {label}
+        </span>
       )}
-      {label}
     </button>
+  );
+}
+
+/** A row of steps under a clip: they play with it, and clicking one jumps the clip there. */
+function ClipTabs({ cues, time, duration, onPick, className = "" }: { cues: Cue[]; time: number; duration: number; onPick: (t: number) => void; className?: string }) {
+  const active = cueIndex(cues, time);
+  const start = cues[active]?.at ?? 0;
+  const end = cues[active + 1]?.at ?? (duration || start + 6);
+  return (
+    <ol className={`flex flex-wrap gap-2 ${className}`}>
+      {cues.map((cue, i) => (
+        <li key={cue.chip}>
+          <PlayingTab label={cue.chip} active={i === active} fill={(time - start) / Math.max(0.5, end - start)} onClick={() => onPick(cue.at)} />
+        </li>
+      ))}
+    </ol>
   );
 }
 
 function ModeClip({ mode }: { mode: { name: string; file: string; ratio: number; cues: Cue[] } }) {
   const clip = useClip();
   const active = cueIndex(mode.cues, clip.time);
-  const start = mode.cues[active]?.at ?? 0;
-  const end = mode.cues[active + 1]?.at ?? (clip.duration || start + 6);
   return (
     <div className="mt-8">
       <Frame ratio={clip.ratio ?? mode.ratio} className="mx-auto max-w-4xl">
         <video {...clip.props} preload="metadata" src={macAsset(mode.file)} aria-label={`${mode.name} in the Showthrough Mac app`} className="block size-full object-cover" />
       </Frame>
-      <ol className="mx-auto mt-5 flex max-w-5xl flex-wrap justify-center gap-2">
-        {mode.cues.map((cue, i) => (
-          <li key={cue.chip}>
-            <PlayingTab label={cue.chip} active={i === active} fill={(clip.time - start) / Math.max(0.5, end - start)} onClick={() => clip.seek(cue.at)} />
-          </li>
-        ))}
-      </ol>
+      <ClipTabs cues={mode.cues} time={clip.time} duration={clip.duration} onPick={clip.seek} className="mx-auto mt-5 max-w-5xl justify-center" />
       <p aria-live="polite" className="mx-auto mt-4 min-h-[3.25rem] max-w-xl text-balance text-center text-lg text-text">
         {mode.cues[active]?.text}
       </p>
@@ -288,7 +275,21 @@ export function EditorTour({ src, width, height, spots }: { src: string; width: 
   }, []);
 
   const area = spots[index].area;
-  // The last part pointed at keeps its place while the box fades out (for "Editor", the whole picture).
+  // The view moves in on the part being described (and back out for the whole editor).
+  let scale = 1;
+  let cx = 0.5;
+  let cy = 0.5;
+  if (area) {
+    const [x, y, w, h] = [area[0] / width, area[1] / height, area[2] / width, area[3] / height];
+    // A wide, short part (the timeline) still gets a little closer, by its height.
+    scale = Math.min(2.4, Math.max(1, Math.min(0.86 / w, 0.86 / h)));
+    if (scale < 1.3) scale = Math.min(1.3, Math.max(1, 0.86 / h));
+    const half = 0.5 / scale;
+    // Wider than the view: keep its left edge (where the timeline's row names are).
+    cx = w > 2 * half ? Math.min(x + half, 1 - half) : Math.min(Math.max(x + w / 2, half), 1 - half);
+    cy = Math.min(Math.max(y + h / 2, half), 1 - half);
+  }
+  // The last part pointed at keeps its place while the highlight fades out.
   const [last, setLast] = useState(area);
   if (area && area !== last) setLast(area);
   const at = area ?? last;
@@ -313,28 +314,36 @@ export function EditorTour({ src, width, height, spots }: { src: string; width: 
         {spots[index].text}
       </p>
       <Frame ratio={width / height} className="relative mx-auto mt-6 max-w-5xl">
-        {/* eslint-disable-next-line @next/next/no-img-element -- a remote picture, shown whole */}
-        <img
-          src={src}
-          alt="The Showthrough editor: tabs on the left, the preview in the middle, the timeline along the bottom"
-          width={width}
-          height={height}
-          loading="lazy"
-          className="block size-full"
-        />
-        {at && (
-          <span
-            aria-hidden
-            className="pointer-events-none absolute rounded-[10px] border-2 border-white bg-white/20 shadow-[0_0_0_1px_rgb(0_0_0/0.25),0_10px_30px_-8px_rgb(0_0_0/0.5)] transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-            style={{
-              left: `${(at[0] / width) * 100}%`,
-              top: `${(at[1] / height) * 100}%`,
-              width: `${(at[2] / width) * 100}%`,
-              height: `${(at[3] / height) * 100}%`,
-              opacity: area ? 1 : 0,
-            }}
+        {/* The picture and its highlight move together. */}
+        <div
+          className="absolute inset-0 origin-top-left transition-transform duration-[900ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+          style={{ transform: `translate(${(0.5 - cx * scale) * 100}%, ${(0.5 - cy * scale) * 100}%) scale(${scale})` }}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element -- a remote picture, moved with a transform */}
+          <img
+            src={src}
+            alt="The Showthrough editor: tabs on the left, the preview in the middle, the timeline along the bottom"
+            width={width}
+            height={height}
+            loading="lazy"
+            className="block size-full"
           />
-        )}
+          {at && (
+            // A soft light over the part, with everything else dimmed around it. No border.
+            <span
+              aria-hidden
+              className="pointer-events-none absolute rounded-[8px] bg-white/10 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+              style={{
+                left: `${(at[0] / width) * 100}%`,
+                top: `${(at[1] / height) * 100}%`,
+                width: `${(at[2] / width) * 100}%`,
+                height: `${(at[3] / height) * 100}%`,
+                boxShadow: "0 0 0 200vmax rgb(0 0 0 / 0.55)",
+                opacity: area ? 1 : 0,
+              }}
+            />
+          )}
+        </div>
       </Frame>
     </div>
   );

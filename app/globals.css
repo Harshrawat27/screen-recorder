@@ -410,10 +410,10 @@ html {
 /* A tab that plays by itself (the Mac landing page): its fill grows from the left for as long as its part lasts. */
 @keyframes tab-run {
   from {
-    transform: scaleX(0);
+    clip-path: inset(0 100% 0 0);
   }
   to {
-    transform: scaleX(1);
+    clip-path: inset(0 0 0 0);
   }
 }
 .tab-run {
@@ -423,5 +423,6 @@ html {
 @media (prefers-reduced-motion: reduce) {
   .tab-run {
     animation: none;
+    clip-path: none;
   }
 }
