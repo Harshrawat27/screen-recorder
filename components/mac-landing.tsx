@@ -198,9 +198,59 @@ export function ModeShowcase({ modes }: { modes: { name: string; line: string; f
   );
 }
 
+/**
+ * A tab in a row that plays by itself: the others are faded, the one playing is lit and fills
+ * from the left, showing how much of its part is left. `fill` (0 to 1) follows a clip; `runMs`
+ * runs for that long by itself and calls `onDone` at the end.
+ */
+function PlayingTab({
+  label,
+  active,
+  fill,
+  runMs,
+  paused,
+  onDone,
+  onClick,
+  role,
+}: {
+  label: string;
+  active: boolean;
+  fill?: number;
+  runMs?: number;
+  paused?: boolean;
+  onDone?: () => void;
+  onClick: () => void;
+  role?: "tab";
+}) {
+  return (
+    <button
+      type="button"
+      role={role}
+      aria-selected={role ? active : undefined}
+      aria-current={!role && active ? "step" : undefined}
+      onClick={onClick}
+      className={`relative isolate overflow-hidden rounded-full border px-4 py-1.5 text-[13px] font-semibold transition-[color,opacity,border-color,background-color] duration-300 ${
+        active ? "border-text bg-surface text-text" : "border-line bg-surface text-muted opacity-55 hover:opacity-100"
+      }`}
+    >
+      {active && (
+        <span
+          aria-hidden
+          onAnimationEnd={onDone}
+          className={`absolute inset-0 -z-10 origin-left bg-text/15 ${runMs ? "tab-run" : "transition-transform duration-300 ease-linear"}`}
+          style={runMs ? { animationDuration: `${runMs}ms`, animationPlayState: paused ? "paused" : "running" } : { transform: `scaleX(${Math.min(1, Math.max(0, fill ?? 0))})` }}
+        />
+      )}
+      {label}
+    </button>
+  );
+}
+
 function ModeClip({ mode }: { mode: { name: string; file: string; ratio: number; cues: Cue[] } }) {
   const clip = useClip();
   const active = cueIndex(mode.cues, clip.time);
+  const start = mode.cues[active]?.at ?? 0;
+  const end = mode.cues[active + 1]?.at ?? (clip.duration || start + 6);
   return (
     <div className="mt-8">
       <Frame ratio={clip.ratio ?? mode.ratio} className="mx-auto max-w-4xl">
@@ -209,14 +259,7 @@ function ModeClip({ mode }: { mode: { name: string; file: string; ratio: number;
       <ol className="mx-auto mt-5 flex max-w-5xl flex-wrap justify-center gap-2">
         {mode.cues.map((cue, i) => (
           <li key={cue.chip}>
-            <button
-              type="button"
-              onClick={() => clip.seek(cue.at)}
-              aria-current={i === active ? "step" : undefined}
-              className={`rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition-colors duration-300 ${i === active ? "border-text bg-text text-canvas" : "border-line bg-surface text-muted hover:text-text"}`}
-            >
-              {cue.chip}
-            </button>
+            <PlayingTab label={cue.chip} active={i === active} fill={(clip.time - start) / Math.max(0.5, end - start)} onClick={() => clip.seek(cue.at)} />
           </li>
         ))}
       </ol>
@@ -229,70 +272,69 @@ function ModeClip({ mode }: { mode: { name: string; file: string; ratio: number;
 
 export type Spot = { chip: string; text: string; area: [number, number, number, number] | null };
 
-/** The editor, as a picture you can look around: pick a part and the view moves in on it. */
+const SPOT_MS = 4200;
+
+/** The editor, as a picture with its parts pointed out one after another: a light box sits over the part being described. */
 export function EditorTour({ src, width, height, spots }: { src: string; width: number; height: number; spots: Spot[] }) {
   const [index, setIndex] = useState(0);
-  const [touched, setTouched] = useState(false);
+  const [seen, setSeen] = useState(false);
   const box = useRef<HTMLDivElement | null>(null);
 
-  // Walks through the parts by itself while on screen, until someone picks one.
+  // The tabs only run while the picture is on screen.
   useEffect(() => {
-    if (touched || reducedMotion()) return;
-    let seen = false;
-    const watch = new IntersectionObserver(([e]) => (seen = e.isIntersecting), { threshold: 0.4 });
+    const watch = new IntersectionObserver(([e]) => setSeen(e.isIntersecting), { threshold: 0.4 });
     if (box.current) watch.observe(box.current);
-    const timer = window.setInterval(() => seen && setIndex((i) => (i + 1) % spots.length), 4200);
-    return () => {
-      watch.disconnect();
-      window.clearInterval(timer);
-    };
-  }, [touched, spots.length]);
+    return () => watch.disconnect();
+  }, []);
 
   const area = spots[index].area;
-  let scale = 1;
-  let cx = 0.5;
-  let cy = 0.5;
-  if (area) {
-    const [x, y, w, h] = [area[0] / width, area[1] / height, area[2] / width, area[3] / height];
-    scale = Math.min(2.4, Math.max(1, Math.min(0.86 / w, 0.86 / h)));
-    const half = 0.5 / scale;
-    cx = Math.min(Math.max(x + w / 2, half), 1 - half);
-    cy = Math.min(Math.max(y + h / 2, half), 1 - half);
-  }
+  // The last part pointed at keeps its place while the box fades out (for "Editor", the whole picture).
+  const [last, setLast] = useState(area);
+  if (area && area !== last) setLast(area);
+  const at = area ?? last;
 
   return (
     <div ref={box}>
       <div role="tablist" aria-label="Parts of the editor" className="flex flex-wrap justify-center gap-2">
         {spots.map((s, i) => (
-          <button
-            key={s.chip}
-            type="button"
+          <PlayingTab
+            key={`${s.chip}-${i === index ? index : "idle"}`}
             role="tab"
-            aria-selected={i === index}
-            onClick={() => {
-              setTouched(true);
-              setIndex(i);
-            }}
-            className={`rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition-colors duration-300 ${i === index ? "border-text bg-text text-canvas" : "border-line bg-surface text-muted hover:text-text"}`}
-          >
-            {s.chip}
-          </button>
+            label={s.chip}
+            active={i === index}
+            runMs={SPOT_MS}
+            paused={!seen}
+            onDone={() => setIndex((n) => (n + 1) % spots.length)}
+            onClick={() => setIndex(i)}
+          />
         ))}
       </div>
       <p aria-live="polite" className="mx-auto mt-4 min-h-[3.25rem] max-w-xl text-balance text-center text-lg">
         {spots[index].text}
       </p>
-      <Frame ratio={width / height} className="mx-auto mt-6 max-w-5xl">
-        {/* eslint-disable-next-line @next/next/no-img-element -- a remote picture that is zoomed with a transform */}
+      <Frame ratio={width / height} className="relative mx-auto mt-6 max-w-5xl">
+        {/* eslint-disable-next-line @next/next/no-img-element -- a remote picture, shown whole */}
         <img
           src={src}
           alt="The Showthrough editor: tabs on the left, the preview in the middle, the timeline along the bottom"
           width={width}
           height={height}
           loading="lazy"
-          className="block size-full origin-top-left transition-transform duration-[900ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-          style={{ transform: `translate(${(0.5 - cx * scale) * 100}%, ${(0.5 - cy * scale) * 100}%) scale(${scale})` }}
+          className="block size-full"
         />
+        {at && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute rounded-[10px] border-2 border-white bg-white/20 shadow-[0_0_0_1px_rgb(0_0_0/0.25),0_10px_30px_-8px_rgb(0_0_0/0.5)] transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+            style={{
+              left: `${(at[0] / width) * 100}%`,
+              top: `${(at[1] / height) * 100}%`,
+              width: `${(at[2] / width) * 100}%`,
+              height: `${(at[3] / height) * 100}%`,
+              opacity: area ? 1 : 0,
+            }}
+          />
+        )}
       </Frame>
     </div>
   );

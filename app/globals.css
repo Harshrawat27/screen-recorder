@@ -406,3 +406,22 @@ html {
     animation: none;
   }
 }
+
+/* A tab that plays by itself (the Mac landing page): its fill grows from the left for as long as its part lasts. */
+@keyframes tab-run {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.tab-run {
+  animation: tab-run linear forwards;
+}
+/* Less motion: the tabs don't run by themselves (the lit one is simply filled). */
+@media (prefers-reduced-motion: reduce) {
+  .tab-run {
+    animation: none;
+  }
+}
