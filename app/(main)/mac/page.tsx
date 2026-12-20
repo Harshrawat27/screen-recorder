@@ -182,8 +182,25 @@ export default async function MacPage({ searchParams }: PageProps<"/mac">) {
             macOS 14 or later. ${MAC_PRICE} once, no subscription.
           </p>
 
+          {/* The Mac app's 3D MacBook mockup, as recorded. */}
           <div className="mt-14">
-            <ModeShowcase modes={modes} />
+            <div className="mx-auto max-w-5xl overflow-hidden rounded-[22px] border border-line bg-canvas shadow-[0_50px_100px_-50px_rgb(0_0_0/0.5)]" style={{ aspectRatio: "16 / 9" }}>
+              <video
+                src={macAsset("perfect-size-mac-recording.mp4")}
+                autoPlay
+                muted
+                loop
+                playsInline
+                preload="metadata"
+                disablePictureInPicture
+                aria-label="A screen recording shown on a 3D MacBook in the Showthrough Mac app"
+                className="pointer-events-none block size-full object-cover"
+              />
+            </div>
+            <p className="mt-4 inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-[13px] font-medium text-muted">
+              <span className="size-1.5 rounded-full bg-[#F35733]" />
+              Built-in 3D MacBook mockup, for demo videos that look like launches
+            </p>
           </div>
         </section>
 
@@ -200,21 +217,15 @@ export default async function MacPage({ searchParams }: PageProps<"/mac">) {
           </div>
         </section>
 
-        {/* The 3D MacBook mockup */}
-        <section id="mockup" className="mx-auto max-w-6xl scroll-mt-20 px-5 py-20 sm:px-8 sm:py-28">
-          <ClipSection
-            eyebrow="3D mockup"
-            title="Put it on a MacBook. In 3D."
-            file="perfect-size-mac-recording.mp4"
-            cues={[
-              {
-                at: 0,
-                chip: "Mockup",
-                text: "Your recording plays on a 3D MacBook that drifts in and settles, like a launch video. When you zoom, the camera moves in to the screen.",
-              },
-            ]}
-            tags={["Lit and shadowed", "Moves on its own, or with your iPhone", "Exports like any other video"]}
-          />
+        {/* Two ways to record */}
+        <section id="modes" className="mx-auto max-w-6xl scroll-mt-20 px-5 py-20 text-center sm:px-8 sm:py-28">
+          <p className="inline-flex rounded-full border border-line bg-surface px-3 py-1 text-[13px] font-medium">Two ways to record</p>
+          <h2 className="mx-auto mt-5 max-w-3xl text-balance text-[40px] leading-[1.04] sm:text-[56px]" style={{ letterSpacing: "-0.025em" }}>
+            Polish it, or just send it.
+          </h2>
+          <div className="mt-10">
+            <ModeShowcase modes={modes} />
+          </div>
         </section>
 
         {/* Features, each with its clip */}

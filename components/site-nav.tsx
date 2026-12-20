@@ -25,19 +25,22 @@ function navLinks(locale: Locale): { href: string; label: string; demo?: boolean
   ];
 }
 
-/**
- * The Apple icon on the Mac page's download buttons: public/apple.png used as a mask, so it takes
- * the text colour (black or white with the theme, and with the button it's on).
- */
-export function AppleIcon({ className = "size-4" }: { className?: string }) {
+/** A picture in public/ used as a mask, so it takes the text colour (with the theme and the button it's on). */
+function MaskIcon({ src, className }: { src: string; className: string }) {
   return (
     <span
       aria-hidden
       className={`inline-block shrink-0 bg-current ${className}`}
-      style={{ maskImage: "url(/apple.png)", WebkitMaskImage: "url(/apple.png)", maskSize: "contain", WebkitMaskSize: "contain", maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat", maskPosition: "center", WebkitMaskPosition: "center" }}
+      style={{ maskImage: `url(${src})`, WebkitMaskImage: `url(${src})`, maskSize: "contain", WebkitMaskSize: "contain", maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat", maskPosition: "center", WebkitMaskPosition: "center" }}
     />
   );
 }
+
+/** The Apple icon on the Mac download buttons (public/apple.png). */
+export const AppleIcon = ({ className = "size-4" }: { className?: string }) => <MaskIcon src="/apple.png" className={className} />;
+
+/** The Chrome icon on the Chrome extension buttons (public/chrome.png). */
+export const ChromeIcon = ({ className = "size-4" }: { className?: string }) => <MaskIcon src="/chrome.png" className={className} />;
 
 /**
  * `mac`: the Mac app's page (/mac). The button on the right buys the Mac app.
@@ -100,8 +103,9 @@ export function SiteNav({ locale = "en", mac }: { locale?: Locale; mac?: { buy: 
                 href={site.chromeStoreUrl}
                 target="_blank"
                 rel="noopener"
-                className="hidden h-10 items-center whitespace-nowrap rounded-[10px] border border-line bg-surface px-4 text-sm font-semibold text-text transition-colors hover:bg-sunken md:inline-flex"
+                className="hidden h-10 items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-line bg-surface px-4 text-sm font-semibold text-text transition-colors hover:bg-sunken md:inline-flex"
               >
+                <ChromeIcon className="size-[15px]" />
                 {t.cta}
               </a>
               <a

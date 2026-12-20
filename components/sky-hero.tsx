@@ -8,7 +8,7 @@ import { buttonClass } from '@/components/ui';
 import { type Locale, fill, localePath } from '@/lib/i18n';
 import { homeCopy } from '@/lib/i18n/home';
 import { MAC_DOWNLOAD_URL, TEAM_PRICE } from '@/lib/pricing';
-import { AppleIcon } from '@/components/site-nav';
+import { AppleIcon, ChromeIcon } from '@/components/site-nav';
 import './sky-hero.css';
 
 // Cloudflare's mark (from Simple Icons, CC0), set in front of the first "Cloudflare" in a line.
@@ -68,7 +68,8 @@ export function SkyHero({ price, locale = 'en' }: { price: number; locale?: Loca
             {homeCopy(locale).nav.mac}
           </a>
           <div className='flex flex-col items-center'>
-            <a href={site.chromeStoreUrl} target='_blank' rel='noopener' className={buttonClass('secondary', 'lg', 'px-7')}>
+            <a href={site.chromeStoreUrl} target='_blank' rel='noopener' className={buttonClass('secondary', 'lg', 'gap-2 px-7')}>
+              <ChromeIcon className='size-[18px]' />
               {t.chromeButton}
             </a>
             <p className='mt-1.5 text-xs text-muted'>{t.chromeNote}</p>
