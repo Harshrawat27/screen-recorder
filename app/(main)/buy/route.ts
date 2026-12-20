@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { canUpgrade, createCheckout, ownAccess } from "@/lib/billing";
 import { requestOrigin } from "@/lib/origin";
 import { getSession } from "@/lib/session";
-import { PUBLIC_CODES, type SalePlan } from "@/lib/pricing";
+import { PUBLIC_CODES, type SalePlan, XMAS_SALE, xmasOn } from "@/lib/pricing";
 
 export const dynamic = "force-dynamic";
 
@@ -17,8 +17,9 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   // An optional discount code, e.g. /buy?code=INDIA50. Only codes we publish are passed on.
   const asked = url.searchParams.get("code")?.toUpperCase() ?? null;
-  const code = asked && (PUBLIC_CODES as readonly string[]).includes(asked) ? asked : null;
   const wanted = url.searchParams.get("plan") as SalePlan | null;
+  // During the Christmas sale the Mac app gets its code (30% off), even without one in the link.
+  const code = asked && (PUBLIC_CODES as readonly string[]).includes(asked) ? asked : wanted === "mac" && xmasOn() ? XMAS_SALE.code : null;
   let plan: SalePlan = wanted && PLANS.includes(wanted) ? wanted : "individual";
   const query = new URLSearchParams();
   if (plan !== "individual") query.set("plan", plan);

@@ -69,10 +69,17 @@ export const tiers: Tier[] = [
 ];
 
 /** Discount codes a "Buy" link may pre-apply at checkout (/buy?code=...). Create each one in Dodo. */
-export const PUBLIC_CODES = ["INDIA50", "INDIA30"] as const;
+export const PUBLIC_CODES = ["INDIA50", "INDIA30", "XMAS30"] as const;
 /** 30% off for visitors in India (components/india-sale.tsx), until `ends`. Create the code in Dodo for Individual and Team. */
 export const INDIA_SALE = { code: "INDIA30", percent: 30, ends: "2026-12-15T16:00:00+05:30" } as const;
 export const INDIA_CODE = "INDIA50";
+/**
+ * The Christmas sale, until `ends`: Individual and Team stay at $39 and $79 (then $59 and $99,
+ * WAS_PRICE: change the Dodo prices and INDIVIDUAL_PRICE / TEAM_PRICE when it ends). The Mac app
+ * gets `code` (30% off), applied by itself on /buy?plan=mac. A bar above the navbar shows the sale.
+ */
+export const XMAS_SALE = { code: "XMAS30", percent: 30, ends: "2026-12-31T23:59:59+05:30" } as const;
+export const xmasOn = (now = Date.now()) => now < Date.parse(XMAS_SALE.ends);
 
 export type TierState = "closed" | "open" | "ended" | "later";
 

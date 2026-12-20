@@ -1,13 +1,14 @@
 import Image from "next/image";
 import { CheckIcon, LogoMark, buttonClass } from "@/components/ui";
-import { MacCountdownBig, MacTag } from "@/components/mac-countdown";
-import { MACS } from "@/lib/pricing";
+import { AppleIcon } from "@/components/site-nav";
+import { MACS, MAC_DOWNLOAD_URL, MAC_PRICE } from "@/lib/pricing";
+import { macAsset } from "@/lib/mac-assets";
 import { site } from "@/lib/site";
 import { type Locale, fill } from "@/lib/i18n";
 import { landingCopy } from "@/lib/i18n/landing";
 
 // Home page, every language (words in lib/i18n/landing.ts): how Showthrough compares with the big names, a note from the founder,
-// and the Mac app that's coming. Black and white; every colour comes from theme tokens.
+// and the Mac app. Black and white; every colour comes from theme tokens.
 
 function Heading({ eyebrow, title, body }: { eyebrow?: string; title: string; body?: string }) {
   return (
@@ -188,66 +189,85 @@ export function FounderNote({ locale = "en" }: { locale?: Locale }) {
   );
 }
 
-/* ---------- Mac app, coming soon ---------- */
+/* ---------- Mac app ---------- */
 
-export function MacComingSoon({ price, locale = "en" }: { price: number; locale?: Locale }) {
+/** The Mac app's 3D MacBook clip (assets.showthrough.com), shown on the home page and on /mac. */
+export const MAC_MOCKUP_CLIP = macAsset("Showthrough 2026-12-20 at 17.32.30.mp4");
+
+// Small marks for the Mac features, drawn as plain line icons.
+const MAC_ICONS = [
+  // 3D mockup: a laptop
+  <path key="a" d="M5 6.5A1.5 1.5 0 0 1 6.5 5h11A1.5 1.5 0 0 1 19 6.5V15H5zM3 17h18l-1 2H4z" />,
+  // Zoom: a magnifier with plus
+  <path key="b" d="M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zm0 3.5v6M7.5 10.5h6M15.5 15.5 20 20" />,
+  // Captions: a box with lines
+  <path key="c" d="M4 6h16v12H4zM7 13h4M13 13h4M7 16h7" />,
+  // Screenshot: corners and an arrow
+  <path key="d" d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M9 15l6-6m0 0h-4m4 0v4" />,
+  // Any window: two windows
+  <path key="e" d="M3 5h12v9H3zM9 10h12v9H9z" />,
+  // Clean: a sparkle
+  <path key="f" d="M12 3c.7 4.4 2.6 6.3 7 7-4.4.7-6.3 2.6-7 7-.7-4.4-2.6-6.3-7-7 4.4-.7 6.3-2.6 7-7z" />,
+];
+
+export function MacComingSoon({ locale = "en" }: { price?: number; locale?: Locale }) {
   const t = landingCopy(locale).mac;
   return (
     <section id="mac" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-24 sm:px-8 sm:py-32">
-      <div className="relative isolate overflow-hidden rounded-[32px] border border-line bg-surface px-6 py-16 sm:px-12 sm:py-20">
-        {/* Dot grid, fading out towards the edges */}
-        <div
-          aria-hidden
-          className="absolute inset-0 -z-10 text-text opacity-[0.22]"
-          style={{
-            backgroundImage: "radial-gradient(currentColor 1.2px, transparent 1.3px)",
-            backgroundSize: "20px 20px",
-            maskImage: "radial-gradient(ellipse 75% 70% at 50% 45%, #000 30%, transparent 80%)",
-            WebkitMaskImage: "radial-gradient(ellipse 75% 70% at 50% 45%, #000 30%, transparent 80%)",
-          }}
-        />
-        <div className="text-center">
-          <MacTag soon={t.soon} available={t.available} />
+      <div className="mx-auto max-w-3xl text-center">
+        <p className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3.5 py-1.5 text-[13px] font-medium shadow-[0_1px_2px_rgb(0_0_0/0.04)]">
+          <AppleIcon className="size-[13px] -mt-px" />
+          {t.eyebrow}
+        </p>
+        <h2 className="mt-5 text-balance text-[40px] leading-[1.04] sm:text-[60px]" style={{ letterSpacing: "-0.025em" }}>
+          {t.title}
+        </h2>
+        <p className="mx-auto mt-5 max-w-2xl text-lg leading-relaxed text-muted">{t.body}</p>
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
+          <a href={MAC_DOWNLOAD_URL} className={buttonClass("primary", "lg", "gap-2 px-7")}>
+            <AppleIcon className="size-[18px] -mt-0.5" />
+            {t.download}
+          </a>
+          <a href="/mac" className={buttonClass("secondary", "lg", "px-7")}>
+            {t.button}
+          </a>
         </div>
-        <Heading title={t.title} body={t.body} />
-        <div className="text-center">
-          <MacCountdownBig live={t.live} labels={t.units} timer={t.timer} />
-        </div>
+        <p className="mt-4 text-sm text-muted">{fill(t.note, { mac: MAC_PRICE, ind: MACS.individual, team: MACS.team })}</p>
+      </div>
 
-        {/* The Mac app in use, in the same frame as before */}
-        <div className="mx-auto mt-12 max-w-3xl overflow-hidden rounded-[18px] border border-line bg-canvas shadow-[0_40px_80px_-40px_rgb(0_0_0/0.45)] sm:mt-14">
+      {/* The Mac app's 3D MacBook, as recorded. */}
+      <div className="relative mt-14 sm:mt-16">
+        <div aria-hidden className="absolute -inset-x-6 -inset-y-10 -z-10 rounded-[48px] bg-[radial-gradient(60%_60%_at_50%_45%,rgb(243_87_51/0.16),transparent_70%)] blur-2xl" />
+        <div className="overflow-hidden rounded-[24px] border border-line bg-canvas shadow-[0_50px_100px_-50px_rgb(0_0_0/0.55)]" style={{ aspectRatio: "16 / 9" }}>
           <video
-            src="https://assets.showthrough.com/landing%20page/mac-coming-soon.mp4"
+            src={MAC_MOCKUP_CLIP}
             autoPlay
             muted
             loop
             playsInline
             preload="metadata"
             disablePictureInPicture
-            aria-hidden
-            className="pointer-events-none block h-auto w-full"
+            aria-label="A screen recording shown on a 3D MacBook in the Showthrough Mac app"
+            className="pointer-events-none block size-full object-cover"
           />
         </div>
-
-        <ul className="mx-auto mt-12 grid max-w-3xl gap-4 text-left sm:grid-cols-3">
-          {t.features.map(([title, body]) => ({ t: title, b: body })).map((f) => (
-            <li key={f.t} className="rounded-[16px] border border-line bg-surface/80 p-4 backdrop-blur">
-              <span className="grid size-7 place-items-center rounded-full bg-text text-canvas">
-                <CheckIcon className="size-3.5" />
-              </span>
-              <p className="mt-3 text-[15px] font-semibold">{f.t}</p>
-              <p className="mt-1 text-[14px] leading-snug text-muted">{f.b}</p>
-            </li>
-          ))}
-        </ul>
-
-        <div className="mt-10 flex flex-col items-center gap-3 text-center">
-          <a href="#pricing" className={buttonClass("primary", "lg")}>
-            {t.button}
-          </a>
-          <p className="text-sm text-muted">{fill(t.note, { ind: MACS.individual, price, team: MACS.team })}</p>
-        </div>
       </div>
+
+      <ul className="mt-14 grid gap-x-10 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+        {t.features.map(([title, body], i) => (
+          <li key={title} className="flex gap-4">
+            <span className="grid size-10 shrink-0 place-items-center rounded-[12px] border border-line bg-surface text-text">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="size-5" aria-hidden>
+                {MAC_ICONS[i % MAC_ICONS.length]}
+              </svg>
+            </span>
+            <div>
+              <p className="text-[16px] font-semibold">{title}</p>
+              <p className="mt-1 text-[15px] leading-relaxed text-muted">{body}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

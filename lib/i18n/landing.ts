@@ -15,11 +15,13 @@ export type LandingCopy = {
   compare: { title: string; body: string; rows: { label: string; cells: Cell[] }[]; note: string; yes: string; no: string };
   founder: { title: string; paras: string[]; listIntro: string; principles: [string, string][]; email: string; role: string };
   mac: {
+    eyebrow: string;
     title: string;
     body: string;
     features: [string, string][];
+    download: string;
     button: string;
-    note: string; // {ind} {price} {team}
+    note: string; // {mac}: the Mac app's own price; {ind} and {team}: Macs with Individual and Team
     soon: string;
     available: string;
     live: string;
@@ -134,15 +136,20 @@ const en: LandingCopy = {
     role: "Founder of Showthrough",
   },
   mac: {
-    title: "Showthrough for Mac.",
-    body: "Record any app, not just Chrome. Your camera and controls float above everything, and the link is ready the moment you stop.",
+    eyebrow: "Showthrough for Mac",
+    title: "Everything above. Polished on your Mac.",
+    body: "The Mac app records any app, then does the editing for you: zooms on every click, a smooth cursor, your camera in a glass frame, and your screen on a 3D MacBook.",
     features: [
-      ["Any app, any window", "Record the whole screen, one window or just an area."],
-      ["Share or keep it local", "Upload to your Cloudflare as you talk, or save an MP4 on your Mac."],
-      ["One shortcut", "Start, stop and share without leaving what you’re doing."],
+      ["A 3D MacBook mockup", "Put your recording on a MacBook that drifts in and settles, like a launch video."],
+      ["Automatic zooms", "Every click becomes a smooth zoom to what you're showing. Keep, move or remove any of them."],
+      ["Captions, made on your Mac", "Your voice becomes captions on the Mac itself, word by word, in the style you pick."],
+      ["Screenshots that explain themselves", "Press ⌥⇧4, drag over something, then add arrows, boxes, text or blur."],
+      ["Any app, any window", "The whole screen, one window or just an area, with your camera, mic and Mac's sound."],
+      ["Only your work shows up", "The recording bar, drawing tools and desktop icons never end up in the video."],
     ],
-    button: "See pricing",
-    note: "Every paid plan comes with Mac licenses: {ind} with Individual (${price}), {team} with Team.",
+    download: "Download for Mac",
+    button: "See the Mac app",
+    note: "${mac} once on its own, or included: {ind} Macs with Individual, {team} with Team.",
     soon: "Coming soon",
     available: "Available now",
     live: "The Mac app is live",
@@ -257,15 +264,20 @@ const de: LandingCopy = {
     role: "Gründer von Showthrough",
   },
   mac: {
-    title: "Showthrough für Mac.",
-    body: "Nimm jede App auf, nicht nur Chrome. Kamera und Steuerung schweben über allem, und der Link ist bereit, sobald du stoppst.",
+    eyebrow: "Showthrough für Mac",
+    title: "Alles oben. Ausgefeilt auf deinem Mac.",
+    body: "Die Mac-App nimmt jede App auf und übernimmt danach das Schneiden: Zooms bei jedem Klick, ein ruhiger Mauszeiger, deine Kamera im Glasrahmen und dein Bildschirm auf einem 3D-MacBook.",
     features: [
-      ["Jede App, jedes Fenster", "Nimm den ganzen Bildschirm, ein Fenster oder nur einen Bereich auf."],
-      ["Teilen oder lokal behalten", "Lade schon beim Sprechen in dein Cloudflare hoch oder speichere eine MP4 auf deinem Mac."],
-      ["Ein Tastenkürzel", "Starten, stoppen und teilen, ohne deine Arbeit zu verlassen."],
+      ["3D-MacBook-Mockup", "Zeig deine Aufnahme auf einem MacBook, das ins Bild gleitet und zur Ruhe kommt, wie in einem Launch-Video."],
+      ["Automatische Zooms", "Jeder Klick wird zu einem sanften Zoom auf das, was du zeigst. Behalte, verschiebe oder entferne jeden."],
+      ["Untertitel, direkt auf deinem Mac", "Deine Stimme wird auf dem Mac selbst zu Untertiteln, Wort für Wort, im Stil deiner Wahl."],
+      ["Screenshots, die sich selbst erklären", "Drück ⌥⇧4, zieh über etwas und füge Pfeile, Rahmen, Text oder Unschärfe hinzu."],
+      ["Jede App, jedes Fenster", "Der ganze Bildschirm, ein Fenster oder nur ein Bereich, mit Kamera, Mikrofon und Mac-Ton."],
+      ["Nur deine Arbeit ist zu sehen", "Aufnahmeleiste, Zeichenwerkzeuge und Schreibtischsymbole landen nie im Video."],
     ],
-    button: "Preise ansehen",
-    note: "Jeder bezahlte Plan enthält Mac-Lizenzen: {ind} mit Individual ({price} $), {team} mit Team.",
+    download: "Für Mac laden",
+    button: "Zur Mac-App",
+    note: "Einzeln einmalig {mac} $, oder inklusive: {ind} Macs mit Individual, {team} mit Team.",
     soon: "Demnächst",
     available: "Jetzt verfügbar",
     live: "Die Mac-App ist da",
@@ -380,15 +392,20 @@ const fr: LandingCopy = {
     role: "Fondateur de Showthrough",
   },
   mac: {
-    title: "Showthrough pour Mac.",
-    body: "Enregistrez n’importe quelle app, pas seulement Chrome. Votre caméra et les commandes restent au-dessus de tout, et le lien est prêt dès que vous arrêtez.",
+    eyebrow: "Showthrough pour Mac",
+    title: "Tout ce qui précède. Peaufiné sur votre Mac.",
+    body: "L’app Mac enregistre n’importe quelle app, puis fait le montage pour vous : un zoom à chaque clic, un curseur fluide, votre caméra dans un cadre en verre et votre écran sur un MacBook en 3D.",
     features: [
-      ["N’importe quelle app ou fenêtre", "Enregistrez tout l’écran, une fenêtre ou juste une zone."],
-      ["Partager ou garder en local", "Envoyez vers votre Cloudflare pendant que vous parlez, ou enregistrez un MP4 sur votre Mac."],
-      ["Un seul raccourci", "Démarrez, arrêtez et partagez sans quitter ce que vous faites."],
+      ["Une maquette MacBook en 3D", "Affichez votre enregistrement sur un MacBook qui glisse et se pose, comme dans une vidéo de lancement."],
+      ["Des zooms automatiques", "Chaque clic devient un zoom fluide sur ce que vous montrez. Gardez, déplacez ou supprimez chacun d’eux."],
+      ["Des sous-titres créés sur votre Mac", "Votre voix devient des sous-titres sur le Mac lui-même, mot par mot, dans le style choisi."],
+      ["Des captures qui s’expliquent d’elles-mêmes", "Appuyez sur ⌥⇧4, sélectionnez une zone, puis ajoutez flèches, cadres, texte ou flou."],
+      ["N’importe quelle app ou fenêtre", "Tout l’écran, une fenêtre ou une zone, avec votre caméra, votre micro et le son du Mac."],
+      ["Seul votre travail apparaît", "La barre d’enregistrement, les outils de dessin et les icônes du bureau n’apparaissent jamais dans la vidéo."],
     ],
-    button: "Voir les tarifs",
-    note: "Chaque formule payante inclut des licences Mac : {ind} avec Individual ({price} $), {team} avec Team.",
+    download: "Télécharger pour Mac",
+    button: "Voir l’app Mac",
+    note: "{mac} $ une fois seule, ou inclus : {ind} Mac avec Individual, {team} avec Team.",
     soon: "Bientôt",
     available: "Disponible",
     live: "L’app Mac est disponible",
@@ -503,15 +520,20 @@ const ja: LandingCopy = {
     role: "Showthrough創業者",
   },
   mac: {
-    title: "Showthrough for Mac",
-    body: "Chromeだけでなく、どのアプリでも録画できます。カメラと操作ボタンはすべての上に表示され、止めた瞬間にリンクが用意されます。",
+    eyebrow: "Showthrough for Mac",
+    title: "上のすべてを、Macでさらに美しく。",
+    body: "Macアプリはどのアプリでも録画し、編集まで自動で行います。クリックごとのズーム、なめらかなカーソル、ガラスフレームのカメラ、そして3DのMacBookに映した画面。",
     features: [
-      ["どのアプリ、どのウィンドウでも", "画面全体、1つのウィンドウ、または一部の範囲を録画。"],
-      ["共有も、ローカル保存も", "話しながらCloudflareにアップロード、またはMacにMP4で保存。"],
-      ["ショートカット1つで", "作業を離れずに、開始・停止・共有。"],
+      ["3D MacBookモックアップ", "録画をMacBookに映し、ローンチ動画のようにすっと現れて落ち着きます。"],
+      ["自動ズーム", "クリックするたびに、見せたいところへなめらかにズーム。残す・動かす・削除も自由です。"],
+      ["Mac上で作る字幕", "声をMac上で字幕に変換。1語ずつ、選んだスタイルで表示します。"],
+      ["説明いらずのスクリーンショット", "⌥⇧4で範囲を選び、矢印・枠・テキスト・ぼかしを追加。"],
+      ["どのアプリ、どのウィンドウでも", "画面全体、1つのウィンドウ、または一部の範囲を、カメラ・マイク・Macの音と一緒に。"],
+      ["映るのはあなたの作業だけ", "録画バー、描画ツール、デスクトップアイコンは動画に映りません。"],
     ],
-    button: "料金を見る",
-    note: "有料プランにはすべてMacライセンスが付きます：Individual（${price}）は{ind}台、Teamは{team}台。",
+    download: "Mac版をダウンロード",
+    button: "Macアプリを見る",
+    note: "単体なら${mac}（1回のみ）。Individualには{ind}台分、Teamには{team}台分が含まれます。",
     soon: "近日公開",
     available: "公開中",
     live: "Macアプリ公開中",

@@ -200,6 +200,23 @@ export default async function MacPage({ searchParams }: PageProps<"/mac">) {
           </div>
         </section>
 
+        {/* The 3D MacBook mockup */}
+        <section id="mockup" className="mx-auto max-w-6xl scroll-mt-20 px-5 py-20 sm:px-8 sm:py-28">
+          <ClipSection
+            eyebrow="3D mockup"
+            title="Put it on a MacBook. In 3D."
+            file="Showthrough 2026-12-20 at 17.32.30.mp4"
+            cues={[
+              {
+                at: 0,
+                chip: "Mockup",
+                text: "Your recording plays on a 3D MacBook that drifts in and settles, like a launch video. When you zoom, the camera moves in to the screen.",
+              },
+            ]}
+            tags={["Lit and shadowed", "Moves on its own, or with your iPhone", "Exports like any other video"]}
+          />
+        </section>
+
         {/* Features, each with its clip */}
         <section id="features" className="mx-auto max-w-6xl scroll-mt-20 space-y-24 px-5 py-20 sm:space-y-32 sm:px-8 sm:py-28">
           <ClipSection
