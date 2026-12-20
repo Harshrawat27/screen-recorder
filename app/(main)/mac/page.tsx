@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteFooter } from "@/components/home-sections";
 import { JsonLd } from "@/components/json-ld";
-import { MacCountdownPill } from "@/components/mac-countdown";
 import { ClipCard, ClipSection, EditorTour, ModeShowcase } from "@/components/mac-landing";
 import { macAsset } from "@/lib/mac-assets";
 import { AppleIcon, SiteNav } from "@/components/site-nav";
@@ -157,33 +156,30 @@ export default async function MacPage({ searchParams }: PageProps<"/mac">) {
       </div>
       <main>
         {/* Hero */}
-        <section className="mx-auto max-w-6xl px-5 pb-20 pt-14 text-center sm:px-8 sm:pt-20">
+        <section className="mx-auto max-w-6xl px-5 pb-20 pt-8 text-center sm:px-8 sm:pt-12">
           {params.error !== undefined && (
             <p role="status" className="mx-auto mb-8 max-w-xl rounded-control border border-line bg-surface px-5 py-4 text-[15px]">
               We couldn&rsquo;t open checkout just now. Try again in a minute.
             </p>
           )}
-          <div className="flex justify-center">
-            <MacCountdownPill label="Launches in" live="Available now" />
-          </div>
-          <h1 className="mx-auto mt-6 max-w-[16ch] text-balance text-[48px] leading-[1] sm:text-[84px]" style={{ letterSpacing: "-0.035em" }}>
+          <h1 className="mx-auto max-w-[18ch] text-balance text-[44px] leading-[1] sm:text-[68px]" style={{ letterSpacing: "-0.035em" }}>
             Record once. The edit is already done.
           </h1>
-          <p className="mx-auto mt-6 max-w-xl text-xl leading-relaxed text-muted">
+          <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-muted">
             Showthrough for Mac records your screen, camera and voice, then adds the zooms, the smooth cursor and the background for you.
           </p>
-          <div className="mt-9 flex justify-center">
+          <div className="mt-7 flex justify-center">
             <a href={MAC_DOWNLOAD_URL} className={buttonClass("primary", "lg", "gap-2 !rounded-full px-7")}>
               <AppleIcon className="size-[18px] -mt-0.5" />
               Download for Mac
             </a>
           </div>
-          <p className="mt-4 text-sm text-muted">
+          <p className="mt-3 text-sm text-muted">
             macOS 14 or later. ${MAC_PRICE} once, no subscription.
           </p>
 
           {/* The Mac app's 3D MacBook mockup, as recorded. */}
-          <div className="mt-14">
+          <div className="mt-9">
             <div className="mx-auto max-w-5xl overflow-hidden rounded-[22px] border border-line bg-canvas shadow-[0_50px_100px_-50px_rgb(0_0_0/0.5)]" style={{ aspectRatio: "16 / 9" }}>
               <video
                 src={macAsset("perfect-size-mac-recording.mp4")}
