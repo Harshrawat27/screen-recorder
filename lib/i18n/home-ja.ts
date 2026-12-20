@@ -216,6 +216,7 @@ export const ja: HomeCopy = {
     support: "サポート",
     loomAlt: "Loomの代替",
     capAlt: "Capの代替",
+    screenStudioAlt: "Screen Studioの代替",
     vidyardAlt: "Vidyardの代替",
     screencastifyAlt: "Screencastifyの代替",
     allAlts: "代替ツール一覧",

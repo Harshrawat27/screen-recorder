@@ -23,7 +23,20 @@ function navLinks(locale: Locale): { href: string; label: string; demo?: boolean
   ];
 }
 
-export function SiteNav({ locale = "en" }: { locale?: Locale } = {}) {
+/** The download icon on the Mac page's buttons. */
+export function DownloadIcon({ className = "size-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" aria-hidden className={className}>
+      <path d="M10 3v9m0 0-3.5-3.5M10 12l3.5-3.5M4 14.5V16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-1.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/**
+ * `mac`: the Mac app's page (/mac). The Chrome extension link becomes "Download for Mac" and the
+ * button on the right buys the Mac app instead of "Start free".
+ */
+export function SiteNav({ locale = "en", mac }: { locale?: Locale; mac?: { download: string; buy: string; price: number } } = {}) {
   const t = homeCopy(locale).nav;
   const links = navLinks(locale);
   // Other languages have longer labels, so the full link row waits for wider screens.
@@ -55,9 +68,16 @@ export function SiteNav({ locale = "en" }: { locale?: Locale } = {}) {
               </li>
             ))}
             <li>
-              <a href={site.chromeStoreUrl} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-text">
-                {t.chrome}
-              </a>
+              {mac ? (
+                <a href={mac.download} className="inline-flex items-center gap-1.5 transition-colors hover:text-text">
+                  <DownloadIcon />
+                  Download for Mac
+                </a>
+              ) : (
+                <a href={site.chromeStoreUrl} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-text">
+                  {t.chrome}
+                </a>
+              )}
             </li>
           </ul>
         </div>
@@ -70,14 +90,23 @@ export function SiteNav({ locale = "en" }: { locale?: Locale } = {}) {
             {t.signIn}
           </Link>
           {/* The Chrome extension first: Studio works right away; Instant mode leads to sign-up (/start). */}
-          <a
-            href={site.chromeStoreUrl}
-            target="_blank"
-            rel="noopener"
-            className="btn-primary inline-flex h-10 items-center whitespace-nowrap rounded-[10px] bg-text px-4 text-sm font-semibold text-canvas transition-colors hover:bg-text/85"
-          >
-            {t.cta}
-          </a>
+          {mac ? (
+            <a
+              href={mac.buy}
+              className="btn-primary inline-flex h-10 items-center whitespace-nowrap rounded-[10px] bg-text px-4 text-sm font-semibold text-canvas transition-colors hover:bg-text/85"
+            >
+              Buy for ${mac.price}
+            </a>
+          ) : (
+            <a
+              href={site.chromeStoreUrl}
+              target="_blank"
+              rel="noopener"
+              className="btn-primary inline-flex h-10 items-center whitespace-nowrap rounded-[10px] bg-text px-4 text-sm font-semibold text-canvas transition-colors hover:bg-text/85"
+            >
+              {t.cta}
+            </a>
+          )}
         </div>
       </nav>
       </div>

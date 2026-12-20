@@ -117,6 +117,7 @@ export type HomeCopy = {
     support: string;
     loomAlt: string;
     capAlt: string;
+    screenStudioAlt: string;
     vidyardAlt: string;
     screencastifyAlt: string;
     allAlts: string;

@@ -711,6 +711,7 @@ function footerColumns(locale: Locale) {
       links: [
         { href: "/alternatives/loom", label: t.loomAlt },
         { href: "/alternatives/cap", label: t.capAlt },
+        { href: "/alternatives/screen-studio", label: t.screenStudioAlt },
         { href: "/alternatives/vidyard", label: t.vidyardAlt },
         { href: "/alternatives/screencastify", label: t.screencastifyAlt },
         { href: "/alternatives", label: t.allAlts },

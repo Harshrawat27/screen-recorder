@@ -216,6 +216,7 @@ export const fr: HomeCopy = {
     support: "Support",
     loomAlt: "Alternative à Loom",
     capAlt: "Alternative à Cap",
+    screenStudioAlt: "Alternative à Screen Studio",
     vidyardAlt: "Alternative à Vidyard",
     screencastifyAlt: "Alternative à Screencastify",
     allAlts: "Toutes les alternatives",

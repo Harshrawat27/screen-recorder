@@ -5,9 +5,9 @@ import { JsonLd } from "@/components/json-ld";
 import { MacCountdownPill } from "@/components/mac-countdown";
 import { ClipCard, ClipSection, EditorTour, ModeShowcase } from "@/components/mac-landing";
 import { macAsset } from "@/lib/mac-assets";
-import { SiteNav } from "@/components/site-nav";
+import { DownloadIcon, SiteNav } from "@/components/site-nav";
 import { CheckIcon, buttonClass } from "@/components/ui";
-import { INDIVIDUAL_PRICE, MACS, MAC_PRICE, TEAM_PRICE } from "@/lib/pricing";
+import { INDIVIDUAL_PRICE, MACS, MAC_DOWNLOAD_URL, MAC_PRICE, TEAM_PRICE } from "@/lib/pricing";
 import { breadcrumbSchema } from "@/lib/schema";
 import { site } from "@/lib/site";
 
@@ -153,7 +153,7 @@ export default async function MacPage({ searchParams }: PageProps<"/mac">) {
         }}
       />
       <div className="sky">
-        <SiteNav />
+        <SiteNav mac={{ download: MAC_DOWNLOAD_URL, buy: BUY, price: MAC_PRICE }} />
       </div>
       <main>
         {/* Hero */}
@@ -172,15 +172,15 @@ export default async function MacPage({ searchParams }: PageProps<"/mac">) {
           <p className="mx-auto mt-6 max-w-xl text-xl leading-relaxed text-muted">
             Showthrough for Mac records your screen, camera and voice, then adds the zooms, the smooth cursor and the background for you.
           </p>
-          <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
-            <a href={BUY} className={buttonClass("primary", "lg")}>
-              Get it for ${MAC_PRICE}
-            </a>
-            <a href="#editor" className={buttonClass("secondary", "lg")}>
-              See the editor
+          <div className="mt-9 flex justify-center">
+            <a href={MAC_DOWNLOAD_URL} className={buttonClass("primary", "lg", "gap-2")}>
+              <DownloadIcon className="size-5" />
+              Download for Mac
             </a>
           </div>
-          <p className="mt-4 text-sm text-muted">Pay once. No subscription. No account needed. macOS 14 or later.</p>
+          <p className="mt-4 text-sm text-muted">
+            macOS 14 or later. ${MAC_PRICE} once, no subscription.
+          </p>
 
           <div className="mt-14">
             <ModeShowcase modes={modes} />
