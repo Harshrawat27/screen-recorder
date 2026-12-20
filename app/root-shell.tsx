@@ -7,6 +7,7 @@ import './globals.css';
 import { VercelAnalytics } from '@/components/vercel-analytics';
 import { Analytics as ProductAnalytics } from '@/components/analytics';
 import { IndiaOffer } from '@/components/india-offer';
+import { Snow } from '@/components/snow';
 import type { Locale } from '@/lib/i18n';
 // Self-hosted (SIL Open Font License) so builds work offline.
 // Newsreader for headings, Instrument Sans for body text and buttons.
@@ -104,6 +105,7 @@ export function RootShell({ lang, locale = 'en', children }: { lang: string; loc
         <VercelAnalytics />
         <ProductAnalytics locale={locale} />
         <IndiaOffer />
+        <Snow />
       </body>
     </html>
   );
