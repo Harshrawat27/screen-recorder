@@ -3,12 +3,10 @@ import { HeroShader } from '@/components/hero-shader';
 import { ModeHeadline } from '@/components/mode-headline';
 import { SendToComputer } from '@/components/send-to-computer';
 import { SiteNav } from '@/components/site-nav';
-import { site } from '@/lib/site';
 import { buttonClass } from '@/components/ui';
 import { type Locale, fill, localePath } from '@/lib/i18n';
 import { homeCopy } from '@/lib/i18n/home';
-import { MAC_DOWNLOAD_URL, TEAM_PRICE } from '@/lib/pricing';
-import { AppleIcon, ChromeIcon } from '@/components/site-nav';
+import { TEAM_PRICE } from '@/lib/pricing';
 import './sky-hero.css';
 
 // Cloudflare's mark (from Simple Icons, CC0), set in front of the first "Cloudflare" in a line.
@@ -61,19 +59,11 @@ export function SkyHero({ price, locale = 'en' }: { price: number; locale?: Loca
 
         <p className='mt-7 max-w-[52ch] text-lg leading-relaxed text-muted'>{withCloudflareLogo(t.sub)}</p>
 
-        <div className='mt-9 flex flex-wrap items-start justify-center gap-3'>
-          {/* The Mac app first; the free Chrome extension beside it (Instant mode leads to sign-up, /start). */}
-          <a href={MAC_DOWNLOAD_URL} className={buttonClass('primary', 'lg', 'gap-2 px-7')}>
-            <AppleIcon className='size-[18px] -mt-0.5' />
-            {homeCopy(locale).nav.mac}
+        <div className='mt-9 flex justify-center'>
+          {/* Signs in, then sets up or buys as needed (/start). */}
+          <a href='/start' className={buttonClass('primary', 'lg', 'px-7')}>
+            {t.startFree}
           </a>
-          <div className='flex flex-col items-center'>
-            <a href={site.chromeStoreUrl} target='_blank' rel='noopener' className={buttonClass('secondary', 'lg', 'gap-2 px-7')}>
-              <ChromeIcon className='size-[18px]' />
-              {t.chromeButton}
-            </a>
-            <p className='mt-1.5 text-xs text-muted'>{t.chromeNote}</p>
-          </div>
         </div>
         <p className='mt-5 text-sm font-medium text-text'>{t.freeLine}</p>
         {/* The most asked question on this page (most-opened FAQ). */}
