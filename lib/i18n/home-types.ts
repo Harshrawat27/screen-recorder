@@ -9,6 +9,8 @@ export type HomeCopy = {
     guide: string;
     blog: string;
     chrome: string;
+    /** "Download for Mac", on the navbar and hero buttons. */
+    mac: string;
     signIn: string;
     startFree: string;
     cta: string; // the navbar button, kept short so it fits on phones

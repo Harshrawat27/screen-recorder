@@ -95,7 +95,7 @@ export const privacyFr: LegalDoc = {
 export const termsFr: LegalDoc = {
   title: "Conditions d’utilisation",
   description: "Les conditions de Showthrough : licence, paiements, remboursement sous 7 jours, votre compte Cloudflare et vos contenus.",
-  updated: "11 décembre 2026",
+  updated: "20 décembre 2026",
   intro: [
     "Ces conditions couvrent Showthrough : le site web, le tableau de bord, les pages de partage et l’extension Chrome. En utilisant Showthrough, vous les acceptez. Elles sont courtes exprès.",
   ],
@@ -105,6 +105,7 @@ export const termsFr: LegalDoc = {
       p: [
         "Showthrough est un achat unique, pas un abonnement. Votre paiement donne à votre équipe une licence d’utilisation de Showthrough tant que le produit existe.",
         "Chaque achat effectué jusqu’ici inclut toutes les mises à jour futures : les anciennes formules à 29 $ et 39 $, Individual (39 $), Team (79 $) et le passage d’Individual à Team (40 $). Individual est pour une personne ; Team et les anciennes formules permettent d’ajouter des membres d’équipe. Si cela change pour les achats futurs, la page des tarifs l’indiquera à ce moment-là ; ce que vous avez acheté continue de fonctionner.",
+        "Showthrough contient des éléments créés par d’autres, comme des modèles 3D, des images et des sons, qui nous sont concédés sous licence pour être utilisés dans Showthrough. Vous pouvez les utiliser dans les vidéos et les images que vous créez avec Showthrough, mais vous ne pouvez pas les extraire, les copier, les partager ou les réutiliser séparément, en dehors de Showthrough.",
       ],
     },
     {

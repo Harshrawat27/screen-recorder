@@ -7,7 +7,8 @@ import { site } from '@/lib/site';
 import { buttonClass } from '@/components/ui';
 import { type Locale, fill, localePath } from '@/lib/i18n';
 import { homeCopy } from '@/lib/i18n/home';
-import { TEAM_PRICE } from '@/lib/pricing';
+import { MAC_DOWNLOAD_URL, TEAM_PRICE } from '@/lib/pricing';
+import { AppleIcon } from '@/components/site-nav';
 import './sky-hero.css';
 
 // Cloudflare's mark (from Simple Icons, CC0), set in front of the first "Cloudflare" in a line.
@@ -61,8 +62,12 @@ export function SkyHero({ price, locale = 'en' }: { price: number; locale?: Loca
         <p className='mt-7 max-w-[52ch] text-lg leading-relaxed text-muted'>{withCloudflareLogo(t.sub)}</p>
 
         <div className='mt-9 flex flex-wrap justify-center gap-3'>
-          {/* The Chrome extension first: Studio works right away; Instant mode leads to sign-up (/start). */}
-          <a href={site.chromeStoreUrl} target='_blank' rel='noopener' className={buttonClass('primary', 'lg', 'px-7')}>
+          {/* The Mac app first; the free Chrome extension beside it (Instant mode leads to sign-up, /start). */}
+          <a href={MAC_DOWNLOAD_URL} className={buttonClass('primary', 'lg', 'gap-2 px-7')}>
+            <AppleIcon className='size-[18px] -mt-0.5' />
+            {homeCopy(locale).nav.mac}
+          </a>
+          <a href={site.chromeStoreUrl} target='_blank' rel='noopener' className={buttonClass('secondary', 'lg', 'px-7')}>
             {t.startFree}
           </a>
         </div>

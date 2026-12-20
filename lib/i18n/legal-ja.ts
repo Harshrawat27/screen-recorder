@@ -95,7 +95,7 @@ export const privacyJa: LegalDoc = {
 export const termsJa: LegalDoc = {
   title: "利用規約",
   description: "Showthroughの利用規約：ライセンス、支払い、7日間の返金、あなたのCloudflareアカウント、あなたのコンテンツについて。",
-  updated: "2026年12月11日",
+  updated: "2026年12月20日",
   intro: [
     "この規約は、Showthroughのウェブサイト、ダッシュボード、共有ページ、Chrome拡張機能に適用されます。Showthroughを利用することで、この規約に同意したものとみなされます。あえて短くまとめています。",
   ],
@@ -105,6 +105,7 @@ export const termsJa: LegalDoc = {
       p: [
         "Showthroughはサブスクリプションではなく、一回払いの買い切りです。お支払いにより、製品が存在する限り、あなたのチームにShowthroughを利用するライセンスが付与されます。",
         "これまでのすべての購入には、今後のアップデートがすべて含まれます：以前の29ドル・39ドルのプラン、Individual（39ドル）、Team（79ドル）、IndividualからTeamへのアップグレード（40ドル）。Individualは一人用です。Teamと以前のプランではチームメンバーを追加できます。今後の購入でこれが変わる場合は、その時点で料金ページに記載します。購入済みのものは引き続き使用できます。",
+        "Showthroughには、3Dモデル、画像、サウンドなど、Showthrough内で使用するために第三者から私たちにライセンスされた素材が含まれています。これらはShowthroughで作成した動画や画像の中で使用できますが、Showthroughの外で単体として取り出したり、コピー、共有、再利用したりすることはできません。",
       ],
     },
     {

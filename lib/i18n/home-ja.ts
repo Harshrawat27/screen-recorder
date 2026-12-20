@@ -12,6 +12,7 @@ export const ja: HomeCopy = {
     guide: "セットアップ",
     blog: "ブログ",
     chrome: "Chrome拡張機能",
+    mac: "Mac版をダウンロード",
     signIn: "ログイン",
     startFree: "無料で始める",
     cta: "無料で開始",

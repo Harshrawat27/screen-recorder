@@ -14,6 +14,7 @@ export const en: HomeCopy = {
     guide: "Setup guide",
     blog: "Blog",
     chrome: "Chrome extension",
+    mac: "Download for Mac",
     signIn: "Sign in",
     startFree: "Start free",
     cta: "Start free",

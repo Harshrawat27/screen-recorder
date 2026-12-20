@@ -5,6 +5,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { LanguageMenu } from "@/components/language-menu";
 import { LogoMark } from "@/components/ui";
 import { site } from "@/lib/site";
+import { MAC_DOWNLOAD_URL } from "@/lib/pricing";
 import { type Locale, blogPath, localePath } from "@/lib/i18n";
 import { homeCopy } from "@/lib/i18n/home";
 import "./sky-hero.css";
@@ -72,18 +73,14 @@ export function SiteNav({ locale = "en", mac }: { locale?: Locale; mac?: { downl
                 )}
               </li>
             ))}
-            <li>
-              {mac ? (
+            {mac && (
+              <li>
                 <a href={mac.download} className="inline-flex items-center gap-1.5 transition-colors hover:text-text">
                   <AppleIcon className="size-[15px] -mt-0.5" />
                   Download for Mac
                 </a>
-              ) : (
-                <a href={site.chromeStoreUrl} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-text">
-                  {t.chrome}
-                </a>
-              )}
-            </li>
+              </li>
+            )}
           </ul>
         </div>
 
@@ -103,14 +100,24 @@ export function SiteNav({ locale = "en", mac }: { locale?: Locale; mac?: { downl
               Buy
             </a>
           ) : (
-            <a
-              href={site.chromeStoreUrl}
-              target="_blank"
-              rel="noopener"
-              className="btn-primary inline-flex h-10 items-center whitespace-nowrap rounded-[10px] bg-text px-4 text-sm font-semibold text-canvas transition-colors hover:bg-text/85"
-            >
-              {t.cta}
-            </a>
+            <>
+              {/* Secondary: the free Chrome extension. Primary: the Mac app. */}
+              <a
+                href={site.chromeStoreUrl}
+                target="_blank"
+                rel="noopener"
+                className="hidden h-10 items-center whitespace-nowrap rounded-[10px] border border-line bg-surface px-4 text-sm font-semibold text-text transition-colors hover:bg-sunken md:inline-flex"
+              >
+                {t.cta}
+              </a>
+              <a
+                href={MAC_DOWNLOAD_URL}
+                className="btn-primary inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-[10px] bg-text px-4 text-sm font-semibold text-canvas transition-colors hover:bg-text/85"
+              >
+                <AppleIcon className="size-[15px] -mt-0.5" />
+                {t.mac}
+              </a>
+            </>
           )}
         </div>
       </nav>

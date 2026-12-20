@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function Terms() {
   return (
-    <LegalPage title="Terms" updated="11 December 2026" path="/terms">
+    <LegalPage title="Terms" updated="20 December 2026" path="/terms">
       <p>
         These terms cover {site.name}: the website, the dashboard, the share pages and the Chrome extension. By using{" "}
         {site.name} you agree to them. They are short on purpose.
@@ -27,6 +27,11 @@ export default function Terms() {
         Every purchase so far includes every future update: the earlier $29 and $39 plans, Individual ($39), Team ($79) and the upgrade from
         Individual to Team ($40). Individual is for one person; Team and the earlier plans let you add team members. If this changes for future
         purchases, the pricing page will say so at the time; whatever you bought keeps working.
+      </p>
+      <p>
+        {site.name} includes material made by others, such as 3D models, pictures and sounds, licensed to us for use inside {site.name}. You may
+        use them in the videos and pictures you make with {site.name}, but you may not extract, copy, share or reuse any of them on their own,
+        outside {site.name}.
       </p>
 
       <h2>Payments and refunds</h2>
