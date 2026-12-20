@@ -731,6 +731,14 @@ function footerColumns(locale: Locale) {
 }
 
 /**
+ * Directory badges in the footer ("Listed on …"). Add one per line: where it links, the badge
+ * picture the directory gives you, its alt text, and its height in pixels.
+ */
+const FOOTER_BADGES: { href: string; src: string; alt: string; height: number }[] = [
+  { href: "https://macpip.com/apps/showthrough?ref=badge", src: "https://macpip.com/badge/showthrough.svg", alt: "Listed on MacPip", height: 58 },
+];
+
+/**
  * The footer. `path` is the current page's path without a language prefix ("/", "/privacy"…)
  * when the page exists in every language, so the language links go to the same page.
  */
@@ -775,6 +783,16 @@ export function SiteFooter({ locale = "en", path }: { locale?: Locale; path?: st
           </Link>
         ))}
       </nav>
+      {FOOTER_BADGES.length > 0 && (
+        <div className="mt-10 flex flex-wrap items-center gap-3">
+          {FOOTER_BADGES.map((b) => (
+            <a key={b.href} href={b.href} target="_blank" rel="noopener" className="inline-block transition-opacity hover:opacity-85">
+              {/* eslint-disable-next-line @next/next/no-img-element -- the directory's own badge, served by them */}
+              <img src={b.src} alt={b.alt} height={b.height} loading="lazy" style={{ height: b.height, width: "auto" }} />
+            </a>
+          ))}
+        </div>
+      )}
       <div className="mt-6 flex flex-col justify-between gap-2 border-t border-line pt-6 text-sm text-faint sm:flex-row">
         <p>
           © {new Date().getFullYear()} {site.name}
