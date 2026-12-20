@@ -12,7 +12,7 @@ export type Cue = { at: number; chip: string; text: string };
 
 const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** A looping clip that plays while it's on screen. Reports its time, and can be told to jump. */
+/** A looping clip that plays while it's on screen (its frame is always 16:9; the video fills it). Reports its time, and can be told to jump. */
 function useClip() {
   const ref = useRef<HTMLVideoElement | null>(null);
   const [time, setTime] = useState(0);
@@ -92,7 +92,6 @@ export function ClipSection({
   title,
   body,
   file,
-  ratio = 16 / 9,
   cues,
   tags,
   note,
@@ -101,7 +100,6 @@ export function ClipSection({
   title: string;
   body?: string;
   file: string;
-  ratio?: number;
   cues: Cue[];
   tags?: string[];
   note?: string;
@@ -118,7 +116,7 @@ export function ClipSection({
       <p aria-live="polite" className="mx-auto mt-4 min-h-[3.25rem] max-w-xl text-balance text-lg leading-relaxed text-text">
         {cues[cueIndex(cues, clip.time)]?.text}
       </p>
-      <Frame ratio={clip.ratio ?? ratio} className="mx-auto mt-6 max-w-4xl">
+      <Frame ratio={16 / 9} className="mx-auto mt-6 max-w-4xl">
         <video {...clip.props} src={clip.near ? macAsset(file) : undefined} aria-label={title} className="block size-full object-cover" />
       </Frame>
       {tags && (
@@ -240,7 +238,7 @@ function ModeClip({ mode }: { mode: { name: string; file: string; ratio: number;
   const active = cueIndex(mode.cues, clip.time);
   return (
     <div className="mt-8">
-      <Frame ratio={clip.ratio ?? mode.ratio} className="mx-auto max-w-4xl">
+      <Frame ratio={16 / 9} className="mx-auto max-w-4xl">
         <video {...clip.props} preload="metadata" src={macAsset(mode.file)} aria-label={`${mode.name} in the Showthrough Mac app`} className="block size-full object-cover" />
       </Frame>
       <ClipTabs cues={mode.cues} time={clip.time} duration={clip.duration} onPick={clip.seek} className="mx-auto mt-5 max-w-5xl justify-center" />
@@ -344,11 +342,11 @@ export function EditorTour({ src, width, height, spots }: { src: string; width: 
 }
 
 /** A small card with a clip on top (the "clean by default" pair). */
-export function ClipCard({ title, body, file, ratio }: { title: string; body: string; file: string; ratio: number }) {
+export function ClipCard({ title, body, file }: { title: string; body: string; file: string }) {
   const clip = useClip();
   return (
     <div className="overflow-hidden rounded-[22px] border border-line bg-surface">
-      <div className="bg-sunken" style={{ aspectRatio: String(clip.ratio ?? ratio) }}>
+      <div className="bg-sunken" style={{ aspectRatio: "16 / 9" }}>
         <video {...clip.props} src={clip.near ? macAsset(file) : undefined} aria-label={title} className="block size-full object-cover" />
       </div>
       <div className="p-6">

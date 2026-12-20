@@ -248,7 +248,6 @@ export default async function MacPage({ searchParams }: PageProps<"/mac">) {
             eyebrow="Screenshots"
             title="Screenshots that explain themselves."
             file="take-screenshot.mp4"
-            ratio={1600 / 1038}
             cues={[
               { at: 0, chip: "Frame", text: "Press ⌥⇧4 and drag over what you want to show." },
               { at: 10, chip: "Mark up", text: "Add arrows, boxes and text, or blur what's private." },
@@ -271,13 +270,11 @@ export default async function MacPage({ searchParams }: PageProps<"/mac">) {
               title="No toolbar in the video"
               body="The recording bar, its menus and the drawing tools are left out of every recording and screenshot."
               file="no toolbar in final video.mp4"
-              ratio={1200 / 778}
             />
             <ClipCard
               title="No desktop icons"
               body="Switch on Hide desktop icons and a messy desktop records clean. The icons stay where they are."
               file="no icon on desktop.mp4"
-              ratio={1200 / 778}
             />
           </div>
           <ul className="mx-auto mt-14 flex max-w-3xl flex-wrap items-center justify-center gap-x-10 gap-y-5 border-t border-line pt-10 text-[15px] text-muted">
