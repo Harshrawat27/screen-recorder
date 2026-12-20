@@ -153,7 +153,7 @@ export default async function MacPage({ searchParams }: PageProps<"/mac">) {
         }}
       />
       <div className="sky">
-        <SiteNav mac={{ download: MAC_DOWNLOAD_URL, buy: BUY }} />
+        <SiteNav mac={{ buy: BUY }} />
       </div>
       <main>
         {/* Hero */}
@@ -206,6 +206,7 @@ export default async function MacPage({ searchParams }: PageProps<"/mac">) {
             eyebrow="Timeline"
             title="Every change is a block you can drag."
             file="time-line-recording.mov"
+            natural
             cues={[{ at: 0, chip: "Timeline", text: "Zooms, cuts, camera, text and blur each get a row. Drag one to move it, pull an edge to make it longer." }]}
             tags={["Zooms", "Cuts", "Camera", "Text", "Blur"]}
           />

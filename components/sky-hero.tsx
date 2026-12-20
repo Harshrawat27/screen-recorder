@@ -61,15 +61,18 @@ export function SkyHero({ price, locale = 'en' }: { price: number; locale?: Loca
 
         <p className='mt-7 max-w-[52ch] text-lg leading-relaxed text-muted'>{withCloudflareLogo(t.sub)}</p>
 
-        <div className='mt-9 flex flex-wrap justify-center gap-3'>
+        <div className='mt-9 flex flex-wrap items-start justify-center gap-3'>
           {/* The Mac app first; the free Chrome extension beside it (Instant mode leads to sign-up, /start). */}
           <a href={MAC_DOWNLOAD_URL} className={buttonClass('primary', 'lg', 'gap-2 px-7')}>
             <AppleIcon className='size-[18px] -mt-0.5' />
             {homeCopy(locale).nav.mac}
           </a>
-          <a href={site.chromeStoreUrl} target='_blank' rel='noopener' className={buttonClass('secondary', 'lg', 'px-7')}>
-            {t.startFree}
-          </a>
+          <div className='flex flex-col items-center'>
+            <a href={site.chromeStoreUrl} target='_blank' rel='noopener' className={buttonClass('secondary', 'lg', 'px-7')}>
+              {t.chromeButton}
+            </a>
+            <p className='mt-1.5 text-xs text-muted'>{t.chromeNote}</p>
+          </div>
         </div>
         <p className='mt-5 text-sm font-medium text-text'>{t.freeLine}</p>
         {/* The most asked question on this page (most-opened FAQ). */}

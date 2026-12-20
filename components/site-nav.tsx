@@ -39,10 +39,9 @@ export function AppleIcon({ className = "size-4" }: { className?: string }) {
 }
 
 /**
- * `mac`: the Mac app's page (/mac). The Chrome extension link becomes "Download for Mac" and the
- * button on the right buys the Mac app instead of "Start free".
+ * `mac`: the Mac app's page (/mac). The button on the right buys the Mac app.
  */
-export function SiteNav({ locale = "en", mac }: { locale?: Locale; mac?: { download: string; buy: string } } = {}) {
+export function SiteNav({ locale = "en", mac }: { locale?: Locale; mac?: { buy: string } } = {}) {
   const t = homeCopy(locale).nav;
   const links = navLinks(locale);
   // Other languages have longer labels, so the full link row waits for wider screens.
@@ -73,14 +72,6 @@ export function SiteNav({ locale = "en", mac }: { locale?: Locale; mac?: { downl
                 )}
               </li>
             ))}
-            {mac && (
-              <li>
-                <a href={mac.download} className="inline-flex items-center gap-1.5 transition-colors hover:text-text">
-                  <AppleIcon className="size-[15px] -mt-0.5" />
-                  Download for Mac
-                </a>
-              </li>
-            )}
           </ul>
         </div>
 

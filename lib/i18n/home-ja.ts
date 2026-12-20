@@ -37,6 +37,8 @@ export const ja: HomeCopy = {
     ],
     sub: "画面・カメラ・音声をワンクリックで録画。止めた瞬間に共有リンクができあがります。動画はすべてあなた自身のCloudflareに保存され、私たちのサーバーには置かれません。接続もワンクリックで、あとはこちらで設定します。",
     startFree: "無料で始める",
+    chromeButton: "Chrome版をダウンロード",
+    chromeNote: "どのパソコンでも使えます",
     seeHow: "使い方を見る",
     freeLine: "ずっと無料。動画は無制限、時間制限なし、クレジットカード不要。",
     cfLine: "無料のCloudflareアカウントを使用、最初の10GBは無料 · ",

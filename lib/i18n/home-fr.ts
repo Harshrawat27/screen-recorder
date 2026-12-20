@@ -37,6 +37,8 @@ export const fr: HomeCopy = {
     ],
     sub: "Enregistrez votre écran, votre caméra et votre voix en un clic : le lien est prêt à partager dès que vous arrêtez. Chaque vidéo est stockée dans votre propre Cloudflare, pas sur nos serveurs. Le connecter prend aussi un clic, on s’occupe du reste.",
     startFree: "Commencer gratuitement",
+    chromeButton: "Télécharger pour Chrome",
+    chromeNote: "Fonctionne sur tous les ordinateurs",
     seeHow: "Comment ça marche",
     freeLine: "Gratuit pour toujours. Vidéos illimitées, aucune limite de durée, sans carte bancaire.",
     cfLine: "Utilise un compte Cloudflare gratuit, les 10 premiers Go offerts · ",

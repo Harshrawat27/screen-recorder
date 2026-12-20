@@ -39,6 +39,8 @@ export const en: HomeCopy = {
     ],
     sub: "Record your screen, camera and voice in one click, and the link is ready to share the moment you stop. Every video lives in your own Cloudflare, not on our servers. Connecting it is one click too; we handle the rest.",
     startFree: "Start free",
+    chromeButton: "Download for Chrome",
+    chromeNote: "Works on every computer",
     seeHow: "See how it works",
     freeLine: "Free forever. Unlimited videos, no time limit, no card needed.",
     cfLine: "Uses a free Cloudflare account, first 10 GB free · ",

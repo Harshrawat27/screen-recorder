@@ -32,6 +32,9 @@ export type HomeCopy = {
     modes: { mode: string; job: string }[];
     sub: string;
     startFree: string;
+    /** The Chrome extension button in the hero, and the small line under it. */
+    chromeButton: string;
+    chromeNote: string;
     seeHow: string;
     freeLine: string;
     cfLine: string;

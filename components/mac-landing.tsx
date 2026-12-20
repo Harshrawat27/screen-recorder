@@ -95,6 +95,7 @@ export function ClipSection({
   cues,
   tags,
   note,
+  natural,
 }: {
   eyebrow: string;
   title: string;
@@ -103,6 +104,8 @@ export function ClipSection({
   cues: Cue[];
   tags?: string[];
   note?: string;
+  /** Show the clip in its own shape, whole (a wide strip like the timeline), instead of filling a 16:9 frame. */
+  natural?: boolean;
 }) {
   const clip = useClip();
   return (
@@ -116,8 +119,8 @@ export function ClipSection({
       <p aria-live="polite" className="mx-auto mt-4 min-h-[3.25rem] max-w-xl text-balance text-lg leading-relaxed text-text">
         {cues[cueIndex(cues, clip.time)]?.text}
       </p>
-      <Frame ratio={16 / 9} className="mx-auto mt-6 max-w-4xl">
-        <video {...clip.props} src={clip.near ? macAsset(file) : undefined} aria-label={title} className="block size-full object-cover" />
+      <Frame ratio={natural ? (clip.ratio ?? 3) : 16 / 9} className="mx-auto mt-6 max-w-4xl">
+        <video {...clip.props} src={clip.near ? macAsset(file) : undefined} aria-label={title} className={`block size-full ${natural ? "object-contain" : "object-cover"}`} />
       </Frame>
       {tags && (
         <ul className="mt-6 flex flex-wrap justify-center gap-2">

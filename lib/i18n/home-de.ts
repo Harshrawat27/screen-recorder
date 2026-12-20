@@ -37,6 +37,8 @@ export const de: HomeCopy = {
     ],
     sub: "Nimm Bildschirm, Kamera und Stimme mit einem Klick auf, und der Link ist bereit zum Teilen, sobald du stoppst. Jedes Video liegt in deinem eigenen Cloudflare, nicht auf unseren Servern. Die Verbindung ist ebenfalls ein Klick, den Rest erledigen wir.",
     startFree: "Kostenlos starten",
+    chromeButton: "Für Chrome laden",
+    chromeNote: "Funktioniert auf jedem Computer",
     seeHow: "So funktioniert’s",
     freeLine: "Für immer kostenlos. Unbegrenzt viele Videos, kein Zeitlimit, keine Kreditkarte nötig.",
     cfLine: "Nutzt ein kostenloses Cloudflare-Konto, die ersten 10 GB gratis · ",
