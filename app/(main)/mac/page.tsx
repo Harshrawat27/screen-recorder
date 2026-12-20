@@ -153,7 +153,7 @@ export default async function MacPage({ searchParams }: PageProps<"/mac">) {
         }}
       />
       <div className="sky">
-        <SiteNav mac={{ download: MAC_DOWNLOAD_URL, buy: BUY, price: MAC_PRICE }} />
+        <SiteNav mac={{ download: MAC_DOWNLOAD_URL, buy: BUY }} />
       </div>
       <main>
         {/* Hero */}
@@ -173,7 +173,7 @@ export default async function MacPage({ searchParams }: PageProps<"/mac">) {
             Showthrough for Mac records your screen, camera and voice, then adds the zooms, the smooth cursor and the background for you.
           </p>
           <div className="mt-9 flex justify-center">
-            <a href={MAC_DOWNLOAD_URL} className={buttonClass("primary", "lg", "gap-2")}>
+            <a href={MAC_DOWNLOAD_URL} className={buttonClass("primary", "lg", "gap-2 !rounded-full px-7")}>
               <DownloadIcon className="size-5" />
               Download for Mac
             </a>
@@ -319,7 +319,7 @@ export default async function MacPage({ searchParams }: PageProps<"/mac">) {
                 </li>
               ))}
             </ul>
-            <a href={BUY} className={`mt-8 ${buttonClass("primary", "lg", "w-full")}`}>
+            <a href={BUY} className={`mt-8 ${buttonClass("primary", "lg", "w-full !rounded-full")}`}>
               Get it for ${MAC_PRICE}
             </a>
             <p className="mt-3 text-center text-sm text-muted">macOS 14 or later</p>

@@ -36,7 +36,7 @@ export function DownloadIcon({ className = "size-4" }: { className?: string }) {
  * `mac`: the Mac app's page (/mac). The Chrome extension link becomes "Download for Mac" and the
  * button on the right buys the Mac app instead of "Start free".
  */
-export function SiteNav({ locale = "en", mac }: { locale?: Locale; mac?: { download: string; buy: string; price: number } } = {}) {
+export function SiteNav({ locale = "en", mac }: { locale?: Locale; mac?: { download: string; buy: string } } = {}) {
   const t = homeCopy(locale).nav;
   const links = navLinks(locale);
   // Other languages have longer labels, so the full link row waits for wider screens.
@@ -93,9 +93,9 @@ export function SiteNav({ locale = "en", mac }: { locale?: Locale; mac?: { downl
           {mac ? (
             <a
               href={mac.buy}
-              className="btn-primary inline-flex h-10 items-center whitespace-nowrap rounded-[10px] bg-text px-4 text-sm font-semibold text-canvas transition-colors hover:bg-text/85"
+              className="btn-primary inline-flex h-10 items-center whitespace-nowrap rounded-full bg-text px-5 text-sm font-semibold text-canvas transition-colors hover:bg-text/85"
             >
-              Buy for ${mac.price}
+              Buy
             </a>
           ) : (
             <a
