@@ -192,7 +192,7 @@ export function FounderNote({ locale = "en" }: { locale?: Locale }) {
 /* ---------- Mac app ---------- */
 
 /** The Mac app's 3D MacBook clip (assets.showthrough.com), shown on the home page and on /mac. */
-export const MAC_MOCKUP_CLIP = macAsset("Showthrough 2026-12-20 at 17.32.30.mp4");
+export const MAC_MOCKUP_CLIP = macAsset("perfect-size-mac-recording.mp4");
 
 // Small marks for the Mac features, drawn as plain line icons.
 const MAC_ICONS = [

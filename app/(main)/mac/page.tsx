@@ -205,7 +205,7 @@ export default async function MacPage({ searchParams }: PageProps<"/mac">) {
           <ClipSection
             eyebrow="3D mockup"
             title="Put it on a MacBook. In 3D."
-            file="Showthrough 2026-12-20 at 17.32.30.mp4"
+            file="perfect-size-mac-recording.mp4"
             cues={[
               {
                 at: 0,
