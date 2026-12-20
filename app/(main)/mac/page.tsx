@@ -5,7 +5,7 @@ import { JsonLd } from "@/components/json-ld";
 import { MacCountdownPill } from "@/components/mac-countdown";
 import { ClipCard, ClipSection, EditorTour, ModeShowcase } from "@/components/mac-landing";
 import { macAsset } from "@/lib/mac-assets";
-import { DownloadIcon, SiteNav } from "@/components/site-nav";
+import { AppleIcon, SiteNav } from "@/components/site-nav";
 import { CheckIcon, buttonClass } from "@/components/ui";
 import { INDIVIDUAL_PRICE, MACS, MAC_DOWNLOAD_URL, MAC_PRICE, TEAM_PRICE } from "@/lib/pricing";
 import { breadcrumbSchema } from "@/lib/schema";
@@ -174,7 +174,7 @@ export default async function MacPage({ searchParams }: PageProps<"/mac">) {
           </p>
           <div className="mt-9 flex justify-center">
             <a href={MAC_DOWNLOAD_URL} className={buttonClass("primary", "lg", "gap-2 !rounded-full px-7")}>
-              <DownloadIcon className="size-5" />
+              <AppleIcon className="size-[18px] -mt-0.5" />
               Download for Mac
             </a>
           </div>

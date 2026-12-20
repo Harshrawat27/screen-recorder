@@ -23,12 +23,17 @@ function navLinks(locale: Locale): { href: string; label: string; demo?: boolean
   ];
 }
 
-/** The download icon on the Mac page's buttons. */
-export function DownloadIcon({ className = "size-4" }: { className?: string }) {
+/**
+ * The Apple icon on the Mac page's download buttons: public/apple.png used as a mask, so it takes
+ * the text colour (black or white with the theme, and with the button it's on).
+ */
+export function AppleIcon({ className = "size-4" }: { className?: string }) {
   return (
-    <svg viewBox="0 0 20 20" fill="none" aria-hidden className={className}>
-      <path d="M10 3v9m0 0-3.5-3.5M10 12l3.5-3.5M4 14.5V16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-1.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
+    <span
+      aria-hidden
+      className={`inline-block shrink-0 bg-current ${className}`}
+      style={{ maskImage: "url(/apple.png)", WebkitMaskImage: "url(/apple.png)", maskSize: "contain", WebkitMaskSize: "contain", maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat", maskPosition: "center", WebkitMaskPosition: "center" }}
+    />
   );
 }
 
@@ -70,7 +75,7 @@ export function SiteNav({ locale = "en", mac }: { locale?: Locale; mac?: { downl
             <li>
               {mac ? (
                 <a href={mac.download} className="inline-flex items-center gap-1.5 transition-colors hover:text-text">
-                  <DownloadIcon />
+                  <AppleIcon className="size-[15px] -mt-0.5" />
                   Download for Mac
                 </a>
               ) : (
