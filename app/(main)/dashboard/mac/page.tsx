@@ -4,7 +4,8 @@ import { PageHeader } from "@/components/dashboard-ui";
 import { LicenseKey } from "@/components/license-key";
 import { MAC_KEY_TIERS, type MacLicense, getPurchases, macLicenses, syncPayment } from "@/lib/billing";
 import { pages } from "@/lib/dashboard-pages";
-import { MACS } from "@/lib/pricing";
+import { MACS, MAC_DOWNLOAD_URL } from "@/lib/pricing";
+import { buttonClass } from "@/components/ui";
 import { requireSession } from "@/lib/session";
 
 export const metadata: Metadata = { title: pages.mac.title, robots: { index: false } };
@@ -39,14 +40,14 @@ export default async function MacLicensesPage({ searchParams }: PageProps<"/dash
           className="relative px-6 py-7 sm:px-8"
           style={{ backgroundImage: "radial-gradient(color-mix(in srgb, currentColor 16%, transparent) 1px, transparent 1.2px)", backgroundSize: "16px 16px" }}
         >
-          <p className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-0.5 text-xs font-semibold">
-            <span className="size-1.5 rounded-full bg-[#F35733]" />
-            Coming soon
-          </p>
-          <h2 className="mt-3 text-xl">The Mac app is on its way</h2>
+          <h2 className="text-xl">Showthrough for Mac</h2>
           <p className="mt-1.5 text-muted">
-            When it&rsquo;s out, open it and enter your key. It works on {total} Macs. Moving to a new Mac frees one up.
+            Download it, open it and enter your key. It works on {total} {total === 1 ? "Mac" : "Macs"}. Moving to a new Mac frees one up.
           </p>
+          <a href={MAC_DOWNLOAD_URL} className={`mt-5 ${buttonClass("primary", "md")}`}>
+            Download for Mac
+          </a>
+          <p className="mt-2 text-sm text-muted">macOS 14 or later.</p>
         </div>
       </section>
 

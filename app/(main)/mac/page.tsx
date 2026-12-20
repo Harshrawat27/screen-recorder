@@ -69,7 +69,7 @@ const included = [
   "The full Mac app: Studio mode, Instant mode and the editor",
   `A license key for ${MACS.mac} Mac`,
   "Screenshots with arrows, boxes, text and blur",
-  "Share links (with your own free Cloudflare) or files on your Mac",
+  "Unlimited share links (with your own free Cloudflare), or files on your Mac",
   "Every future update",
 ];
 
