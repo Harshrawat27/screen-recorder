@@ -9,6 +9,7 @@ import { Logo } from '@/components/header';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { UpdateBox } from '@/components/update-box';
 import { MAC_KEY_TIERS, getAccess, getPurchases, ownAccess } from '@/lib/billing';
+import { MAC_CLAIMS } from '@/lib/pricing';
 import { WORKER_VERSION } from '@/lib/cloudflare';
 import { TeamSwitcher } from '@/components/team-ui';
 import { firstName, getTeamContext, teamChoices } from '@/lib/team';
@@ -42,8 +43,8 @@ export default async function DashboardLayout({
   const offline = (await headers()).get('x-pathname') === '/dashboard/offline';
   if (!ready && !offline) redirect('/onboarding');
   const member = team.role === 'member';
-  // Mac license keys: only for buyers of Individual, Team or the upgrade (older buyers get theirs at launch).
-  const mac = !member && (await getPurchases(user.id).catch(() => [])).some((p) => MAC_KEY_TIERS.includes(p.tier));
+  // Mac licenses: buyers with a key, and earlier buyers who can claim a free one ($29, old $39, AppSumo).
+  const mac = !member && (await getPurchases(user.id).catch(() => [])).some((p) => MAC_KEY_TIERS.includes(p.tier) || p.tier in MAC_CLAIMS);
   // Everyone has their own (free or paid) space, plus any teams they're on.
   const choices = await teamChoices(user, true);
   const switcher = <TeamSwitcher choices={choices} current={team.ownerId} />;

@@ -4,7 +4,7 @@ import { after } from "next/server";
 import { track } from "@/lib/analytics";
 import { pool } from "@/lib/db";
 import { WORKER_VERSION } from "@/lib/cloudflare";
-import { MAC_ONLY_TIERS, NO_TEAM_TIERS, type SalePlan, type Tier, type TierId, tierOf, tiers } from "@/lib/pricing";
+import { MAC_CLAIMS, MAC_ONLY_TIERS, NO_TEAM_TIERS, type SalePlan, type Tier, type TierId, tierOf, tiers } from "@/lib/pricing";
 import { purchasesChanged } from "@/lib/memo";
 
 // Payments with Dodo. A purchase row means the account has paid; that is what unlocks the
@@ -52,6 +52,10 @@ const productIds: Record<TierId, string | undefined> = {
   upgrade: process.env.DODO_UPGRADE_PRODUCT || "pdt_0NtqZeuOaRvY6ctZDpmgX",
   // The Mac app by itself ($19, a license key for 1 Mac).
   mac: process.env.DODO_MAC_PRODUCT || "pdt_0NuPBZglMHgAEhJE0irXz",
+  // Free Mac licenses for earlier buyers (claimed from the dashboard). Each is a product with a
+  // license key (7 Macs and 3 Macs); the claim makes a single-use 100% code for it.
+  mac_early: process.env.DODO_MAC_EARLY_PRODUCT || "pdt_0NuTlkzwUOP9kmJTvreJD",
+  mac_appsumo: process.env.DODO_MAC_APPSUMO_PRODUCT || "pdt_0NuTlxaOPQvpkGmgeSYvg",
 };
 
 function tierForProduct(productId: string): TierId | null {
@@ -79,7 +83,7 @@ export type Purchase = {
 export async function soldCount(): Promise<number> {
   await ensureSchema();
   const { rows } = await pool.query<{ n: string }>(
-    "select count(distinct user_id) as n from purchase where status = 'paid' and tier not in ('appsumo', 'mac')",
+    "select count(distinct user_id) as n from purchase where status = 'paid' and tier not in ('appsumo', 'mac', 'mac_early', 'mac_appsumo')",
   );
   return Number(rows[0]?.n ?? 0);
 }
@@ -87,7 +91,7 @@ export async function soldCount(): Promise<number> {
 export async function getPurchase(userId: string): Promise<Purchase | null> {
   await ensureSchema();
   const { rows } = await pool.query<Purchase>(
-    "select * from purchase where user_id = $1 and status = 'paid' and tier <> 'mac' order by created_at asc limit 1",
+    "select * from purchase where user_id = $1 and status = 'paid' and tier not in ('mac', 'mac_early', 'mac_appsumo') order by created_at asc limit 1",
     [userId],
   );
   return rows[0] ?? null;
@@ -292,7 +296,49 @@ export async function currentOffer(): Promise<{ sold: number; tier: Tier | null;
 // store keys: the Mac licenses page asks Dodo for them, with how many Macs each one is on.
 
 /** Purchases that come with a Mac license key. Older purchases get theirs when the Mac app launches. */
-export const MAC_KEY_TIERS: string[] = ["individual", "team", "upgrade", "mac"];
+export const MAC_KEY_TIERS: string[] = ["individual", "team", "upgrade", "mac", "mac_early", "mac_appsumo"];
+
+/** The free Mac license this account can still claim (it bought before plans came with one), or null. */
+export function macClaimFor(purchases: Purchase[]): "mac_early" | "mac_appsumo" | null {
+  if (purchases.some((p) => p.tier === "mac_early" || p.tier === "mac_appsumo")) return null;
+  // Early buyers first: they get more Macs than AppSumo.
+  if (purchases.some((p) => MAC_CLAIMS[p.tier] === "mac_early")) return productIds.mac_early ? "mac_early" : null;
+  if (purchases.some((p) => MAC_CLAIMS[p.tier] === "mac_appsumo")) return productIds.mac_appsumo ? "mac_appsumo" : null;
+  return null;
+}
+
+/**
+ * Opens a $0 checkout for an earlier buyer's free Mac license. Each claim gets its own 100% code
+ * that works once, on that product only, for two hours: a forwarded link can't be used twice.
+ */
+export async function createMacClaim(user: { id: string; email: string; name: string }, origin: string): Promise<string | null> {
+  const tier = macClaimFor(await getPurchases(user.id));
+  if (!tier) return null;
+  const productId = productIds[tier]!;
+  const discount = await dodo<{ code: string }>("/discounts", {
+    method: "POST",
+    body: JSON.stringify({
+      amount: 10000, // basis points: 100%
+      type: "percentage",
+      usage_limit: 1,
+      restricted_to: [productId],
+      expires_at: new Date(Date.now() + 2 * 3600_000).toISOString(),
+      name: `Mac license claim for ${user.email}`,
+    }),
+  });
+  const session = await dodo<{ checkout_url: string | null }>("/checkouts", {
+    method: "POST",
+    body: JSON.stringify({
+      product_cart: [{ product_id: productId, quantity: 1 }],
+      customer: { email: user.email, name: user.name || user.email },
+      discount_codes: [discount.code],
+      return_url: `${origin}/dashboard/mac?checkout=done`,
+      cancel_url: `${origin}/dashboard/mac`,
+      metadata: { user_id: user.id, tier },
+    }),
+  });
+  return session.checkout_url;
+}
 
 /**
  * A Mac-only purchase, looked up by its payment (for the page shown after checkout, which needs
