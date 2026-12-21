@@ -11,33 +11,15 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Roadmap",
   alternates: { canonical: "/roadmap" },
-  description: `What ${site.name} has shipped since launch and what's coming next: a Mac app for 4K product demos, AI titles and chapters, and more.`,
+  description: `What ${site.name} has shipped since launch, including the Mac app, Studio mode and custom domains, and what's coming next: AI titles and chapters, a Windows app and more.`,
 };
 
-const big: { title: string; body: string; points: string[]; icon: React.ReactNode; featured?: boolean }[] = [
+const big: { title: string; body: string; points: string[]; icon: React.ReactNode; featured?: boolean; label?: string }[] = [
   {
     featured: true,
-    title: "Mac app for product demos",
-    body: "A native Mac app for recordings that need to look polished: product demos, launch videos and walkthroughs. Record in up to 4K, zoom in on what matters, and keep your camera on screen the whole time. When you stop, you get the same share link as always.",
-    points: [
-      "Record your screen, a window or an area, in up to 4K at 30 or 60 fps",
-      "Automatic zoom that follows your clicks, typing and cursor",
-      "Camera bubble, or switch to camera only or a large camera",
-      "Draw while you record: pen, highlighter, laser, arrows and boxes",
-      "Advanced editor: trim and cut, a smooth cursor with click effects, and backgrounds with padding, rounded corners and shadow",
-      "Get a share link the moment you stop, or keep it as an MP4 on your Mac",
-    ],
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" className="size-5" aria-hidden>
-        <rect x="3" y="4.5" width="18" height="12" rx="2" stroke="currentColor" strokeWidth="1.7" />
-        <path d="M8.5 20h7M12 16.5V20" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-        <circle cx="16.5" cy="12.5" r="2" stroke="currentColor" strokeWidth="1.5" />
-      </svg>
-    ),
-  },
-  {
+    label: "Coming back soon",
     title: "AI titles, summaries and chapters",
-    body: "Every recording gets transcribed, then titled, summarized and split into chapters automatically. It all runs on Cloudflare's AI inside your own account, so your audio never goes to us or anyone else.",
+    body: "Every recording gets transcribed, then titled, summarized and split into chapters automatically. It all runs on Cloudflare's AI inside your own account, so your audio never goes to us or anyone else. It's built, and paused while we make it more reliable.",
     points: [
       "A clear title instead of “Recording, 4 Nov”",
       "A two-line summary at the top of every video",
@@ -51,12 +33,66 @@ const big: { title: string; body: string; points: string[]; icon: React.ReactNod
       </svg>
     ),
   },
+  {
+    title: "Windows app",
+    body: "Everything the Mac app does, on Windows: record any app, then let Studio add the zooms, the smooth cursor and the background.",
+    points: ["Record any app, window or area", "Studio editor with automatic zooms", "Share links or files on your PC"],
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" className="size-5" aria-hidden>
+        <rect x="3" y="4.5" width="18" height="12" rx="2" stroke="currentColor" strokeWidth="1.7" />
+        <path d="M8.5 20h7M12 16.5V20" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+      </svg>
+    ),
+  },
+  {
+    title: "Loom import, every video",
+    body: "Bring over Loom videos that only stream (HLS), not just the ones Loom offers as a download, so your whole library comes across.",
+    points: ["Paste any public Loom link", "Goes straight into your own Cloudflare", "Into the folder you pick"],
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" className="size-5" aria-hidden>
+        <path d="M12 4v10m0 0-4-4m4 4 4-4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    ),
+  },
 ];
 
 // Done since launch, newest week first. Shown faded at the top so the page reads as a timeline
 // without pulling attention from what's next.
 type ShippedItem = { title: string; body: string; href?: string; link?: string };
 const shipped: { week: string; items: ShippedItem[] }[] = [
+  {
+    week: "Weeks 4 and 5",
+    items: [
+      {
+        title: "Showthrough for Mac",
+        body: "A native Mac app. Record any app, a window or an area in up to 4K at 60 fps, then let Studio add the zooms, a smooth cursor and the background. Captions made on your Mac, a glass lens for small print, drawing while you record, and a 3D MacBook mockup. Free screenshots with arrows, boxes, text and blur.",
+        href: "/mac",
+        link: "See the Mac app",
+      },
+      {
+        title: "Studio mode in Chrome",
+        body: "Record from the extension, then edit in the browser: automatic zooms on every click, camera in any corner or side by side, a glass camera frame, backgrounds, text, blur, and the video in any shape, including the one you recorded.",
+      },
+      {
+        title: "Share links on your own domain",
+        body: "Put your videos on videos.yourcompany.com. Part of the Team plan, and included for everyone who bought before Individual and Team existed.",
+      },
+      {
+        title: "Import from Loom",
+        body: "Paste public Loom links and the videos come straight into your own Cloudflare, into the folder you pick.",
+      },
+      {
+        title: "Folders, Recent and Watch later",
+        body: "Sort videos into folders, find the ones you watched, and save others for later.",
+      },
+      {
+        title: "Live notifications and replies",
+        body: "See who watched, commented or reacted the moment it happens, and answer comments in threads.",
+      },
+      { title: "Team name and your name", body: "Name your team and set how your name shows, so invites and links look right." },
+      { title: "Rename from the video page", body: "Click the pencil, or double-click the title, to rename a video where you watch it." },
+    ],
+  },
   {
     week: "Week 3",
     items: [
@@ -106,8 +142,8 @@ const shipped: { week: string; items: ShippedItem[] }[] = [
 
 const more: { title: string; body: string }[] = [
   { title: "Private links", body: "Password-protected videos, encrypted so only people with the link or password can watch." },
-  { title: "Import from Loom", body: "Bring your whole Loom library over in one click." },
-  { title: "Your own domain", body: "Share links on videos.yourcompany.com." },
+  { title: "Import from Zight", body: "Move your Zight videos over with their links." },
+  { title: "Connect your AI tools", body: "Let Claude and other assistants find and share your videos (MCP)." },
   { title: "Slack previews", body: "Videos play right inside Slack." },
   { title: "Hover previews", body: "Scrub through a video by hovering, like YouTube." },
   { title: "Viewer insights", body: "See who watched and how far they got." },
@@ -190,7 +226,7 @@ export default async function RoadmapPage() {
                 <div className="flex items-center justify-between gap-4">
                   <span className="grid size-11 place-items-center rounded-full border border-line bg-sunken">{item.icon}</span>
                   <span className="rounded-full border border-line px-2.5 py-0.5 text-xs font-semibold text-muted">
-                    {item.featured ? "Coming soon" : "Planned"}
+                    {item.label ?? "Planned"}
                   </span>
                 </div>
                 <h2 className={`mt-6 leading-tight ${item.featured ? "text-[34px] sm:text-[44px]" : "text-[30px]"}`}>{item.title}</h2>
