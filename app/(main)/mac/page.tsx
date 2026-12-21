@@ -270,15 +270,25 @@ export default async function MacPage({ searchParams }: PageProps<"/mac">) {
             tags={["1080p, 2K or 4K", "30 or 60 frames a second", "Zoom when typing", "Hide desktop icons", "Open in the editor when done"]}
           />
           <ClipSection
-            eyebrow="Screenshots"
+            eyebrow="Screenshots · free"
             title="Screenshots that explain themselves."
+            body="Free forever, no license needed. Download the app and take as many as you like."
             file="take-screenshot.mp4"
             cues={[
               { at: 0, chip: "Frame", text: "Press ⌥⇧4 and drag over what you want to show." },
               { at: 10, chip: "Mark up", text: "Add arrows, boxes and text, or blur what's private." },
               { at: 18, chip: "Share", text: "Copy it to the clipboard, or save it." },
             ]}
-          />
+          >
+            {/* Screenshots need no license key in the Mac app (Support/License.swift). */}
+            <div className="mt-8 flex flex-col items-center gap-2">
+              <a href={MAC_DOWNLOAD_URL} className={buttonClass("primary", "lg", "gap-2 !rounded-full px-7")}>
+                <AppleIcon className="size-[18px] -mt-0.5" />
+                Download free for Mac
+              </a>
+              <p className="text-sm text-muted">Screenshots are free. Recording unlocks with a license key.</p>
+            </div>
+          </ClipSection>
         </section>
 
         {/* Clean by default */}

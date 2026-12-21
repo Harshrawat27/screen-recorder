@@ -96,6 +96,7 @@ export function ClipSection({
   tags,
   note,
   natural,
+  children,
 }: {
   eyebrow: string;
   title: string;
@@ -106,6 +107,8 @@ export function ClipSection({
   note?: string;
   /** Show the clip in its own shape, whole (a wide strip like the timeline), instead of filling a 16:9 frame. */
   natural?: boolean;
+  /** Anything under the clip, such as a button. */
+  children?: React.ReactNode;
 }) {
   const clip = useClip();
   return (
@@ -132,6 +135,7 @@ export function ClipSection({
         </ul>
       )}
       {note && <p className="mt-6 text-sm text-faint">{note}</p>}
+      {children}
     </div>
   );
 }
