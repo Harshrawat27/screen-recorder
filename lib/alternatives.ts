@@ -70,7 +70,7 @@ export const alternatives: Alternative[] = [
       { label: "Videos and length", them: "Unlimited on Business", us: "Unlimited, no time limit" },
       { label: "Where videos are stored", them: "Loom's servers", us: "Your own Cloudflare account, connected in one click (we handle the rest)" },
       { label: "Link ready when you stop", them: "Yes", us: "Yes, the video uploads while you record" },
-      { label: "Apps", them: "Mac, Windows, iOS, Android, Chrome", us: "Chrome on Mac, Windows, Linux and ChromeOS. Mac app coming soon." },
+      { label: "Apps", them: "Mac, Windows, iOS, Android, Chrome", us: "Chrome on Mac, Windows, Linux and ChromeOS, plus a Mac app" },
       { label: "AI titles and summaries", them: "On Business + AI", us: "In beta, on the paid plan" },
       { label: "Editing", them: "Trim and edit in Loom", us: "Yes: Studio mode (auto zoom, smooth cursor, backgrounds) and an editor to trim, cut, blur and add text" },
       { label: "Comments and reactions", them: "Yes", us: "Yes, pinned to the moment in the video" },
@@ -79,7 +79,7 @@ export const alternatives: Alternative[] = [
     ],
     theyWin: [
       "Loom AI writes titles, summaries and chapters and removes filler words. Showthrough's AI captions, titles and summaries are in beta.",
-      "Loom has desktop and mobile apps. Showthrough records from Chrome only for now.",
+      "Loom has Windows, iPhone and Android apps. Showthrough has the Chrome extension and a Mac app.",
       "Loom has viewer insights, password-protected links and deep Slack and Atlassian integrations. These are on Showthrough's roadmap, not built.",
     ],
     weWin: [
@@ -267,7 +267,7 @@ export const alternatives: Alternative[] = [
     rows: [
       { label: "Main job", them: "Screenshots, annotation and guides", us: "Screen and camera recording with instant links" },
       { label: "How you pay", them: "Every year, per user", us: "Free forever, or one payment ({price}) for paid features" },
-      { label: "Runs on", them: "Mac and Windows desktop app", us: "Chrome on Mac, Windows, Linux and ChromeOS" },
+      { label: "Runs on", them: "Mac and Windows desktop app", us: "Chrome on Mac, Windows, Linux and ChromeOS, plus a Mac app" },
       { label: "Screenshots", them: "Yes, its strength", us: "No" },
       { label: "Share link", them: "Through TechSmith's hosting", us: "Copied the moment you stop" },
       { label: "Where videos are stored", them: "Your computer or TechSmith's hosting", us: "Your own Cloudflare account, connected in one click (we handle the rest)" },
@@ -330,7 +330,7 @@ export const alternatives: Alternative[] = [
       { label: "Free plan", them: "No, 7-day trial", us: "Free forever: unlimited videos, no time limit" },
       { label: "Editing", them: "Timeline, transcript and AI editing", us: "Studio mode (auto zoom, smooth cursor, backgrounds) plus trim, cut, blur and text" },
       { label: "Recording length", them: "6 hours per clip", us: "No limit" },
-      { label: "Runs on", them: "Mac and Windows apps, Chrome extension", us: "Chrome on Mac, Windows, Linux and ChromeOS" },
+      { label: "Runs on", them: "Mac and Windows apps, Chrome extension", us: "Chrome on Mac, Windows, Linux and ChromeOS, plus a Mac app" },
       { label: "Custom domain for links", them: "On Premium", us: "Coming soon" },
       { label: "Where videos are stored", them: "Tella's servers", us: "Your own Cloudflare account, connected in one click (we handle the rest)" },
     ],
@@ -393,7 +393,7 @@ export const alternatives: Alternative[] = [
       { label: "Storage", them: "1 GB free, 5 GB on Create", us: "Your Cloudflare: 10 GB free, then about $0.015 per GB a month" },
       { label: "Your own storage", them: "Custom S3 on the Scale plan only", us: "Always: your own Cloudflare account, connected in one click (we handle the rest)" },
       { label: "AI features", them: "On paid plans", us: "AI captions, titles and summaries, in beta" },
-      { label: "Runs on", them: "Mac, Windows, iOS, Android, Chrome", us: "Chrome on Mac, Windows, Linux and ChromeOS" },
+      { label: "Runs on", them: "Mac, Windows, iOS, Android, Chrome", us: "Chrome on Mac, Windows, Linux and ChromeOS, plus a Mac app" },
     ],
     theyWin: [
       "Zight does screenshots, annotated images and GIFs as well as video. Showthrough only records video.",
@@ -506,7 +506,7 @@ export const alternatives: Alternative[] = [
     ],
     rows: [
       { label: "Open source", them: "Yes, on GitHub", us: "No" },
-      { label: "Runs on", them: "Mac, Windows and Linux desktop app", us: "Chrome on Mac, Windows, Linux and ChromeOS" },
+      { label: "Runs on", them: "Mac, Windows and Linux desktop app", us: "Chrome on Mac, Windows, Linux and ChromeOS, plus a Mac app" },
       { label: "Your own storage", them: "Self-host, or your S3 bucket on Cap Pro", us: "Your Cloudflare, set up in one click" },
       { label: "How you pay for sharing", them: "Per user: Cap Pro subscription", us: "Free forever, or one payment ({price}) for paid features" },
       { label: "Share link limits", them: "25 a month, 5 minutes each on Free", us: "None" },
@@ -548,11 +548,11 @@ export const alternatives: Alternative[] = [
     updated: "2026-12-12",
     title: "Screen Studio alternative: free, pay once, Windows too",
     description:
-      "Showthrough vs Screen Studio: auto zoom, smooth cursor and backgrounds in Chrome on Mac, Windows and Chromebook. Free to record, one payment instead of $29 a month.",
+      "Showthrough vs Screen Studio: auto zoom, smooth cursor and backgrounds in a Mac app for any app, or free in Chrome on Windows. Pay once instead of $29 a month.",
     h1: "A Screen Studio alternative that's free to start and works on Windows",
     intro: [
       "Screen Studio made polished screen recordings easy: it zooms where you click, smooths the cursor and puts your screen on a nice background. It's a Mac app, sold only as a subscription: $9 a month billed yearly, or $29 month to month, with no free plan.",
-      "Showthrough's Studio mode does the same kind of polish from Chrome, so it works on Mac, Windows, Linux and Chromebook. You can record and export for free, with a small Showthrough mark on the video, and one payment removes the mark. When you're done, download an MP4 or save it as a share link.",
+      "Showthrough's Studio mode does the same kind of polish from Chrome, so it works on Mac, Windows, Linux and Chromebook. You can record and export for free, with a small Showthrough mark on the video, and one payment removes the mark. When you're done, download an MP4 or save it as a share link. On a Mac, the Showthrough Mac app does the same for any app you record, with a built-in 3D MacBook mockup, for one payment.",
     ],
     summary: "The polished Mac recorder behind most product demo videos. Subscription only, Mac only.",
     freePlan: "None",
@@ -566,32 +566,33 @@ export const alternatives: Alternative[] = [
       "Screen Studio no longer sells one-time licenses (older ones still work), and its pricing page lists no free version. Students and educators can ask for 40% off.",
     rows: [
       { label: "How you pay", them: "Subscription: $9 a month yearly or $29 monthly", us: "Free, or one payment ({price}) to remove the mark and unlock paid features" },
-      { label: "Free plan", them: "No", us: "Yes: unlimited recordings, with a small Showthrough mark on Studio exports" },
-      { label: "Runs on", them: "Mac only, no Windows plans", us: "Chrome on Mac, Windows, Linux and ChromeOS. Mac app coming soon." },
-      { label: "Auto zoom on clicks", them: "Yes, on anything on your Mac", us: "Yes, on clicks and typing in the browser tabs you record" },
+      { label: "Free plan", them: "No", us: "Yes, in Chrome: unlimited recordings, with a small Showthrough mark on Studio exports" },
+      { label: "Runs on", them: "Mac only, no Windows plans", us: "A Mac app for any app (macOS 14 or later), plus Chrome on Mac, Windows, Linux and ChromeOS" },
+      { label: "Auto zoom on clicks", them: "Yes, on anything on your Mac", us: "Yes: on any app with the Mac app, and on browser tabs in Chrome" },
       { label: "Smooth, bigger cursor", them: "Yes, with motion blur", us: "Yes, with click rings" },
       { label: "Backgrounds", them: "Wallpapers, gradients, your image, Unsplash", us: "Gradients, colors, wallpapers or your own image" },
       { label: "Camera", them: "Overlay, split, cutout and background removal", us: "Corner, large, side by side or full frame; circle, rounded or square" },
       { label: "Vertical and square video", them: "16:9, 1:1 and 9:16", us: "Wide, vertical, square or portrait" },
       { label: "Export", them: "MP4 up to 4K at 60 fps, GIF", us: "MP4 at 1080p, 1440p or 4K, 60 fps" },
       { label: "Share links", them: "1080p links, up to 30 minutes", us: "Yes, no length limit, stored in your own Cloudflare" },
+      { label: "Device mockups", them: "iPhone and iPad device frames", us: "A 3D MacBook mockup in the Mac app" },
       { label: "iPhone and iPad recording", them: "Yes, with device frames", us: "No" },
     ],
     theyWin: [
-      "Screen Studio records any app on your Mac, so auto zoom works in Figma, Xcode or the terminal. Showthrough's Studio mode tracks clicks inside the browser tabs you record; the Mac app is coming soon.",
       "It records iPhones and iPads over USB inside a device frame, and has camera background removal, noise reduction and captions.",
       "It has years of polish and a large community of makers using it for launch videos.",
     ],
     weWin: [
       "It's free to start. Record and export Studio videos as often as you like; the only catch on the free plan is a small Showthrough mark.",
       "One payment instead of a subscription. At $29 a month, Screen Studio costs $348 a year.",
+      "The Mac app records any app with automatic zooms, a smooth cursor and a built-in 3D MacBook mockup, for one payment.",
       "It works on Windows, Linux and Chromebooks, through Chrome. Screen Studio says it has no near-future plans for Windows.",
       "Studio mode works without Cloudflare: recordings stay in your browser until you export. Share links, when you want them, live in your own Cloudflare with no length limit.",
     ],
     pickThem:
-      "Pick Screen Studio if you're on a Mac and record native apps, iPhone demos or long launch videos that need its full editor.",
+      "Pick Screen Studio if you record iPhone or iPad demos, or want its camera background removal and years of polish.",
     pickUs:
-      "Pick Showthrough if your product runs in the browser, you're on Windows or a Chromebook, or you'd rather not pay every month for polished demos.",
+      "Pick Showthrough if you'd rather pay once than every month, you're on Windows or a Chromebook, or you want to start free in Chrome.",
     faqs: [
       {
         q: "Is there a free Screen Studio alternative?",
@@ -611,7 +612,7 @@ export const alternatives: Alternative[] = [
       },
       {
         q: "Can Showthrough zoom on desktop apps outside Chrome?",
-        a: "Not yet. In Chrome, Studio mode zooms on clicks and typing in the tabs you record, which covers web apps and websites. A Showthrough Mac app is coming soon.",
+        a: "Yes, with the Showthrough Mac app (macOS 14 or later). It records any app, window or part of the screen and adds the zooms for you. In Chrome, Studio mode zooms on clicks and typing in the browser tabs you record.",
       },
     ],
   },

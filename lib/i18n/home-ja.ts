@@ -134,7 +134,7 @@ export const ja: HomeCopy = {
       "全員が録画する共有ライブラリ",
       "独自ドメインの共有リンク",
     ],
-    macs: "Macアプリ用ライセンス{n}台分（近日公開）",
+    macs: "Macアプリ用ライセンス{n}台分",
     launch: { in: "Macアプリ公開まで", live: "Macアプリ公開中", d: "日", h: "時間", m: "分", s: "秒" },
     launchBadge: "クリスマス価格",
     launchNote: "12月31日まで。その後は${was}。",

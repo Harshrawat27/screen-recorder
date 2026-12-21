@@ -136,7 +136,7 @@ export const en: HomeCopy = {
       "One shared library everyone records into",
       "Share links on your own domain",
     ],
-    macs: "{n} Mac licenses for the Mac app (coming soon)",
+    macs: "{n} Mac licenses for the Mac app",
     launch: { in: "Mac app launches in", live: "The Mac app is live", d: "d", h: "h", m: "m", s: "s" },
     launchBadge: "Christmas price",
     launchNote: "Until 31 December. Then ${was}.",

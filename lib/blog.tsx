@@ -2785,7 +2785,7 @@ export const posts: Post[] = [
         </p>
         <p>
           <strong>The catch:</strong> you need a free Cloudflare account, and comments and teams are on the paid plan, one payment instead of every
-          month (see <Link href="/pricing">pricing</Link>). For polished demos, its Studio mode adds auto zoom, a smooth cursor and backgrounds, with zooms that follow what you do in browser tabs. We make it.
+          month (see <Link href="/pricing">pricing</Link>). For polished demos, its Studio mode adds auto zoom, a smooth cursor and backgrounds, and the Mac app does the same for any app on your Mac. We make it.
         </p>
 
         <h2>4. Loom: the best-known option for teams</h2>
@@ -4399,7 +4399,7 @@ export const posts: Post[] = [
           is <Link href="/pricing">one payment</Link> with no per-seat pricing.
         </p>
         <p>
-          <strong>The catch:</strong> you need a free Cloudflare account, and Studio mode&rsquo;s zooms follow what you do in browser tabs, so it suits web apps best. We make it.
+          <strong>The catch:</strong> you need a free Cloudflare account for share links, and in Chrome, Studio mode&rsquo;s zooms follow browser tabs; for other apps, there&rsquo;s the Mac app. We make it.
         </p>
 
         <h2>2. CleanShot X: the Mac favourite, $35 once</h2>
@@ -4653,7 +4653,7 @@ export const posts: Post[] = [
             </strong>
             : Studio mode in Chrome adds auto zoom on clicks and typing, a bigger smooth cursor, click rings, backgrounds, padding and rounded
             corners, then exports an MP4 up to 4K at 60 fps or saves a share link. It&rsquo;s free, with a small Showthrough mark on free exports;
-            one payment removes it. It works on Mac, Windows and Chromebook, and zooms follow what you do in browser tabs. We make it.
+            one payment removes it. It works in Chrome on Mac, Windows and Chromebook, where zooms follow browser tabs, and the Mac app adds zooms to any app. We make it.
           </li>
           <li>
             <strong>Cursorful:</strong> a free Chrome extension with auto zoom for non-commercial use, and a one-time Pro license for desktop apps
@@ -4740,7 +4740,7 @@ export const posts: Post[] = [
             <tbody>
               <tr>
                 <th scope="row">Showthrough</th>
-                <td>Chrome on Mac, Windows, Linux, Chromebook</td>
+                <td>Mac app; Chrome on Mac, Windows, Linux, Chromebook</td>
                 <td>Free (small mark on exports)</td>
                 <td>Yes, to remove the mark and unlock paid features</td>
                 <td>Yes, no length limit</td>
@@ -4805,8 +4805,8 @@ export const posts: Post[] = [
           go to your own Cloudflare account.
         </p>
         <p>
-          <strong>The catch:</strong> zooms follow what you do in browser tabs, so it&rsquo;s best for web apps and websites. Native desktop apps
-          aren&rsquo;t tracked yet; a Mac app is coming soon. We make it.
+          <strong>The catch:</strong> in Chrome, zooms follow what you do in browser tabs. For desktop apps like Figma or Xcode, the Showthrough Mac app
+          (macOS 14 or later) records any app; it&rsquo;s included with the paid plans or sold on its own, paid once. We make it.
         </p>
 
         <h2>2. FocuSee: the closest match on Windows and Mac</h2>
@@ -4873,6 +4873,10 @@ export const posts: Post[] = [
           </li>
           <li>
             <strong>You record native desktop apps on Windows:</strong> FocuSee or Cursorful&rsquo;s desktop app.
+          </li>
+          <li>
+            <strong>You record any app on a Mac and want to pay once:</strong> the{" "}
+            <Link href="/mac">Showthrough Mac app</Link>.
           </li>
           <li>
             <strong>You want a lifetime license:</strong> Canvid, or Showthrough&rsquo;s one payment.
@@ -5106,7 +5110,7 @@ export const posts: Post[] = [
             <tbody>
               <tr>
                 <th scope="row">Showthrough</th>
-                <td>Chrome on Mac, Windows, Linux, Chromebook</td>
+                <td>Mac app; Chrome on Mac, Windows, Linux, Chromebook</td>
                 <td>Yes, small mark on exports</td>
                 <td>One payment</td>
               </tr>
@@ -5156,7 +5160,8 @@ export const posts: Post[] = [
           </li>
         </ol>
         <p>
-          Zooms follow what you do in browser tabs, which covers web apps, websites and SaaS dashboards. A Mac app is coming soon.
+          In Chrome, zooms follow what you do in browser tabs, which covers web apps, websites and SaaS dashboards. On a Mac, the
+          Showthrough Mac app adds zooms to any app.
         </p>
 
         <h2>When auto zoom helps most</h2>

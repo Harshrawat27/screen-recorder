@@ -134,7 +134,7 @@ export const de: HomeCopy = {
       "Eine gemeinsame Bibliothek, in die alle aufnehmen",
       "Teilen-Links auf deiner eigenen Domain",
     ],
-    macs: "{n} Mac-Lizenzen für die Mac-App (bald verfügbar)",
+    macs: "{n} Mac-Lizenzen für die Mac-App",
     launch: { in: "Die Mac-App startet in", live: "Die Mac-App ist da", d: " T", h: " Std", m: " Min", s: " Sek" },
     launchBadge: "Weihnachtspreis",
     launchNote: "Bis 31. Dezember. Danach {was} $.",
