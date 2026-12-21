@@ -40,7 +40,7 @@ export const MAC_LAUNCH = "2026-12-20T17:00:00+05:30";
 /** The prices shown struck through next to the real ones. */
 export const WAS_PRICE = { individual: 59, team: 99 } as const;
 /** Mac licenses each plan comes with (one license key; this many Macs can use it). */
-export const MACS = { individual: 3, team: 7, upgrade: 4, mac: 1, mac_early: 7, mac_appsumo: 3 } as const;
+export const MACS = { individual: 3, team: 7, upgrade: 4, mac: 1, mac_early: 7, mac_appsumo: 5 } as const;
 /** Plans that can't add team members. Every other paid plan can (old ones included). */
 export const NO_TEAM_TIERS: string[] = ["individual"];
 /** Plans that are only a Mac license: they don't unlock the website's paid features. */

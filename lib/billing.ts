@@ -53,7 +53,7 @@ const productIds: Record<TierId, string | undefined> = {
   // The Mac app by itself ($19, a license key for 1 Mac).
   mac: process.env.DODO_MAC_PRODUCT || "pdt_0NuPBZglMHgAEhJE0irXz",
   // Free Mac licenses for earlier buyers (claimed from the dashboard). Each is a product with a
-  // license key (7 Macs and 3 Macs); the claim makes a single-use 100% code for it.
+  // license key (7 Macs and 5 Macs); the claim makes a single-use 100% code for it.
   mac_early: process.env.DODO_MAC_EARLY_PRODUCT || "pdt_0NuTlkzwUOP9kmJTvreJD",
   mac_appsumo: process.env.DODO_MAC_APPSUMO_PRODUCT || "pdt_0NuTlxaOPQvpkGmgeSYvg",
 };

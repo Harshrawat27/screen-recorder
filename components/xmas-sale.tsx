@@ -18,6 +18,11 @@ function clock(ms: number) {
   const d = Math.floor(s / 86400);
   return `${d}d ${two(Math.floor((s % 86400) / 3600))}h ${two(Math.floor((s % 3600) / 60))}m ${two(s % 60)}s`;
 }
+/** Phones: days and hours only. */
+function shortClock(ms: number) {
+  const s = Math.floor(ms / 1000);
+  return `${Math.floor(s / 86400)}d ${two(Math.floor((s % 86400) / 3600))}h`;
+}
 
 // `mac`: the Mac app's page, where the sale is a code (30% off). Everywhere else: the plans' prices.
 const COPY: Record<
@@ -26,6 +31,7 @@ const COPY: Record<
     sale: string;
     team: string;
     mac: string;
+    macShort: string;
     ends: string;
     seePricing: string;
     get: string;
@@ -37,6 +43,7 @@ const COPY: Record<
     sale: "Christmas sale:",
     team: "Team",
     mac: `Christmas sale: ${XMAS_SALE.percent}% off the Mac app`,
+    macShort: `${XMAS_SALE.percent}% off the Mac app`,
     ends: "ends in",
     seePricing: "See pricing",
     get: "Get it",
@@ -47,6 +54,7 @@ const COPY: Record<
     sale: "Weihnachtsangebot:",
     team: "Team",
     mac: `Weihnachtsangebot: ${XMAS_SALE.percent} % Rabatt auf die Mac-App`,
+    macShort: `${XMAS_SALE.percent} % Rabatt auf die Mac-App`,
     ends: "endet in",
     seePricing: "Zu den Preisen",
     get: "Sichern",
@@ -57,6 +65,7 @@ const COPY: Record<
     sale: "Offre de Noël :",
     team: "Team",
     mac: `Offre de Noël : -${XMAS_SALE.percent} % sur l’app Mac`,
+    macShort: `-${XMAS_SALE.percent} % sur l’app Mac`,
     ends: "se termine dans",
     seePricing: "Voir les tarifs",
     get: "J’en profite",
@@ -67,6 +76,7 @@ const COPY: Record<
     sale: "クリスマスセール：",
     team: "Team",
     mac: `クリスマスセール：Macアプリが${XMAS_SALE.percent}%オフ`,
+    macShort: `Macアプリが${XMAS_SALE.percent}%オフ`,
     ends: "終了まで",
     seePricing: "料金を見る",
     get: "購入する",
@@ -106,21 +116,30 @@ export function XmasBar({
   }, [left]);
   if (!left) return null;
   return (
-    <div className="flex h-10 items-center justify-center gap-x-3 overflow-hidden whitespace-nowrap bg-[#B3202C] px-3 text-[13px] font-medium text-white sm:text-[14px]">
-      {mac ? (
-        <span>🎄 {t.mac}</span>
-      ) : (
-        // The price after the sale, struck through, then the sale price.
-        <span className="flex items-center gap-x-2">
-          <span>🎄 {t.sale}</span>
-          <span>
-            Individual <s className="opacity-70">${WAS_PRICE.individual}</s> <b>${INDIVIDUAL_PRICE}</b>
-          </span>
-          <span className="hidden sm:inline">
-            {t.team} <s className="opacity-70">${WAS_PRICE.team}</s> <b>${TEAM_PRICE}</b>
-          </span>
-        </span>
-      )}
+    // Phones get a shorter version: no "Christmas sale:" label, days and hours only, and the
+    // offer itself is the link. Wider screens get the full line.
+    <div className="flex h-10 items-center justify-center gap-x-2.5 overflow-hidden whitespace-nowrap bg-[#B3202C] px-3 text-[12.5px] font-medium text-white sm:gap-x-3 sm:text-[14px]">
+      <a href={mac ? "/buy?plan=mac" : "/pricing"} className="flex items-center gap-x-1.5 sm:gap-x-2">
+        <span aria-hidden>🎄</span>
+        {mac ? (
+          <>
+            <span className="sm:hidden">{t.macShort}</span>
+            <span className="hidden sm:inline">{t.mac}</span>
+          </>
+        ) : (
+          // The price after the sale, struck through, then the sale price.
+          <>
+            <span className="hidden sm:inline">{t.sale}</span>
+            <span>
+              Individual <s className="opacity-70">${WAS_PRICE.individual}</s> <b>${INDIVIDUAL_PRICE}</b>
+            </span>
+            <span className="opacity-60">·</span>
+            <span>
+              {t.team} <s className="opacity-70">${WAS_PRICE.team}</s> <b>${TEAM_PRICE}</b>
+            </span>
+          </>
+        )}
+      </a>
       {mac && (
         <button
           type="button"
@@ -130,12 +149,13 @@ export function XmasBar({
             setTimeout(() => setCopied(false), 1500);
           }}
           title={t.copy}
-          className="hidden rounded-[8px] border border-dashed border-white/60 px-2 py-0.5 font-mono text-[12px] font-semibold tracking-wider sm:inline-block"
+          className="rounded-[8px] border border-dashed border-white/60 px-1.5 py-0.5 font-mono text-[11px] font-semibold tracking-wider sm:px-2 sm:text-[12px]"
         >
           {copied ? t.copied : XMAS_SALE.code}
         </button>
       )}
-      <span className="tabular-nums opacity-90">
+      <span className="hidden tabular-nums opacity-90 min-[380px]:inline sm:hidden">{shortClock(left)}</span>
+      <span className="hidden tabular-nums opacity-90 sm:inline">
         {t.ends} {clock(left)}
       </span>
       <a
