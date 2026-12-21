@@ -23,7 +23,8 @@ function clock(ms: number) {
 const COPY: Record<
   Locale,
   {
-    plans: string;
+    sale: string;
+    team: string;
     mac: string;
     ends: string;
     seePricing: string;
@@ -33,7 +34,8 @@ const COPY: Record<
   }
 > = {
   en: {
-    plans: `Christmas sale: $${INDIVIDUAL_PRICE} and $${TEAM_PRICE}, then $${WAS_PRICE.individual} and $${WAS_PRICE.team}`,
+    sale: "Christmas sale:",
+    team: "Team",
     mac: `Christmas sale: ${XMAS_SALE.percent}% off the Mac app`,
     ends: "ends in",
     seePricing: "See pricing",
@@ -42,7 +44,8 @@ const COPY: Record<
     copy: "Copy the code",
   },
   de: {
-    plans: `Weihnachtsangebot: ${INDIVIDUAL_PRICE} $ und ${TEAM_PRICE} $, danach ${WAS_PRICE.individual} $ und ${WAS_PRICE.team} $`,
+    sale: "Weihnachtsangebot:",
+    team: "Team",
     mac: `Weihnachtsangebot: ${XMAS_SALE.percent} % Rabatt auf die Mac-App`,
     ends: "endet in",
     seePricing: "Zu den Preisen",
@@ -51,7 +54,8 @@ const COPY: Record<
     copy: "Code kopieren",
   },
   fr: {
-    plans: `Offre de Noël : ${INDIVIDUAL_PRICE} $ et ${TEAM_PRICE} $, puis ${WAS_PRICE.individual} $ et ${WAS_PRICE.team} $`,
+    sale: "Offre de Noël :",
+    team: "Team",
     mac: `Offre de Noël : -${XMAS_SALE.percent} % sur l’app Mac`,
     ends: "se termine dans",
     seePricing: "Voir les tarifs",
@@ -60,7 +64,8 @@ const COPY: Record<
     copy: "Copier le code",
   },
   ja: {
-    plans: `クリスマスセール：$${INDIVIDUAL_PRICE}と$${TEAM_PRICE}（その後は$${WAS_PRICE.individual}と$${WAS_PRICE.team}）`,
+    sale: "クリスマスセール：",
+    team: "Team",
     mac: `クリスマスセール：Macアプリが${XMAS_SALE.percent}%オフ`,
     ends: "終了まで",
     seePricing: "料金を見る",
@@ -102,7 +107,20 @@ export function XmasBar({
   if (!left) return null;
   return (
     <div className="flex h-10 items-center justify-center gap-x-3 overflow-hidden whitespace-nowrap bg-[#B3202C] px-3 text-[13px] font-medium text-white sm:text-[14px]">
-      <span>🎄 {mac ? t.mac : t.plans}</span>
+      {mac ? (
+        <span>🎄 {t.mac}</span>
+      ) : (
+        // The price after the sale, struck through, then the sale price.
+        <span className="flex items-center gap-x-2">
+          <span>🎄 {t.sale}</span>
+          <span>
+            Individual <s className="opacity-70">${WAS_PRICE.individual}</s> <b>${INDIVIDUAL_PRICE}</b>
+          </span>
+          <span className="hidden sm:inline">
+            {t.team} <s className="opacity-70">${WAS_PRICE.team}</s> <b>${TEAM_PRICE}</b>
+          </span>
+        </span>
+      )}
       {mac && (
         <button
           type="button"
