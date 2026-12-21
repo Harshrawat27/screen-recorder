@@ -732,10 +732,12 @@ function footerColumns(locale: Locale) {
 
 /**
  * Directory badges in the footer ("Listed on …"). Add one per line: where it links, the badge
- * picture the directory gives you, its alt text, and its height in pixels.
+ * picture the directory gives you, its alt text, and its height in pixels. `srcDark`: a version for
+ * the dark theme, when the directory has one.
  */
-const FOOTER_BADGES: { href: string; src: string; alt: string; height: number }[] = [
+const FOOTER_BADGES: { href: string; src: string; srcDark?: string; alt: string; height: number }[] = [
   { href: "https://macpip.com/apps/showthrough?ref=badge", src: "https://macpip.com/badge/showthrough.svg", alt: "Listed on MacPip", height: 58 },
+  { href: "https://www.trymacapps.com", src: "https://www.trymacapps.com/badge.png", srcDark: "https://www.trymacapps.com/badge-dark.png", alt: "Featured on TryMacApps", height: 67 },
 ];
 
 /**
@@ -788,7 +790,11 @@ export function SiteFooter({ locale = "en", path }: { locale?: Locale; path?: st
           {FOOTER_BADGES.map((b) => (
             <a key={b.href} href={b.href} target="_blank" rel="noopener" className="inline-block transition-opacity hover:opacity-85">
               {/* eslint-disable-next-line @next/next/no-img-element -- the directory's own badge, served by them */}
-              <img src={b.src} alt={b.alt} height={b.height} loading="lazy" style={{ height: b.height, width: "auto" }} />
+              <img src={b.src} alt={b.alt} height={b.height} loading="lazy" className={b.srcDark ? "dark:hidden" : ""} style={{ height: b.height, width: "auto" }} />
+              {b.srcDark && (
+                // eslint-disable-next-line @next/next/no-img-element -- the directory's own badge, served by them
+                <img src={b.srcDark} alt={b.alt} height={b.height} loading="lazy" className="hidden dark:block" style={{ height: b.height, width: "auto" }} />
+              )}
             </a>
           ))}
         </div>
