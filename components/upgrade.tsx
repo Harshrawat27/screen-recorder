@@ -53,10 +53,14 @@ export function UpgradeHost() {
   const [feature, setFeature] = useState<Feature | null>(null);
   // An Individual buyer adding team members: offer the upgrade to Team, not the plans.
   const [upgrade, setUpgrade] = useState(false);
+  // An AppSumo Individual buyer: their upgrade to Team is on AppSumo.
+  const [sumo, setSumo] = useState(false);
 
   useEffect(() => {
     const show = (event: Event) => {
-      const detail = (event as CustomEvent).detail as Feature | "upgrade" | null;
+      const raw = (event as CustomEvent).detail as Feature | "upgrade" | "upgrade-appsumo" | null;
+      const detail = raw === "upgrade-appsumo" ? "upgrade" : raw;
+      setSumo(raw === "upgrade-appsumo");
       setUpgrade(detail === "upgrade");
       setFeature(detail === "upgrade" ? "team" : (detail ?? null));
       setOpen(true);
@@ -72,7 +76,11 @@ export function UpgradeHost() {
         res
           .clone()
           .json()
-          .then((data: { plan?: boolean; upgrade?: boolean }) => data?.plan && window.dispatchEvent(new CustomEvent(EVENT, { detail: data.upgrade ? "upgrade" : null })))
+          .then(
+            (data: { plan?: boolean; upgrade?: boolean; appsumo?: boolean }) =>
+              data?.plan &&
+              window.dispatchEvent(new CustomEvent(EVENT, { detail: data.upgrade ? (data.appsumo ? "upgrade-appsumo" : "upgrade") : null })),
+          )
           .catch(() => {});
       }
       return res;
@@ -85,6 +93,41 @@ export function UpgradeHost() {
 
   const first = feature ? PERKS.find((p) => p.key === feature) : null;
   const perks = first ? [first, ...PERKS.filter((p) => p !== first)] : PERKS;
+
+  if (upgrade && sumo) {
+    return (
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <p className="inline-flex w-fit items-center gap-1.5 rounded-full bg-text px-2.5 py-0.5 text-xs font-semibold text-canvas">
+              <span className="size-1.5 rounded-full bg-[#F35733]" />
+              Team plan
+            </p>
+            <DialogTitle className="mt-3">Upgrade to Team on AppSumo</DialogTitle>
+            <DialogDescription>
+              Your AppSumo Individual plan is for one person. Upgrade to the Team plan from your AppSumo account, and it unlocks here
+              on its own.
+            </DialogDescription>
+          </DialogHeader>
+          <ul className="mt-5 space-y-3.5">
+            {["Unlimited team members in one shared library", "Share links on your own domain", `${MACS.mac_appsumo} Mac licenses`].map((text) => (
+              <li key={text} className="flex items-start gap-3">
+                <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-text text-canvas">
+                  <CheckIcon className="size-3" />
+                </span>
+                <span className="text-[15px] leading-snug">{text}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-6 flex flex-wrap gap-2">
+            <a href="https://appsumo.com/account/products/" target="_blank" rel="noreferrer" className={buttonClass("primary", "md", "px-6")}>
+              Open AppSumo
+            </a>
+          </div>
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
   if (upgrade) {
     return (

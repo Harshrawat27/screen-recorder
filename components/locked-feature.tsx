@@ -4,8 +4,34 @@ import { type Lock, PAID_FEATURES, type PaidFeature } from "@/lib/plan";
 import { MACS, UPGRADE_PRICE } from "@/lib/pricing";
 
 // What a dashboard page shows in place of a paid feature the account doesn't have.
-export function LockedFeature({ feature, lock, member = false }: { feature: PaidFeature; lock: Lock; member?: boolean }) {
+export function LockedFeature({
+  feature,
+  lock,
+  member = false,
+  appsumo = false,
+}: {
+  feature: PaidFeature;
+  lock: Lock;
+  member?: boolean;
+  /** An AppSumo Individual buyer: the upgrade is on AppSumo. */
+  appsumo?: boolean;
+}) {
   const label = PAID_FEATURES[feature].label;
+  if (lock === "upgrade" && appsumo && !member) {
+    return (
+      <section className="mt-10 max-w-2xl rounded-panel border border-line bg-surface p-6 sm:p-8">
+        <p className="inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-0.5 text-xs font-semibold text-muted">Team plan</p>
+        <h2 className="mt-4 text-xl">Add your team</h2>
+        <p className="mt-2 text-muted">
+          Your AppSumo Individual plan is for one person. Upgrade to the Team plan from your AppSumo account: unlimited team members,
+          your own domain and {MACS.mac_appsumo} Mac licenses.
+        </p>
+        <a href="https://appsumo.com/account/products/" target="_blank" rel="noreferrer" className={buttonClass("primary", "md", "mt-6")}>
+          Open AppSumo
+        </a>
+      </section>
+    );
+  }
   if (lock === "upgrade") {
     return (
       <section className="mt-10 max-w-2xl rounded-panel border border-line bg-surface p-6 sm:p-8">

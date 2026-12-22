@@ -109,7 +109,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
         </PageHeader>
 
         {/* Google Ads "Purchase": back from a paid Dodo checkout (not AppSumo or team access). */}
-        {returning && access.paid && access.purchase && !access.viaTeam && access.purchase.tier !== "appsumo" && (
+        {returning && access.paid && access.purchase && !access.viaTeam && !access.purchase.tier.startsWith("appsumo") && (
           <AdsConversionEvent
             kind="purchase"
             id={access.purchase.payment_id}

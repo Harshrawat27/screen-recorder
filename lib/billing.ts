@@ -53,9 +53,14 @@ const productIds: Record<TierId, string | undefined> = {
   // The Mac app by itself ($19, a license key for 1 Mac).
   mac: process.env.DODO_MAC_PRODUCT || "pdt_0NuPBZglMHgAEhJE0irXz",
   // Free Mac licenses for earlier buyers (claimed from the dashboard). Each is a product with a
-  // license key (7 Macs and 5 Macs); the claim makes a single-use 100% code for it.
+  // license key (Macs: early 7, AppSumo codes and Team 5, AppSumo Individual 3, upgrade 2); the
+  // claim makes a single-use 100% code for it.
   mac_early: process.env.DODO_MAC_EARLY_PRODUCT || "pdt_0NuTlkzwUOP9kmJTvreJD",
   mac_appsumo: process.env.DODO_MAC_APPSUMO_PRODUCT || "pdt_0NuTlxaOPQvpkGmgeSYvg",
+  // AppSumo Individual: 3 Macs.
+  mac_appsumo_ind: process.env.DODO_MAC_APPSUMO_IND_PRODUCT || "pdt_0NucFDZHztA6SxDm0Hp9F",
+  // AppSumo Individual buyers who upgrade to Team on AppSumo: 2 more Macs (3 + 2 = Team's 5).
+  mac_appsumo_up: process.env.DODO_MAC_APPSUMO_UP_PRODUCT || "pdt_0NucFKe3k2yvGd5IeCk7u",
 };
 
 function tierForProduct(productId: string): TierId | null {
@@ -65,8 +70,9 @@ function tierForProduct(productId: string): TierId | null {
 export type Purchase = {
   payment_id: string;
   user_id: string;
-  /** "appsumo" = redeemed an AppSumo code (lib/appsumo.ts). */
-  tier: TierId | "appsumo";
+  /** "appsumo" = an AppSumo code (lib/appsumo.ts); "appsumo_team" / "appsumo_individual" = an
+   *  AppSumo license (lib/appsumo-licensing.ts). */
+  tier: TierId | "appsumo" | "appsumo_team" | "appsumo_individual";
   product_id: string;
   amount: number;
   currency: string;
@@ -83,7 +89,7 @@ export type Purchase = {
 export async function soldCount(): Promise<number> {
   await ensureSchema();
   const { rows } = await pool.query<{ n: string }>(
-    "select count(distinct user_id) as n from purchase where status = 'paid' and tier not in ('appsumo', 'mac', 'mac_early', 'mac_appsumo')",
+    "select count(distinct user_id) as n from purchase where status = 'paid' and tier not in ('appsumo', 'appsumo_individual', 'appsumo_team', 'mac', 'mac_early', 'mac_appsumo', 'mac_appsumo_ind', 'mac_appsumo_up')",
   );
   return Number(rows[0]?.n ?? 0);
 }
@@ -91,7 +97,7 @@ export async function soldCount(): Promise<number> {
 export async function getPurchase(userId: string): Promise<Purchase | null> {
   await ensureSchema();
   const { rows } = await pool.query<Purchase>(
-    "select * from purchase where user_id = $1 and status = 'paid' and tier not in ('mac', 'mac_early', 'mac_appsumo') order by created_at asc limit 1",
+    "select * from purchase where user_id = $1 and status = 'paid' and tier not in ('mac', 'mac_early', 'mac_appsumo', 'mac_appsumo_ind', 'mac_appsumo_up') order by created_at asc limit 1",
     [userId],
   );
   return rows[0] ?? null;
@@ -128,7 +134,12 @@ export async function ownAccess(user: { id: string; email: string }): Promise<Ac
 }
 
 /** Individual buyers who haven't upgraded yet: they're the ones offered the upgrade. */
-export const canUpgrade = (access: Access) => access.paid && !access.free && !access.teams;
+/** An AppSumo Individual buyer (no Team): their upgrade to Team happens on AppSumo. */
+export const isSumoIndividual = (access: Access) => !access.teams && access.purchase?.tier === "appsumo_individual";
+
+// AppSumo Individual buyers upgrade on AppSumo, not with our $40 upgrade.
+export const canUpgrade = (access: Access) =>
+  access.paid && !access.free && !access.teams && !String(access.purchase?.tier ?? "").startsWith("appsumo");
 
 /** Whether someone can use Showthrough: their own purchase, or the admin's of any team they're in. */
 export async function getAccess(user: { id: string; email: string }): Promise<Access> {
@@ -296,14 +307,19 @@ export async function currentOffer(): Promise<{ sold: number; tier: Tier | null;
 // store keys: the Mac licenses page asks Dodo for them, with how many Macs each one is on.
 
 /** Purchases that come with a Mac license key. Older purchases get theirs when the Mac app launches. */
-export const MAC_KEY_TIERS: string[] = ["individual", "team", "upgrade", "mac", "mac_early", "mac_appsumo"];
+export const MAC_KEY_TIERS: string[] = ["individual", "team", "upgrade", "mac", "mac_early", "mac_appsumo", "mac_appsumo_ind", "mac_appsumo_up"];
 
 /** The free Mac license this account can still claim (it bought before plans came with one), or null. */
-export function macClaimFor(purchases: Purchase[]): "mac_early" | "mac_appsumo" | null {
-  if (purchases.some((p) => p.tier === "mac_early" || p.tier === "mac_appsumo")) return null;
+export type MacClaim = "mac_early" | "mac_appsumo" | "mac_appsumo_ind" | "mac_appsumo_up";
+export function macClaimFor(purchases: Purchase[]): MacClaim | null {
+  const has = (tier: string) => purchases.some((p) => p.tier === tier);
+  if (has("mac_early") || has("mac_appsumo") || has("mac_appsumo_up")) return null;
+  // AppSumo Individual (3 Macs) who has since upgraded to Team on AppSumo: the 2 more Macs.
+  if (has("mac_appsumo_ind")) return has("appsumo_team") && productIds.mac_appsumo_up ? "mac_appsumo_up" : null;
   // Early buyers first: they get more Macs than AppSumo.
   if (purchases.some((p) => MAC_CLAIMS[p.tier] === "mac_early")) return productIds.mac_early ? "mac_early" : null;
   if (purchases.some((p) => MAC_CLAIMS[p.tier] === "mac_appsumo")) return productIds.mac_appsumo ? "mac_appsumo" : null;
+  if (purchases.some((p) => MAC_CLAIMS[p.tier] === "mac_appsumo_ind")) return productIds.mac_appsumo_ind ? "mac_appsumo_ind" : null;
   return null;
 }
 

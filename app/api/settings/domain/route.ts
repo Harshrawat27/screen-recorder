@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { addDomain, cleanDomain, refreshDomain, removeDomain } from "@/lib/custom-domain";
 import { getWorkspace } from "@/lib/db";
+import { isSumoIndividual } from "@/lib/billing";
 import { lockOf, ownerAccess } from "@/lib/plan";
 import { planRequired, upgradeRequired } from "@/lib/plan-response";
 import { getSession } from "@/lib/session";
@@ -27,8 +28,9 @@ export async function POST(request: Request) {
   const me = await owner();
   if ("error" in me) return me.error;
   // Team plan (and older plans, and AppSumo). Individual buyers are offered the upgrade.
-  const lock = lockOf(await ownerAccess(me.userId), "customDomain");
-  if (lock === "upgrade") return upgradeRequired("Your own domain comes with the Team plan.");
+  const access = await ownerAccess(me.userId);
+  const lock = lockOf(access, "customDomain");
+  if (lock === "upgrade") return upgradeRequired("Your own domain comes with the Team plan.", isSumoIndividual(access));
   if (lock) return planRequired();
   const input = (await request.json().catch(() => ({}))) as { domain?: unknown };
   const clean = cleanDomain(typeof input.domain === "string" ? input.domain : "");

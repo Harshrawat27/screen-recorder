@@ -38,9 +38,9 @@ export default async function BillingPage() {
     );
   }
   const tier = purchase ? tiers.find((t) => t.id === purchase.tier) : null;
-  const appsumo = purchase?.tier === "appsumo";
+  const appsumo = Boolean(purchase?.tier.startsWith("appsumo"));
   const upgraded = (await getPurchases(user.id)).some((p) => p.tier === "upgrade");
-  const planName = appsumo ? "AppSumo lifetime deal" : upgraded ? "Team (upgraded from Individual)" : tier ? `${tier.name}, $${tier.price} once` : "Lifetime";
+  const planName = appsumo ? (purchase?.tier === "appsumo_individual" ? "AppSumo lifetime deal, Individual" : purchase?.tier === "appsumo_team" ? "AppSumo lifetime deal, Team" : "AppSumo lifetime deal") : upgraded ? "Team (upgraded from Individual)" : tier ? `${tier.name}, $${tier.price} once` : "Lifetime";
 
   return (
     <main className="px-5 py-8 sm:px-10 sm:py-10">

@@ -4,6 +4,7 @@ import { getSession } from "@/lib/session";
 import { createInvite, getPerson, getTeamName, revokeInvite, teamLabel, teamsEnabled } from "@/lib/team";
 import { emailConfigured, layout, sendEmail } from "@/lib/email";
 import { getWorkspace } from "@/lib/db";
+import { isSumoIndividual } from "@/lib/billing";
 import { lockOf, ownerAccess } from "@/lib/plan";
 import { planRequired, upgradeRequired } from "@/lib/plan-response";
 
@@ -16,8 +17,9 @@ async function admin() {
   const session = await getSession();
   if (!session) return { error: NextResponse.json({ error: "Sign in first." }, { status: 401 }) };
   // Invites are always to your own team: a paid feature of your own plan.
-  const lock = lockOf(await ownerAccess(session.user.id), "team");
-  if (lock === "upgrade") return { error: upgradeRequired() };
+  const access = await ownerAccess(session.user.id);
+  const lock = lockOf(access, "team");
+  if (lock === "upgrade") return { error: upgradeRequired(undefined, isSumoIndividual(access)) };
   if (lock) return { error: planRequired() };
   const ws = await getWorkspace(session.user.id);
   if (!ws) return { error: NextResponse.json({ error: "Connect Cloudflare first." }, { status: 409 }) };

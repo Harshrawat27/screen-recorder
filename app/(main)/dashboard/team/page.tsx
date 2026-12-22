@@ -8,7 +8,7 @@ import { pages } from "@/lib/dashboard-pages";
 import { requestOrigin } from "@/lib/origin";
 import { requireSession } from "@/lib/session";
 import { lockOf, ownerAccess } from "@/lib/plan";
-import { syncPayment } from "@/lib/billing";
+import { isSumoIndividual, syncPayment } from "@/lib/billing";
 import { LockedFeature } from "@/components/locked-feature";
 import { canSee, recorderOf } from "@/lib/team-access";
 import { type Person, firstName, getTeamContext, getTeamName, listInvites, listMembers, teamLabel, teamPeople, teamsEnabled } from "@/lib/team";
@@ -96,7 +96,10 @@ export default async function TeamPage({ searchParams }: PageProps<"/dashboard/t
   const lock = member ? lockOf(await ownerAccess(team.ownerId), "team") : null;
   if (lock) return frame(<LockedFeature feature="team" lock={lock} member />);
   // Admins on Individual: the upgrade to Team, in place of the invites.
-  if (!member && lockOf(await ownerAccess(team.ownerId), "team") === "upgrade") return frame(<LockedFeature feature="team" lock="upgrade" />);
+  if (!member) {
+    const own = await ownerAccess(team.ownerId);
+    if (lockOf(own, "team") === "upgrade") return frame(<LockedFeature feature="team" lock="upgrade" appsumo={isSumoIndividual(own)} />);
+  }
   if (!ws) {
     return frame(
       member ? (

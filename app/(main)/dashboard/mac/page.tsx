@@ -11,7 +11,7 @@ import { requireSession } from "@/lib/session";
 export const metadata: Metadata = { title: pages.mac.title, robots: { index: false } };
 export const dynamic = "force-dynamic";
 
-const NAMES: Record<string, string> = { individual: "Individual", team: "Team", upgrade: "Upgrade to Team", mac: "Mac app", mac_early: "Early buyer", mac_appsumo: "AppSumo" };
+const NAMES: Record<string, string> = { individual: "Individual", team: "Team", upgrade: "Upgrade to Team", mac: "Mac app", mac_early: "Early buyer", mac_appsumo: "AppSumo", mac_appsumo_ind: "AppSumo", mac_appsumo_up: "AppSumo upgrade" };
 
 // The Mac app's license keys. Only accounts that bought Individual, Team or the upgrade see this
 // for now; everyone who bought earlier gets keys when the Mac app launches.
@@ -62,9 +62,14 @@ export default async function MacLicensesPage({ searchParams }: PageProps<"/dash
 
       {claim && (
         <section className="mt-6 max-w-2xl rounded-panel border border-line bg-surface p-6 sm:p-8">
-          <h3 className="text-lg font-semibold">Your Mac license is free</h3>
+          <h3 className="text-lg font-semibold">{claim === "mac_appsumo_up" ? "Your 2 extra Macs" : "Your Mac license is free"}</h3>
           <p className="mt-1.5 text-muted">
-            You bought Showthrough before plans came with the Mac app, so your key is on us: {MACS[claim]} Macs. It opens a checkout at $0, no card needed.
+            {claim === "mac_appsumo_up"
+              ? `You upgraded to Team on AppSumo, so here's a key for ${MACS[claim]} more Macs.`
+              : claim === "mac_early"
+                ? `You bought Showthrough before plans came with the Mac app, so your key is on us: ${MACS[claim]} Macs.`
+                : `Your AppSumo deal includes the Mac app: ${MACS[claim]} Macs.`}{" "}
+            It opens a checkout at $0, no card needed.
           </p>
           <a href="/mac/claim" className={`mt-5 ${buttonClass("primary", "md")}`}>
             Get my Mac key

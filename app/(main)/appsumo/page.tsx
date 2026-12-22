@@ -16,6 +16,9 @@ const errors: Record<string, string> = {
   used: "That code has already been redeemed on another account. Email harsh@showthrough.com if that wasn't you.",
   refunded: "That code is no longer active, usually because the purchase was refunded.",
   failed: "Something went wrong on our side. Try again in a minute.",
+  pending: "AppSumo hasn't told us about this purchase yet. Wait a minute, then press Activate on AppSumo again.",
+  expired: "That activation link expired. Press Activate on your AppSumo purchase again.",
+  test: "AppSumo test license received: activation works. Test licenses don't unlock anything.",
 };
 
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? "";
@@ -26,7 +29,9 @@ export default async function AppsumoPage({ searchParams }: PageProps<"/appsumo"
   const error = errors[first(params.error)];
   const session = await getSession();
   const access = session ? await getAccess(session.user) : null;
-  const next = `/appsumo${code ? `?code=${encodeURIComponent(code)}` : ""}`;
+  // Coming from AppSumo's Activate button (license, not a code): sign in, then back to linking.
+  const license = first(params.license) === "1";
+  const next = license ? "/api/appsumo/link" : `/appsumo${code ? `?code=${encodeURIComponent(code)}` : ""}`;
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -36,12 +41,14 @@ export default async function AppsumoPage({ searchParams }: PageProps<"/appsumo"
       </header>
       <main className="flex flex-1 items-center justify-center px-5 pb-24">
         <div className="w-full max-w-[440px] rounded-panel border border-line bg-surface p-8 shadow-pop sm:p-10">
-          <h1 className="text-[28px] font-bold tracking-[-0.02em]">Redeem your AppSumo code</h1>
+          <h1 className="text-[28px] font-bold tracking-[-0.02em]">{license ? "Activate your AppSumo license" : "Redeem your AppSumo code"}</h1>
 
           {!session ? (
             <>
               <p className="mt-2 text-muted">
-                Your lifetime license is tied to your Showthrough account. Sign in with Google first, then paste your code.
+                {license
+                  ? "Your lifetime license is tied to your Showthrough account. Sign in, and it's activated right away."
+                  : "Your lifetime license is tied to your Showthrough account. Sign in with Google first, then paste your code."}
               </p>
               <div className="mt-8">
                 <GoogleSignInButton callbackURL={next} />

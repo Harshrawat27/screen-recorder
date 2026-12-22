@@ -16,7 +16,7 @@
  * "mac_early" and "mac_appsumo": free Mac license keys claimed from the dashboard by people who
  * bought before Mac licenses came with plans ($29 and old $39 buyers, and AppSumo).
  */
-export type TierId = "first20" | "first100" | "launch" | "individual" | "team" | "upgrade" | "mac" | "mac_early" | "mac_appsumo";
+export type TierId = "first20" | "first100" | "launch" | "individual" | "team" | "upgrade" | "mac" | "mac_early" | "mac_appsumo" | "mac_appsumo_ind" | "mac_appsumo_up";
 /** The plans on sale now. */
 export type SalePlan = "individual" | "team" | "upgrade" | "mac";
 
@@ -40,13 +40,19 @@ export const MAC_LAUNCH = "2026-12-20T17:00:00+05:30";
 /** The prices shown struck through next to the real ones. */
 export const WAS_PRICE = { individual: 59, team: 99 } as const;
 /** Mac licenses each plan comes with (one license key; this many Macs can use it). */
-export const MACS = { individual: 3, team: 7, upgrade: 4, mac: 1, mac_early: 7, mac_appsumo: 5 } as const;
+export const MACS = { individual: 3, team: 7, upgrade: 4, mac: 1, mac_early: 7, mac_appsumo: 5, mac_appsumo_ind: 3, mac_appsumo_up: 2 } as const;
 /** Plans that can't add team members. Every other paid plan can (old ones included). */
-export const NO_TEAM_TIERS: string[] = ["individual"];
+export const NO_TEAM_TIERS: string[] = ["individual", "appsumo_individual"];
 /** Plans that are only a Mac license: they don't unlock the website's paid features. */
-export const MAC_ONLY_TIERS: string[] = ["mac", "mac_early", "mac_appsumo"];
+export const MAC_ONLY_TIERS: string[] = ["mac", "mac_early", "mac_appsumo", "mac_appsumo_ind", "mac_appsumo_up"];
 /** Plans that came without a Mac license, and the free one each can claim: $29 and old $39 buyers 7 Macs, AppSumo 3. */
-export const MAC_CLAIMS: Record<string, "mac_early" | "mac_appsumo"> = { first20: "mac_early", first100: "mac_early", appsumo: "mac_appsumo" };
+export const MAC_CLAIMS: Record<string, "mac_early" | "mac_appsumo" | "mac_appsumo_ind"> = {
+  first20: "mac_early",
+  first100: "mac_early",
+  appsumo: "mac_appsumo", // AppSumo codes: 5 Macs
+  appsumo_team: "mac_appsumo", // AppSumo Team license: 5 Macs
+  appsumo_individual: "mac_appsumo_ind", // AppSumo Individual license: 3 Macs (+2 on upgrade)
+};
 
 export type Tier = {
   id: TierId;
@@ -66,6 +72,8 @@ export const tiers: Tier[] = [
   { id: "mac", name: "Mac app", price: MAC_PRICE, updates: "Lifetime updates", note: "The Mac app, on one Mac." },
   { id: "mac_early", name: "Mac app (early buyers)", price: 0, updates: "Lifetime updates", note: "Free Mac license for $29 and $39 buyers." },
   { id: "mac_appsumo", name: "Mac app (AppSumo)", price: 0, updates: "Lifetime updates", note: "Free Mac license for AppSumo buyers." },
+  { id: "mac_appsumo_ind", name: "Mac app (AppSumo Individual)", price: 0, updates: "Lifetime updates", note: "Free Mac license for AppSumo Individual buyers." },
+  { id: "mac_appsumo_up", name: "Mac app (AppSumo upgrade)", price: 0, updates: "Lifetime updates", note: "2 more Macs for AppSumo Individual buyers who upgrade to Team." },
 ];
 
 /** Discount codes a "Buy" link may pre-apply at checkout (/buy?code=...). Create each one in Dodo. */

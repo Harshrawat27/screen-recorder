@@ -59,7 +59,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
 
   return (
     <>
-      {checkout && access.paid && access.purchase && !access.viaTeam && access.purchase.tier !== "appsumo" && (
+      {checkout && access.paid && access.purchase && !access.viaTeam && !access.purchase.tier.startsWith("appsumo") && (
         <AdsConversionEvent kind="purchase" id={access.purchase.payment_id} amount={access.purchase.amount / 100} currency={access.purchase.currency} />
       )}
       {/* Google Ads "Sign-up": a brand-new account lands here first, not on the dashboard. */}
