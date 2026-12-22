@@ -1,10 +1,18 @@
-// Emails from Showthrough (sign-in codes, email changes, team invites), sent with Resend's API.
-// Needs RESEND_API_KEY on the server, and showthrough.com verified as a sending domain in Resend
-// (a few DNS records in Cloudflare). EMAIL_FROM can change the sender.
+// Emails from Showthrough (sign-in codes, email changes, team invites). Sent with Brevo
+// (BREVO_API_KEY, showthrough.com authenticated in Brevo with DNS records in Cloudflare), or with
+// Resend if RESEND_API_KEY is set instead. EMAIL_FROM can change the sender. To move to another
+// provider, only sendEmail below changes.
 
 const FROM = process.env.EMAIL_FROM ?? "Showthrough <hello@showthrough.com>";
 
-export const emailConfigured = () => Boolean(process.env.RESEND_API_KEY);
+const provider = () => (process.env.BREVO_API_KEY ? "brevo" : process.env.RESEND_API_KEY ? "resend" : null);
+export const emailConfigured = () => provider() !== null;
+
+/** "Name <email>" into its parts. */
+function sender(from: string) {
+  const m = from.match(/^\s*(.*?)\s*<([^>]+)>\s*$/);
+  return m ? { name: m[1] || undefined, email: m[2] } : { email: from.trim() };
+}
 
 const escape = (text: string) => text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
@@ -29,14 +37,30 @@ ${parts.footer ? `<p style="margin:16px 4px 0;font-size:12px;line-height:1.5;col
   return { html, text };
 }
 
-/** Sends one email. Throws when it couldn't be sent (no key, or Resend said no). */
+/** Sends one email. Throws when it couldn't be sent (no key, or the provider said no). */
 export async function sendEmail(message: { to: string; subject: string; html: string; text: string; replyTo?: string }) {
-  if (!emailConfigured()) throw new Error("Email isn't set up on this server (RESEND_API_KEY).");
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { authorization: `Bearer ${process.env.RESEND_API_KEY}`, "content-type": "application/json" },
-    body: JSON.stringify({ from: FROM, to: [message.to], subject: message.subject, html: message.html, text: message.text, reply_to: message.replyTo }),
-    signal: AbortSignal.timeout(10_000),
-  });
-  if (!res.ok) throw new Error(`Resend ${res.status}: ${(await res.text().catch(() => "")).slice(0, 200)}`);
+  const which = provider();
+  if (!which) throw new Error("Email isn't set up on this server (BREVO_API_KEY).");
+  const res =
+    which === "brevo"
+      ? await fetch("https://api.brevo.com/v3/smtp/email", {
+          method: "POST",
+          headers: { "api-key": process.env.BREVO_API_KEY!, "content-type": "application/json", accept: "application/json" },
+          body: JSON.stringify({
+            sender: sender(FROM),
+            to: [{ email: message.to }],
+            subject: message.subject,
+            htmlContent: message.html,
+            textContent: message.text,
+            ...(message.replyTo ? { replyTo: { email: message.replyTo } } : {}),
+          }),
+          signal: AbortSignal.timeout(10_000),
+        })
+      : await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: { authorization: `Bearer ${process.env.RESEND_API_KEY}`, "content-type": "application/json" },
+          body: JSON.stringify({ from: FROM, to: [message.to], subject: message.subject, html: message.html, text: message.text, reply_to: message.replyTo }),
+          signal: AbortSignal.timeout(10_000),
+        });
+  if (!res.ok) throw new Error(`${which} ${res.status}: ${(await res.text().catch(() => "")).slice(0, 200)}`);
 }

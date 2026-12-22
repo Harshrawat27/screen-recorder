@@ -45,7 +45,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           )}
           <div className="mt-8">
             <GoogleSignInButton callbackURL={next} />
-            {/* Email sign-in turns on by itself once email sending is set up (RESEND_API_KEY). */}
+            {/* Email sign-in turns on by itself once email sending is set up (BREVO_API_KEY). */}
             {emailConfigured() && (
               <>
                 <OrDivider />
