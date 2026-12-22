@@ -116,6 +116,37 @@ export function AdsConversionEvent({ kind, id, amount, currency }: { kind: AdsCo
   return null;
 }
 
+// Query parameters that carry private data and must never reach PostHog: Dodo's return URL
+// (email, license_key), OAuth sign-in callbacks (code, state), AppSumo codes and invite tokens.
+const PRIVATE_PARAMS = ["email", "license_key", "code", "state", "token", "key", "access_token", "id_token"];
+
+/** A URL with the private parameters removed. Anything that isn't a URL comes back unchanged. */
+function scrubUrl(value: string): string {
+  if (!/^https?:\/\//.test(value) || !value.includes("?")) return value;
+  try {
+    const url = new URL(value);
+    let changed = false;
+    for (const name of PRIVATE_PARAMS) {
+      if (url.searchParams.has(name)) {
+        url.searchParams.delete(name);
+        changed = true;
+      }
+    }
+    return changed ? url.toString() : value;
+  } catch {
+    return value;
+  }
+}
+
+/** Every URL in an event's properties (and the person properties it sets), scrubbed. */
+function scrubProps(props: Record<string, unknown> | undefined) {
+  if (!props) return;
+  for (const [k, v] of Object.entries(props)) {
+    if (typeof v === "string") props[k] = scrubUrl(v);
+    else if ((k === "$set" || k === "$set_once") && v && typeof v === "object") scrubProps(v as Record<string, unknown>);
+  }
+}
+
 function start(): Promise<PostHog | null> {
   startAds();
   if (ph) {
@@ -134,6 +165,11 @@ function start(): Promise<PostHog | null> {
         before_send: (event) => {
           const url = event?.properties?.$current_url;
           if (typeof url === "string" && untracked(new URL(url, location.origin).pathname)) return null;
+          if (event) {
+            scrubProps(event.properties);
+            scrubProps(event.$set as Record<string, unknown> | undefined);
+            scrubProps(event.$set_once as Record<string, unknown> | undefined);
+          }
           return event;
         },
       });
