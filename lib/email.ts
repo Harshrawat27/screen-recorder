@@ -4,6 +4,8 @@
 // provider, only sendEmail below changes.
 
 const FROM = process.env.EMAIL_FROM ?? "Showthrough <hello@showthrough.com>";
+// Replies go to a real inbox (hello@ has no mailbox). An email can set its own reply-to instead.
+const REPLY_TO = process.env.EMAIL_REPLY_TO ?? "harsh@showthrough.com";
 
 const provider = () => (process.env.BREVO_API_KEY ? "brevo" : process.env.RESEND_API_KEY ? "resend" : null);
 export const emailConfigured = () => provider() !== null;
@@ -40,6 +42,7 @@ ${parts.footer ? `<p style="margin:16px 4px 0;font-size:12px;line-height:1.5;col
 /** Sends one email. Throws when it couldn't be sent (no key, or the provider said no). */
 export async function sendEmail(message: { to: string; subject: string; html: string; text: string; replyTo?: string }) {
   const which = provider();
+  const replyTo = message.replyTo ?? REPLY_TO;
   if (!which) throw new Error("Email isn't set up on this server (BREVO_API_KEY).");
   const res =
     which === "brevo"
@@ -52,14 +55,14 @@ export async function sendEmail(message: { to: string; subject: string; html: st
             subject: message.subject,
             htmlContent: message.html,
             textContent: message.text,
-            ...(message.replyTo ? { replyTo: { email: message.replyTo } } : {}),
+            replyTo: { email: replyTo },
           }),
           signal: AbortSignal.timeout(10_000),
         })
       : await fetch("https://api.resend.com/emails", {
           method: "POST",
           headers: { authorization: `Bearer ${process.env.RESEND_API_KEY}`, "content-type": "application/json" },
-          body: JSON.stringify({ from: FROM, to: [message.to], subject: message.subject, html: message.html, text: message.text, reply_to: message.replyTo }),
+          body: JSON.stringify({ from: FROM, to: [message.to], subject: message.subject, html: message.html, text: message.text, reply_to: replyTo }),
           signal: AbortSignal.timeout(10_000),
         });
   if (!res.ok) throw new Error(`${which} ${res.status}: ${(await res.text().catch(() => "")).slice(0, 200)}`);
