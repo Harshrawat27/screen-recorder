@@ -17,7 +17,7 @@ import { videoFileNames } from "@/lib/video-files-names";
 const SPACE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const ID = /^[a-z0-9]{8,64}$/;
 
-type Meta = { title?: string | null; thumbnail?: string | null; createdAt?: number | null; durationSec?: number | null; kind?: string | null };
+type Meta = { title?: string | null; description?: string | null; thumbnail?: string | null; createdAt?: number | null; durationSec?: number | null; kind?: string | null };
 
 async function readMeta(base: string): Promise<Meta | null> {
   try {
@@ -91,6 +91,7 @@ export default async function SharedVideoPage({ params, searchParams }: PageProp
         finishing={finishing}
         durationSec={typeof meta?.durationSec === "number" ? meta.durationSec : null}
         title={meta?.title || null}
+        description={typeof meta?.description === "string" ? meta.description : null}
         createdAt={typeof meta?.createdAt === "number" ? meta.createdAt : null}
         commentsOn={Boolean(ws && ws.worker_version >= 2 && (features?.comments || ownerOnFree))}
         badge={badge}

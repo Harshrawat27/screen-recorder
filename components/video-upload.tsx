@@ -36,7 +36,11 @@ type Job = {
   error?: string;
   link?: string;
   waiting: number;
+  /** A Loom import: how many are in so far, and which didn't make it, with the reason. */
+  loom?: { imported: number; failed: Failed[] };
 };
+type Queued = { source: Source; folderId: string | null };
+type Failed = Queued & { error: string };
 
 type Context = {
   pick: () => void;
@@ -63,7 +67,7 @@ export function VideoUploads({
   const [job, setJob] = useState<Job | null>(null);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const queue = useRef<{ source: Source; folderId: string | null }[]>([]);
+  const queue = useRef<Queued[]>([]);
   const running = useRef(false);
   const abort = useRef<AbortController | null>(null);
   const busy = Boolean(job && job.phase !== "done" && job.phase !== "error");
@@ -72,16 +76,21 @@ export function VideoUploads({
     if (running.current) return;
     running.current = true;
     let last: string | null = null;
+    let imported = 0;
+    const failed: Failed[] = [];
     while (queue.current.length) {
       const { source: file, folderId } = queue.current.shift()!;
       const name = sourceName(file);
       const controller = new AbortController();
       abort.current = controller;
+      const fromLoom = !(file instanceof File);
+      const loom = () => (fromLoom ? { imported, failed: [...failed] } : undefined);
       setJob({
         name,
-        phase: "preparing",
+        phase: fromLoom ? "fetching" : "preparing",
         progress: 0,
         waiting: queue.current.length,
+        loom: loom(),
       });
       try {
         last = await uploadFile(
@@ -93,12 +102,14 @@ export function VideoUploads({
             ),
           folderId,
         );
+        if (fromLoom) imported++;
         setJob({
           name,
           phase: "done",
           progress: 1,
           link: last,
           waiting: queue.current.length,
+          loom: loom(),
         });
         router.refresh();
       } catch (err) {
@@ -107,16 +118,19 @@ export function VideoUploads({
           continue;
         }
         console.error("Upload failed", err);
+        const error = (err as Error).message || "Upload failed.";
+        // One Loom video failing (private now, too old) doesn't stop the rest of an import. The
+        // card lists them all at the end.
+        if (fromLoom) failed.push({ source: file, folderId, error });
+        else queue.current = [];
         setJob({
           name,
           phase: "error",
           progress: 0,
-          error: (err as Error).message || "Upload failed.",
+          error,
           waiting: queue.current.length,
+          loom: loom(),
         });
-        // One Loom video failing (private now, too old) shouldn't stop the rest of an import.
-        if (file instanceof File) queue.current = [];
-        else if (queue.current.length) await new Promise((r) => setTimeout(r, 2500));
       }
     }
     abort.current = null;
@@ -162,18 +176,33 @@ export function VideoUploads({
       // A folder for them, if folders are on this plan and backend; otherwise the library.
       let folderId: string | null = null;
       if (folderName) {
-        const res = await fetch("/api/folders", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ name: folderName }),
-        }).catch(() => null);
-        const body = res?.ok ? ((await res.json().catch(() => ({}))) as { folder?: { id?: string }; id?: string }) : null;
-        folderId = body?.folder?.id ?? body?.id ?? null;
+        // Importing again adds to the folder that's already there, instead of making a second one.
+        const same = (name: string) => name.replace(/\s+/g, " ").trim().toLowerCase();
+        const listed = await fetch("/api/folders").catch(() => null);
+        const { folders = [] } = (listed?.ok ? await listed.json().catch(() => ({})) : {}) as { folders?: { id: string; name: string }[] };
+        folderId = folders.find((f) => same(f.name) === same(folderName))?.id ?? null;
+        if (!folderId) {
+          const res = await fetch("/api/folders", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ name: folderName }),
+          }).catch(() => null);
+          const body = res?.ok ? ((await res.json().catch(() => ({}))) as { folder?: { id?: string }; id?: string }) : null;
+          folderId = body?.folder?.id ?? body?.id ?? null;
+        }
       }
       queue.current.push(...videos.map((source) => ({ source, folderId })));
       void run();
     },
     [locked, run],
+  );
+
+  const retry = useCallback(
+    (failed: Failed[]) => {
+      queue.current.push(...failed.map(({ source, folderId }) => ({ source, folderId })));
+      void run();
+    },
+    [run],
   );
 
   const pick = useCallback(() => {
@@ -237,15 +266,27 @@ export function VideoUploads({
     });
   };
 
-  const heading =
-    job?.phase === "preparing"
+  const percent = `${Math.round((job?.progress ?? 0) * 100)}%`;
+  // The end of a Loom import with more than one video, or with problems: a summary.
+  const summary = !busy && job?.loom && (job.loom.failed.length > 0 || job.loom.imported > 1) ? job.loom : null;
+  const heading = summary
+    ? [summary.imported && `${summary.imported} imported`, summary.failed.length && `${summary.failed.length} didn’t import`].filter(Boolean).join(", ")
+    : job?.phase === "fetching"
+      ? "Getting it from Loom…"
+      : job?.phase === "converting"
+        ? `Converting ${percent}`
+        : job?.phase === "preparing"
       ? "Preparing your video…"
       : job?.phase === "uploading"
-        ? `Uploading ${Math.round((job.progress ?? 0) * 100)}%`
+        ? job.loom
+          ? `Saving to your Cloudflare ${percent}`
+          : `Uploading ${percent}`
         : job?.phase === "finishing"
           ? "Finishing…"
           : job?.phase === "done"
-            ? "Uploaded"
+            ? job.loom
+              ? "Imported"
+              : "Uploaded"
             : "Upload failed";
 
   return (
@@ -285,9 +326,11 @@ export function VideoUploads({
           <div className="flex items-start justify-between gap-3">
             <p className="min-w-0">
               <span className="block font-semibold">{heading}</span>
-              <span className="block truncate text-muted">
-                {job.error ?? job.name}
-              </span>
+              {!summary && (
+                <span className={`block text-muted ${job.error ? "" : "truncate"}`}>
+                  {job.error ?? job.name}
+                </span>
+              )}
               {job.waiting > 0 && (
                 <span className="block text-muted">
                   {job.waiting} more waiting
@@ -315,14 +358,33 @@ export function VideoUploads({
           {busy && (
             <div className="mt-3 h-1.5 rounded-full bg-sunken">
               <div
-                className={`h-full rounded-full bg-text transition-[width] ${job.phase === "preparing" && job.progress === 0 ? "animate-pulse" : ""}`}
+                className={`h-full rounded-full bg-text transition-[width] ${(job.phase === "preparing" || job.phase === "fetching") && job.progress === 0 ? "animate-pulse" : ""}`}
                 style={{
                   width: `${Math.max(3, Math.round(job.progress * 100))}%`,
                 }}
               />
             </div>
           )}
-          {job.phase === "done" && job.link && (
+          {summary && summary.failed.length > 0 && (
+            <>
+              <ul className="mt-3 max-h-48 space-y-2 overflow-y-auto">
+                {summary.failed.map((f, i) => (
+                  <li key={i}>
+                    <span className="block truncate font-medium">{sourceName(f.source)}</span>
+                    <span className="block text-muted">{f.error}</span>
+                  </li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                onClick={() => retry(summary.failed)}
+                className="btn-primary mt-3 inline-flex h-9 items-center rounded-control bg-text px-3.5 text-sm font-semibold text-canvas"
+              >
+                Try again
+              </button>
+            </>
+          )}
+          {job.phase === "done" && job.link && !summary && (
             <div className="mt-3 flex gap-2">
               <button
                 type="button"

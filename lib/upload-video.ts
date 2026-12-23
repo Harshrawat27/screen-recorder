@@ -8,13 +8,16 @@
 // /api/uploads checks the plan and hands out the video id and where to upload.
 // The dashboard side (button, drag and drop, progress) is components/video-upload.tsx.
 
+import { LoomError, loomReader } from "@/lib/loom-reader";
+
 export type Grant = {
   id: string;
   uploadUrl: string;
   uploadKey: string;
   shareUrl: string;
 };
-export type Phase = "preparing" | "uploading" | "finishing" | "done" | "error";
+/** `fetching` and `converting` are only reported for Loom imports. */
+export type Phase = "fetching" | "preparing" | "converting" | "uploading" | "finishing" | "done" | "error";
 
 /**
  * A public Loom video to import (lib/loom.ts). It's read through the workspace's own Worker
@@ -24,7 +27,7 @@ export type LoomSource = {
   kind: "loom";
   id: string;
   title: string;
-  bytes: number | null;
+  description: string | null;
   createdAt: number | null;
 };
 export type Source = File | LoomSource;
@@ -267,33 +270,48 @@ export async function uploadFile(
 
   const mb = await import("mediabunny");
   let source: import("mediabunny").Source;
+  let loom: ReturnType<typeof loomReader> | null = null;
   if (file instanceof File) source = new mb.BlobSource(file);
   else {
-    // A fresh address for the Loom file (they expire), read through this workspace's Worker.
-    const found = await fetch("/api/import/loom/file", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ id: file.id }),
+    // One MP4 file, or a stream (HLS): Mediabunny reads both, through this workspace's Worker.
+    report("fetching", 0);
+    const address = async () => {
+      const found = await fetch("/api/import/loom/file", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id: file.id }),
+        signal,
+      });
+      const body = (await found.json().catch(() => ({}))) as { url?: string; error?: string };
+      if (!found.ok || !body.url) throw new LoomError(body.error ?? "Loom isn't giving us this video right now. Try again in a few minutes.");
+      return { url: body.url };
+    };
+    const { url } = await address().catch((err) => {
+      if (signal.aborted) throw new Cancelled();
+      throw err;
     });
-    const body = (await found.json().catch(() => ({}))) as { url?: string; error?: string };
-    if (!found.ok || !body.url) throw new Error(body.error ?? "Loom didn't give us this video's file.");
-    source = new mb.UrlSource(`${grant.uploadUrl}/api/import?url=${encodeURIComponent(body.url)}`, {
-      requestInit: { headers: { authorization: `Bearer ${grant.uploadKey}` } },
-      // A few retries for a dropped connection, then give up (an expired link won't come back).
-      getRetryDelay: (attempts) => (attempts < 4 ? 2 ** attempts : null),
+    loom = loomReader({
+      first: url,
+      renew: address,
+      through: (u) => `${grant.uploadUrl}/api/import?url=${encodeURIComponent(u)}`,
+      key: grant.uploadKey,
+      signal,
     });
+    source = new mb.UrlSource(url, { fetchFn: loom.read, getRetryDelay: loom.retryDelay, handleUnhandledError: () => {} });
   }
-  const fileSize = file instanceof File ? file.size : (file.bytes ?? 0);
+  const fileSize = file instanceof File ? file.size : 0;
   const input = new mb.Input({
     source,
     formats: mb.ALL_FORMATS,
   });
   const uploader = new Uploader(grant, signal);
+  // Cancel while still reading from Loom: stop asking for it.
+  if (loom) signal.addEventListener("abort", () => input.dispose());
   try {
-    report("preparing", 0);
+    if (!loom) report("preparing", 0);
     const video = await input.getPrimaryVideoTrack().catch(() => null);
     if (!video)
-      throw new Error("This file has no video we can read. Try an MP4 file.");
+      throw new Error(loom ? "We couldn't read this Loom video. Check it plays on Loom, then try again." : "This file has no video we can read. Try an MP4 file.");
     const audio = await input.getPrimaryAudioTrack().catch(() => null);
     const duration = await input.computeDuration();
     const videoCodec = await video.getCodec();
@@ -406,6 +424,14 @@ export async function uploadFile(
     let converted = 0;
     let shown = 0;
     const update = () => {
+      if (loom) {
+        // Loom doesn't always say how big a video is: how much of it was read, and of that, how
+        // much is in their Cloudflare.
+        const landed = uploader.producedBytes ? uploader.uploadedBytes / uploader.producedBytes : 0;
+        shown = Math.max(shown, Math.min(0.98, converted * landed));
+        report(!uploader.producedBytes ? "fetching" : copyVideo ? "uploading" : "converting", shown);
+        return;
+      }
       const expected = copyVideo
         ? Math.max(fileSize, uploader.producedBytes)
         : converted > 0.02
@@ -464,10 +490,11 @@ export async function uploadFile(
     // The summary the dashboard and the share page read. Sent last: it marks the video as ready.
     const meta = {
       id: grant.id,
-      title: file instanceof File ? titleOf(file.name) : file.title.slice(0, 120) || "Loom video",
+      title: file instanceof File ? titleOf(file.name) : file.title || "Loom video",
       createdAt: file instanceof File ? Date.now() : (file.createdAt ?? Date.now()),
       durationSec: duration,
       thumbnail: thumbs ? "thumb.jpg" : null,
+      ...(file instanceof File ? {} : { description: file.description, importedFrom: `https://www.loom.com/share/${file.id}` }),
     };
     await uploader.put(
       "meta.json",
@@ -487,7 +514,7 @@ export async function uploadFile(
   } catch (err) {
     await uploader.removeAll();
     if (signal.aborted) throw new Cancelled();
-    throw err;
+    throw loom?.problem() ?? err;
   } finally {
     input.dispose();
   }

@@ -144,6 +144,7 @@ export function VideoSocial({
   finishing,
   durationSec = null,
   title: initialTitle,
+  description = null,
   createdAt: initialCreatedAt,
   commentsOn,
   badge,
@@ -165,6 +166,8 @@ export function VideoSocial({
   durationSec?: number | null;
   /** From meta.json, read on the server so the top bar is there from the first paint. */
   title: string | null;
+  /** Imported from Loom with a description. */
+  description?: string | null;
   createdAt: number | null;
   /** Whether this video's backend has comments, known on the server so the layout never jumps. */
   commentsOn: boolean;
@@ -733,6 +736,7 @@ export function VideoSocial({
         <>
           <CtaButtons cta={cta} />
           {reactionBar}
+          {description && <p className="mt-6 max-w-[75ch] whitespace-pre-line break-words text-[15px] leading-relaxed text-muted">{description}</p>}
           {ai?.status === "working" && owner && <AiWorking ai={ai} />}
           {aiDone && <AiSummary ai={aiDone} onSeek={seek} />}
           {(ai?.status === "failed" || ai?.status === "quota") && owner && <AiProblem ai={ai} />}

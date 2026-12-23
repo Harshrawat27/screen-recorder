@@ -17,7 +17,7 @@ export async function POST(request: Request) {
   const ids = loomIds(typeof input.text === "string" ? input.text.slice(0, 50_000) : "");
   if (!ids.length) return NextResponse.json({ error: "Paste at least one Loom link, like https://www.loom.com/share/…" }, { status: 400 });
 
-  const [videos, usage] = await Promise.all([eachLimited(ids, 6, inspectLoom), getUsage(access.ws)]);
+  const [videos, usage] = await Promise.all([eachLimited(ids, 10, inspectLoom), getUsage(access.ws)]);
   return NextResponse.json(
     { videos, storageBytes: "usage" in usage ? usage.usage.storage.bytes : null },
     { headers: { "cache-control": "no-store" } },

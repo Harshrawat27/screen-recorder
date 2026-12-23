@@ -76,7 +76,7 @@ function LoomImportDialog({ onClose }: { onClose: () => void }) {
     if (!uploads || !picked.length) return;
     setBusy(true);
     await uploads.importLoom(
-      picked.map((v) => ({ kind: "loom", id: v.id, title: v.title, bytes: v.bytes, createdAt: v.createdAt })),
+      picked.map((v) => ({ kind: "loom", id: v.id, title: v.title, description: v.description, createdAt: v.createdAt })),
       folder.trim() || null,
     );
     onClose();
@@ -127,8 +127,8 @@ function LoomImportDialog({ onClose }: { onClose: () => void }) {
                   />
                   <span className="min-w-0 flex-1">
                     <span className={`block truncate font-medium ${v.error ? "text-muted" : ""}`}>{v.title}</span>
-                    <span className={`block truncate text-xs ${v.error ? "text-danger" : "text-muted"}`}>
-                      {v.error ?? [length(v.durationSec), v.bytes ? gb(v.bytes) : ""].filter(Boolean).join(" · ")}
+                    <span className={`block text-xs ${v.error ? "text-danger" : "truncate text-muted"}`}>
+                      {v.error ?? [length(v.durationSec), v.createdAt ? new Date(v.createdAt).toLocaleDateString(undefined, { dateStyle: "medium" }) : "", v.bytes ? gb(v.bytes) : ""].filter(Boolean).join(" · ")}
                     </span>
                   </span>
                 </li>
