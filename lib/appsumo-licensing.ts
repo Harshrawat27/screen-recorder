@@ -152,6 +152,11 @@ export async function applyEvent(e: SumoEvent) {
       [e.license_key, plan, status, e.tier ?? null, e.partner_plan_name ?? null, e.prev_license_key ?? null, userId, e.created_at, rankOf(e.event), test],
     );
 
+    // The replaced key is finished right away, so it can't be used again on /appsumo.
+    if ((e.event === "upgrade" || e.event === "downgrade") && e.prev_license_key && e.prev_license_key !== e.license_key) {
+      await client.query("update appsumo_license set status = 'deactivated', updated_at = now() where license_key = $1", [e.prev_license_key]);
+    }
+
     if (userId) {
       if (e.event === "deactivate") await setPurchase(client, e.license_key, userId, plan, false);
       else if (e.event === "upgrade" || e.event === "downgrade") {
