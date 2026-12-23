@@ -142,6 +142,7 @@ export function VideoSocial({
   metaUrl,
   poster,
   finishing,
+  durationSec = null,
   title: initialTitle,
   createdAt: initialCreatedAt,
   commentsOn,
@@ -160,6 +161,8 @@ export function VideoSocial({
   metaUrl: string;
   poster: string;
   finishing: boolean;
+  /** The video's length, for the moving preview. Null while it's still uploading. */
+  durationSec?: number | null;
   /** From meta.json, read on the server so the top bar is there from the first paint. */
   title: string | null;
   createdAt: number | null;
@@ -766,6 +769,7 @@ export function VideoSocial({
       poster={poster}
       finishing={finishing}
       onVideo={onVideo}
+      previewDuration={durationSec}
       bare
       belowVideo={below}
       captions={aiDone?.captions ?? null}

@@ -6,18 +6,10 @@
 import { MEDIA_URL } from "@/lib/config";
 import { encodeGif, type GifFrame } from "@/lib/gif";
 import { IMMUTABLE, Uploader } from "@/lib/upload-video";
+import { previewGifName, previewPart } from "@/lib/preview-part";
 import { videoFileNames } from "@/lib/video-files-names";
 import { wholeFileFetch } from "@/lib/whole-file-fetch";
 
-/**
- * The part of the video to show. The first seconds are often just the sender's screen before
- * anything happens, so longer videos start further in.
- */
-export function previewPart(duration: number): { start: number; end: number } {
-  if (duration > 20) return { start: 10, end: 20 };
-  if (duration >= 10) return { start: 5, end: 10 };
-  return { start: 0, end: Math.min(5, duration) };
-}
 const MAX_BYTES = 2_500_000; // bigger pictures load slowly in an inbox
 /** Tried in order until the GIF is small enough. A 10-second part starts at the second one. */
 const SIZES = [
@@ -137,8 +129,7 @@ async function load(space: string, id: string): Promise<EmailPreview> {
   if (!metaRes.ok) throw new Error("This video is still uploading. Try again in a moment.");
   const meta = (await metaRes.json()) as { title?: string | null; thumbnail?: string | null; durationSec?: number | null };
   const names = videoFileNames(meta.thumbnail);
-  // A video replaced in the editor has a new tag, so it gets a new preview.
-  const file = names.tag ? `email-${names.tag}.gif` : "email.gif";
+  const file = previewGifName(names.tag);
   const preview = { gif: `${base}/${file}`, link: grant.shareUrl, title: meta.title || "Watch the video" };
 
   const saved = await fetch(preview.gif, { method: "HEAD" }).catch(() => null);

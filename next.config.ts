@@ -4,6 +4,9 @@ import { POSTHOG_ASSETS, POSTHOG_HOST } from "./lib/analytics";
 const nextConfig: NextConfig = {
   // Two root layouts (English, and /de /fr /ja) need one 404 page for unmatched URLs: app/global-not-found.tsx.
   experimental: { globalNotFound: true },
+  // Every app that reads a link's preview gets the title and picture in <head>. Next only does that
+  // for a fixed list of them, and Telegram and Viber aren't on it.
+  htmlLimitedBots: /.*/,
   // "Add a card for R2" became part of "Turn on R2".
   // PostHog through our own domain (/ingest), so ad blockers don't hide visits.
   async rewrites() {

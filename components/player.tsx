@@ -4,6 +4,8 @@ import Hls from "hls.js";
 import Link from "next/link";
 import { buttonClass } from "@/components/ui";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { MovingPreview } from "@/components/moving-preview";
+import { previewPart } from "@/lib/preview-part";
 import { site } from "@/lib/site";
 
 type Status = "loading" | "preparing" | "ready" | "live" | "missing" | "blocked" | "unsupported";
@@ -71,6 +73,7 @@ export function Player({
   fill = false,
   captions = null,
   captionsLanguage = null,
+  previewDuration = null,
 }: {
   src?: string;
   metaUrl?: string;
@@ -89,6 +92,8 @@ export function Player({
   /** Captions (WebVTT) for the CC button. */
   captions?: string | null;
   captionsLanguage?: string | null;
+  /** The video's length: until it's played, a few silent seconds of it loop instead of the picture. */
+  previewDuration?: number | null;
 } = {}) {
   const hash = useSyncExternalStore(subscribeHash, () => window.location.hash, () => null);
   const src = srcProp ?? readSource(hash);
@@ -217,6 +222,22 @@ export function Player({
     return () => window.clearTimeout(id);
   }, [src, attempt, openedAt, finishing]);
 
+  // The moving preview goes away for good once the video plays, or is moved (a comment's time).
+  const [started, setStarted] = useState(false);
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || started) return;
+    const start = () => setStarted(true);
+    const moved = () => video.currentTime > 1 && setStarted(true);
+    video.addEventListener("play", start);
+    video.addEventListener("seeking", moved);
+    return () => {
+      video.removeEventListener("play", start);
+      video.removeEventListener("seeking", moved);
+    };
+  }, [started, broken]);
+  const preview = src && !started && !finishing && status === "ready" && previewDuration && previewDuration >= 3 ? previewPart(previewDuration) : null;
+
   const shown: Status = src === null ? "missing" : status;
   const problem = shown === "missing" || shown === "blocked" || shown === "unsupported" ? messages[shown] : null;
 
@@ -259,6 +280,18 @@ export function Player({
             poster={poster}
             className="absolute inset-0 size-full"
             aria-label="Shared screen recording"
+          />
+        )}
+        {preview && src && (
+          <MovingPreview
+            src={src}
+            start={preview.start}
+            end={preview.end}
+            onPlay={() => {
+              setStarted(true);
+              videoRef.current?.focus();
+              void videoRef.current?.play().catch(() => {});
+            }}
           />
         )}
         {shown === "preparing" && (
