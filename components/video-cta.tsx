@@ -7,7 +7,9 @@ import { VideoVisibility } from "@/components/video-visibility";
 import Link from "next/link";
 import { type Cta, CTA_LABEL_MAX, CTA_MAX, cleanButtons, ctaHost } from "@/lib/cta";
 import { openUpgrade } from "@/components/upgrade";
+import { EmailDialog } from "@/components/email-dialog";
 import { EmbedDialog } from "@/components/embed-dialog";
+import { prepareEmailPreview } from "@/lib/email-preview";
 
 // The call-to-action buttons under a shared video, and the owner's tools for the video (shown
 // in the share page's top bar). Each button shows, in small type, the site it opens. The owner
@@ -139,6 +141,7 @@ export function CtaOwnerTools({
   image = null,
   downloadLocked = false,
   editLocked = false,
+  fresh = false,
 }: {
   cta: CtaHandle;
   space: string;
@@ -148,12 +151,17 @@ export function CtaOwnerTools({
   image?: string | null;
   downloadLocked?: boolean;
   editLocked?: boolean;
+  /** Just recorded: get the email preview ready in the background. */
+  fresh?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [embed, setEmbed] = useState(false);
+  const [email, setEmail] = useState(false);
   const [rows, setRows] = useState<Row[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const prepare = fresh && cta.isOwner && !image;
+  useEffect(() => (prepare ? prepareEmailPreview(space, id) : undefined), [prepare, space, id]);
   if (!cta.isOwner) return null;
   const { buttons } = cta;
 
@@ -208,6 +216,14 @@ export function CtaOwnerTools({
             Embed
           </button>
           <EmbedDialog space={space} id={id} title={title} open={embed} onOpenChange={setEmbed} />
+          <button type="button" onClick={() => setEmail(true)} className={buttonClass("secondary", "sm")}>
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden className="size-4">
+              <rect x="3.5" y="5.5" width="17" height="13" rx="2.5" stroke="currentColor" strokeWidth="1.8" />
+              <path d="m4.5 7.5 7.5 6 7.5-6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            Copy for email
+          </button>
+          <EmailDialog space={space} id={id} open={email} onOpenChange={setEmail} />
         </>
       )}
       <VideoVisibility space={space} id={id} />

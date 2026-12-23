@@ -34,6 +34,7 @@ import { site } from '@/lib/site';
 import { openUpgrade } from '@/components/upgrade';
 import { UploadButton } from '@/components/video-upload';
 import { LoomImportButton } from '@/components/loom-import';
+import { EmailDialog } from '@/components/email-dialog';
 import { EmbedDialog } from '@/components/embed-dialog';
 
 // The library: tabs, view toggle, folders and video cards.
@@ -411,7 +412,7 @@ function VideoMenu({
   trigger: string;
 }) {
   const [dialog, setDialog] = useState<
-    'rename' | 'delete' | 'move' | 'share' | 'embed' | null
+    'rename' | 'delete' | 'move' | 'share' | 'embed' | 'email' | null
   >(null);
   // /v/<space>/<id>, for the embed code.
   const [, , embedSpace, embedId] = video.href.split('/');
@@ -435,6 +436,9 @@ function VideoMenu({
           <DropdownMenuItem onClick={copy}>Copy link</DropdownMenuItem>
           {!video.image && (
             <DropdownMenuItem onClick={() => setDialog('embed')}>Embed</DropdownMenuItem>
+          )}
+          {!video.image && (
+            <DropdownMenuItem onClick={() => setDialog('email')}>Copy for email</DropdownMenuItem>
           )}
           <DropdownMenuItem onClick={() => window.open(video.href, '_blank')}>
             Open in new tab
@@ -534,6 +538,14 @@ function VideoMenu({
           id={embedId}
           title={video.title}
           open={dialog === 'embed'}
+          onOpenChange={(next) => !next && setDialog(null)}
+        />
+      )}
+      {embedSpace && embedId && (
+        <EmailDialog
+          space={embedSpace}
+          id={embedId}
+          open={dialog === 'email'}
           onOpenChange={(next) => !next && setDialog(null)}
         />
       )}
