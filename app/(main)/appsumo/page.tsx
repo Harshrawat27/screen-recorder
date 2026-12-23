@@ -7,14 +7,15 @@ import { getAccess } from "@/lib/billing";
 import { getSession } from "@/lib/session";
 import { emailConfigured } from "@/lib/email";
 
-export const metadata: Metadata = { title: "Redeem your AppSumo code", robots: { index: false } };
+export const metadata: Metadata = { title: "Redeem your AppSumo purchase", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
 const errors: Record<string, string> = {
-  invalid: "That doesn't look like a Showthrough code. Copy it again from your AppSumo account.",
+  invalid: "That doesn't look like a license key or code. Copy it again from your AppSumo account.",
   not_found: "We couldn't find that code. Check it against your AppSumo account, or email harsh@showthrough.com.",
-  used: "That code has already been redeemed on another account. Email harsh@showthrough.com if that wasn't you.",
-  refunded: "That code is no longer active, usually because the purchase was refunded.",
+  key_not_found: "We couldn't find that license key. If you just bought it, wait a minute and try again, or email harsh@showthrough.com.",
+  used: "That license has already been redeemed on another account. Email harsh@showthrough.com if that wasn't you.",
+  refunded: "That license is no longer active, usually because the purchase was refunded.",
   failed: "Something went wrong on our side. Try again in a minute.",
   pending: "AppSumo hasn't told us about this purchase yet. Wait a minute, then press Activate on AppSumo again.",
   expired: "That activation link expired. Press Activate on your AppSumo purchase again.",
@@ -41,14 +42,14 @@ export default async function AppsumoPage({ searchParams }: PageProps<"/appsumo"
       </header>
       <main className="flex flex-1 items-center justify-center px-5 pb-24">
         <div className="w-full max-w-[440px] rounded-panel border border-line bg-surface p-8 shadow-pop sm:p-10">
-          <h1 className="text-[28px] font-bold tracking-[-0.02em]">{license ? "Activate your AppSumo license" : "Redeem your AppSumo code"}</h1>
+          <h1 className="text-[28px] font-bold tracking-[-0.02em]">{license ? "Activate your AppSumo license" : "Redeem your AppSumo purchase"}</h1>
 
           {!session ? (
             <>
               <p className="mt-2 text-muted">
                 {license
                   ? "Your lifetime license is tied to your Showthrough account. Sign in, and it's activated right away."
-                  : "Your lifetime license is tied to your Showthrough account. Sign in with Google first, then paste your code."}
+                  : "Your lifetime license is tied to your Showthrough account. Sign in with Google first, then paste your license key or code."}
               </p>
               <div className="mt-8">
                 <GoogleSignInButton callbackURL={next} />
@@ -63,7 +64,7 @@ export default async function AppsumoPage({ searchParams }: PageProps<"/appsumo"
           ) : (
             <>
               <p className="mt-2 text-muted">
-                Signed in as {session.user.email}. Paste the code from your AppSumo account to unlock Showthrough for life,
+                Signed in as {session.user.email}. Paste the license key or code from your AppSumo account to unlock Showthrough for life,
                 with every future update.
               </p>
               {access?.paid && (
@@ -81,7 +82,7 @@ export default async function AppsumoPage({ searchParams }: PageProps<"/appsumo"
               )}
               <form action="/api/appsumo/redeem" method="post" className="mt-8 space-y-4">
                 <label className="block text-sm font-semibold" htmlFor="code">
-                  AppSumo code
+                  License key or code
                 </label>
                 <input
                   id="code"
@@ -90,11 +91,10 @@ export default async function AppsumoPage({ searchParams }: PageProps<"/appsumo"
                   defaultValue={code}
                   autoComplete="off"
                   spellCheck={false}
-                  placeholder="ST-XXXX-XXXX-XXXX"
-                  className="h-11 w-full rounded-control border border-line bg-canvas px-4 font-mono text-[15px] uppercase outline-none focus:border-line-strong"
+                  className="h-11 w-full rounded-control border border-line bg-canvas px-4 font-mono text-sm outline-none focus:border-line-strong"
                 />
                 <button type="submit" className={buttonClass("primary", "md", "w-full")}>
-                  Redeem code
+                  Redeem
                 </button>
               </form>
               <p className="mt-6 text-xs leading-relaxed text-faint">

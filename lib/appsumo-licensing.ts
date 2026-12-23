@@ -174,7 +174,14 @@ export async function applyEvent(e: SumoEvent) {
 
 export type LinkResult = { ok: true; plan: SumoPlan; test: boolean } | { ok: false; reason: "pending" | "used" | "refunded" | "failed" };
 
-/** Links a license key (from OAuth) to a Showthrough account. Safe to repeat. */
+const KEY_SHAPE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
+/** The license key in what someone pasted (AppSumo's keys are UUIDs), or null: then it's an older code. */
+export function licenseKeyIn(raw: string) {
+  return raw.match(KEY_SHAPE)?.[0].toLowerCase() ?? null;
+}
+
+/** Links a license key (from OAuth, or pasted on /appsumo) to a Showthrough account. Safe to repeat. */
 export async function linkLicense(userId: string, licenseKey: string): Promise<LinkResult> {
   await ensureSchema();
   const client = await pool.connect();

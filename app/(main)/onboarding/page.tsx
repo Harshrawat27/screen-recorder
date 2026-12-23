@@ -79,7 +79,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
             : checkout
               ? "We're confirming your payment. It usually takes a few seconds; you can carry on with setup."
               : redeemed
-                ? "Code redeemed. Welcome, Sumo-ling! Let's get you set up."
+                ? "License activated. Welcome, Sumo-ling! Let's get you set up."
                 : null
         }
         member={team.role === "member" ? { admin: firstName(team.owner), ownId: user.id } : null}
