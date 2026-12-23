@@ -2,9 +2,10 @@
 
 import { LocalStudioGrid, useLocalStudio } from '@/components/local-studio';
 import { VideoDownloads, useVideoDownload } from '@/components/video-download';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { LibrarySort } from '@/components/library-sort';
 import {
   DropdownMenu,
@@ -29,6 +30,7 @@ import {
   NewFolderButton,
 } from '@/components/folder-ui';
 import { VideoThumb } from '@/components/video-thumb';
+import { previewPart } from '@/lib/preview-part';
 import { type TeamPerson, VisibilityDialog } from '@/components/visibility-dialog';
 import { site } from '@/lib/site';
 import { openUpgrade } from '@/components/upgrade';
@@ -36,6 +38,9 @@ import { UploadButton } from '@/components/video-upload';
 import { LoomImportButton } from '@/components/loom-import';
 import { EmailDialog } from '@/components/email-dialog';
 import { EmbedDialog } from '@/components/embed-dialog';
+
+// The player is only downloaded the first time someone points at a video.
+const SilentLoop = dynamic(() => import('@/components/silent-loop'), { ssr: false });
 
 // The library: tabs, view toggle, folders and video cards.
 // Rename and delete are real (see app/api/videos). Folders and starring are
@@ -51,6 +56,8 @@ export type LibraryVideo = {
   src: string;
   thumb: string | null;
   length: string | null;
+  /** The length in seconds, for the moving preview on hover. */
+  seconds?: number | null;
   when: string;
   ready: boolean;
   views: number;
@@ -780,10 +787,29 @@ function Thumb({
   video: LibraryVideo;
   className?: string;
 }) {
+  // Pointing at a card plays a few silent seconds of that video. Only with a mouse, and only after
+  // a moment, so moving across the page doesn't load every video on the way.
+  const [hover, setHover] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const part =
+    video.ready && !video.image && video.seconds && video.seconds >= 3
+      ? previewPart(video.seconds)
+      : null;
   return (
     <Link
       href={video.href}
       target='_blank'
+      onPointerEnter={(e) => {
+        if (!part || e.pointerType !== 'mouse') return;
+        timer.current = window.setTimeout(() => setHover(true), 250);
+      }}
+      onPointerLeave={() => {
+        window.clearTimeout(timer.current);
+        setHover(false);
+        setMoving(false);
+      }}
       className={`group/thumb relative block overflow-hidden rounded-[12px] bg-stage ${className}`}
     >
       {video.thumb ? (
@@ -791,8 +817,21 @@ function Thumb({
       ) : (
         <span className='absolute inset-0 bg-gradient-to-br from-neutral-700 to-neutral-950' />
       )}
-      <span className='absolute inset-0 bg-black/0 transition-colors group-hover/thumb:bg-black/25' />
-      <span className='absolute inset-0 grid place-items-center opacity-0 transition-opacity group-hover/thumb:opacity-100 group-focus-visible/thumb:opacity-100'>
+      {hover && part && (
+        <SilentLoop
+          src={video.src}
+          start={part.start}
+          end={part.end}
+          onMoving={() => setMoving(true)}
+        />
+      )}
+      {/* Out of the way once the preview is moving. */}
+      <span
+        className={`absolute inset-0 bg-black/0 transition-colors ${moving ? '' : 'group-hover/thumb:bg-black/25'}`}
+      />
+      <span
+        className={`absolute inset-0 grid place-items-center opacity-0 transition-opacity group-hover/thumb:opacity-100 group-focus-visible/thumb:opacity-100 ${moving ? 'invisible' : ''}`}
+      >
         <span className='inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-black shadow-lg'>
           {video.image ? null : icons.play}
           {video.image ? 'View screenshot' : 'Watch video'}
@@ -1114,6 +1153,9 @@ export function LibraryView({
     });
 
   const shown = tab === 'starred' ? all.filter((v) => stars.has(v.id)) : all;
+  // A big library is drawn in steps: more cards appear as the end comes near.
+  const [limit, setLimit] = useState(CARDS_AT_ONCE);
+  const drawn = shown.slice(0, limit);
 
   return (
     <Actions.Provider value={actions}>
@@ -1192,7 +1234,7 @@ export function LibraryView({
             )
           ) : view === 'grid' ? (
             <div className='grid gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4'>
-              {shown.map((video) => (
+              {drawn.map((video) => (
                 <VideoCard
                   key={video.id}
                   video={video}
@@ -1204,7 +1246,7 @@ export function LibraryView({
             </div>
           ) : (
             <div className='divide-y divide-line overflow-hidden rounded-[18px] border border-line bg-surface'>
-              {shown.map((video) => (
+              {drawn.map((video) => (
                 <VideoRow
                   key={video.id}
                   video={video}
@@ -1215,10 +1257,44 @@ export function LibraryView({
               ))}
             </div>
           )}
+          {drawn.length < shown.length && (
+            // A new one each time, so it checks again whether the end is still in view.
+            <ShowMore key={limit} onMore={() => setLimit(limit + CARDS_AT_ONCE)} />
+          )}
         </div>
       </section>
       </VideoDownloads>
     </Actions.Provider>
+  );
+}
+
+const CARDS_AT_ONCE = 60;
+
+/** The end of the cards drawn so far: draws more when it comes near, or when pressed. */
+function ShowMore({ onMore }: { onMore: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const more = useRef(onMore);
+  useEffect(() => {
+    const end = ref.current;
+    if (!end) return;
+    const watcher = new IntersectionObserver(
+      (entries) => entries.some((e) => e.isIntersecting) && more.current(),
+      { rootMargin: '800px 0px' }
+    );
+    watcher.observe(end);
+    return () => watcher.disconnect();
+  }, []);
+  return (
+    <div className='mt-8 flex justify-center'>
+      <button
+        ref={ref}
+        type='button'
+        onClick={onMore}
+        className={buttonClass('secondary', 'md')}
+      >
+        Show more
+      </button>
+    </div>
   );
 }
 

@@ -50,6 +50,7 @@ export function toLibraryVideos(
     thumb: `${MEDIA_URL}/${ws.space}/videos/${video.id}/${videoFileNames(video.thumbnail).thumbSmall}`,
     src: `${MEDIA_URL}/${ws.space}/videos/${video.id}/${videoFileNames(video.thumbnail).master}`,
     length: duration(video.durationSec),
+    seconds: video.durationSec,
     when: when(video.createdAt),
     ready: video.ready,
     // From the Worker's database (version 2+); 0 on older Workers.
