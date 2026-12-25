@@ -1,10 +1,32 @@
 "use client";
 
-import { ThemeToggle } from "@/components/theme-toggle";
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { openUpgrade } from "@/components/upgrade";
-import { buttonClass } from "@/components/ui";
+import {
+  EditorBar,
+  Group,
+  Panel,
+  PartRow,
+  Parts,
+  PlayheadDot,
+  Rail,
+  Segmented,
+  Slider,
+  Swatches,
+  Transport,
+  UndoRedo,
+  hint,
+  playheadLine,
+  scroller,
+  timelineBar,
+  track,
+  trackName,
+  tracks,
+  trimHandle,
+} from "@/components/app/editor";
+import { Icon, type IconName } from "@/components/app/icon";
+import { Meter, btn, iconBtn, input, radio } from "@/components/app/ui";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { EditGrant, EditMeta, EditStep, Range, Stems } from "@/lib/edit-video";
@@ -25,8 +47,9 @@ const MIN_PART = 0.2; // the shortest part, in seconds
 const BUCKETS = 1200; // slices of the sound rows
 const QUIET = new Float32Array(BUCKETS); // a sound row before its levels are there
 
-const ROW_LABELS: Record<string, string> = { mixed: "Sound", voice: "Voice", sound: "Tab & system sound" };
-const MUTE_LABELS: Record<string, string> = { all: "Mute all sound", voice: "Mute voice", sound: "Mute tab sound" };
+const ROW_LABELS: Record<string, string> = { mixed: "Sound", voice: "Voice", sound: "Tab sound" };
+const MUTE_LABELS: Record<string, string> = { all: "Mute everything", voice: "Mute voice", sound: "Mute tab sound" };
+const MUTED_LABELS: Record<string, string> = { all: "Everything", voice: "Voice", sound: "Tab sound" };
 const OVERLAY_LABELS: Record<OverlayType, string> = { blur: "Hide", arrow: "Arrow", box: "Box", highlight: "Highlight", text: "Text" };
 
 export type Part = { id: number; start: number; end: number };
@@ -42,10 +65,10 @@ type Phase =
   | { kind: "error"; message: string };
 
 const STEP_TEXT: Record<EditStep, string> = {
-  reading: "Reading your video…",
-  encoding: "Editing and encoding…",
-  uploading: "Uploading to your Cloudflare…",
-  finishing: "Finishing…",
+  reading: "Reading your video",
+  encoding: "Making your video",
+  uploading: "Uploading to your Cloudflare",
+  finishing: "Almost done",
 };
 
 function clock(seconds: number, precise = true) {
@@ -91,56 +114,18 @@ function lanes<T extends Part>(items: T[]): T[][] {
   return out;
 }
 
-const icons = {
-  cut: (
-    <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden>
-      <circle cx="6" cy="7" r="2.5" stroke="currentColor" strokeWidth="1.7" />
-      <circle cx="6" cy="17" r="2.5" stroke="currentColor" strokeWidth="1.7" />
-      <path d="M8.2 8.4 19 17M8.2 15.6 19 7" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-    </svg>
-  ),
-  mute: (
-    <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden>
-      <path d="M4 9.5h3l4-3.5v12l-4-3.5H4z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
-      <path d="m15.5 9.5 5 5m0-5-5 5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-    </svg>
-  ),
-  blur: (
-    <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden>
-      <path d="M4 4h4v4H4zM12 4h4v4h-4zM8 8h4v4H8zM16 8h4v4h-4zM4 12h4v4H4zM12 12h4v4h-4zM8 16h4v4H8zM16 16h4v4h-4z" fill="currentColor" />
-    </svg>
-  ),
-  arrow: (
-    <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden>
-      <path d="M5 19 19 5M9 5h10v10" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  ),
-  box: (
-    <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden>
-      <rect x="4" y="5" width="16" height="14" rx="2" stroke="currentColor" strokeWidth="1.8" />
-    </svg>
-  ),
-  highlight: (
-    <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden>
-      <path d="m9 11-6 6v3h3l6-6M14 4l6 6-8 8-6-6z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
-    </svg>
-  ),
-  text: (
-    <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden>
-      <path d="M5 6V4h14v2M12 4v16M9 20h6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-    </svg>
-  ),
-  expand: (
-    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" className="size-[18px] shrink-0" aria-hidden>
-      <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  ),
-  shrink: (
-    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" className="size-[18px] shrink-0" aria-hidden>
-      <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  ),
-};
+/** The tools down the left side. */
+type Tool = "cut" | "hide" | "notes" | "sound" | "cover";
+const TOOLS: { key: Tool; label: string; icon: IconName }[] = [
+  { key: "cut", label: "Cut", icon: "scissors" },
+  { key: "hide", label: "Hide", icon: "droplet" },
+  { key: "notes", label: "Notes", icon: "pen-line" },
+  { key: "sound", label: "Sound", icon: "volume-2" },
+  { key: "cover", label: "Cover", icon: "image" },
+];
+const overlayIcons: Record<OverlayType, IconName> = { blur: "droplet", arrow: "move-up-right", box: "square", highlight: "highlighter", text: "type" };
+/** Notes that show at the same time sit under each other, this far apart. */
+const LANE = 40;
 
 /**
  * One sound row: the loudest moment of each slice, drawn as bars from the middle. When the levels
@@ -221,6 +206,9 @@ export function Waveform({ peaks, from: viewFrom = 0, to: viewTo = 1 }: { peaks:
  * A part on the timeline (a cut, a mute, an overlay's time): drag its sides to make it longer or
  * shorter, its middle to move it. Changes are live; `onDone` is called once a drag ends.
  */
+/** The ends of a part: drag them to make it longer or shorter. */
+const grip = "absolute inset-y-0 z-10 grid w-2 cursor-ew-resize place-items-center before:h-3.5 before:w-0.5 before:rounded-full before:bg-current before:opacity-35";
+
 export function PartBar({
   part,
   duration,
@@ -228,7 +216,7 @@ export function PartBar({
   pct,
   len,
   picked,
-  className,
+  look = "part",
   tint,
   children,
   label,
@@ -244,8 +232,9 @@ export function PartBar({
   /** A length of time as a CSS width on the same timeline. */
   len: (t: number) => string;
   picked: boolean;
-  className: string;
-  /** A background colour (an annotation's own colour). */
+  /** "gone": what's here isn't in the finished video (a cut, a mute). */
+  look?: "part" | "gone";
+  /** A note's own color, as a small square before its name. */
   tint?: string;
   children?: React.ReactNode;
   label: string;
@@ -287,16 +276,17 @@ export function PartBar({
       aria-label={label}
       title={`${label}: ${clock(part.start)} – ${clock(part.end)}`}
       onPointerDown={(e) => drag(e, "move")}
-      className={`absolute inset-y-1 z-20 flex cursor-grab items-center overflow-hidden rounded-md border text-[11px] font-semibold active:cursor-grabbing ${className} ${picked ? "ring-2 ring-text ring-offset-1 ring-offset-sunken" : ""}`}
-      style={{
-        left: pct(part.start),
-        width: len(part.end - part.start),
-        ...(tint ? { background: tint, color: ["#ffffff", "#f59e0b"].includes(tint.toLowerCase()) ? "#111" : "#fff" } : {}),
-      }}
+      className={`absolute inset-y-0 z-20 flex cursor-grab items-center overflow-hidden rounded-control border text-xs font-medium active:cursor-grabbing ${
+        picked ? "z-25 border-text bg-text text-canvas" : look === "gone" ? "border-dashed border-control bg-ground/70 text-muted" : "border-line-strong bg-sunken text-text"
+      }`}
+      style={{ left: pct(part.start), width: len(part.end - part.start) }}
     >
-      <span onPointerDown={(e) => drag(e, "start")} className="absolute inset-y-0 left-0 z-10 w-2 cursor-ew-resize bg-black/15" />
-      <span className="pointer-events-none mx-auto flex min-w-0 items-center gap-1 truncate px-2.5">{children}</span>
-      <span onPointerDown={(e) => drag(e, "end")} className="absolute inset-y-0 right-0 z-10 w-2 cursor-ew-resize bg-black/15" />
+      <span onPointerDown={(e) => drag(e, "start")} className={`${grip} left-0`} />
+      <span className="pointer-events-none flex min-w-0 items-center gap-1.5 truncate px-3">
+        {tint && <i className="size-2.5 shrink-0 rounded-[3px] ring-1 ring-inset ring-current/25" style={{ background: tint }} />}
+        {children}
+      </span>
+      <span onPointerDown={(e) => drag(e, "end")} className={`${grip} right-0`} />
     </div>
   );
 }
@@ -342,6 +332,8 @@ export function VideoEditor({
   const [history, setHistory] = useState<Edit[]>([]);
   const [picked, setPicked] = useState<Picked>(null);
   const [tool, setTool] = useState<OverlayType | null>(null);
+  const [panel, setPanel] = useState<Tool>("cut");
+  const [saveAs, setSaveAs] = useState<"new" | "replace">("new");
   const [color, setColor] = useState(OVERLAY_COLORS[0]);
   const [notice, setNotice] = useState<string | null>(null);
   const [coverImage, setCoverImage] = useState<string | null>(null);
@@ -656,7 +648,7 @@ export function VideoEditor({
       toggle();
       return;
     }
-    setPicked({ kind: "overlay", id: hit.id });
+    pick({ kind: "overlay", id: hit.id });
     el.setPointerCapture(e.pointerId);
     const original = hit;
     const move = (ev: PointerEvent) => {
@@ -898,6 +890,7 @@ export function VideoEditor({
     return out;
   }, [span, view.start, view.end]);
   const overlayLanes = useMemo(() => lanes(edit.overlays), [edit.overlays]);
+  const lanesHeight = Math.max(1, overlayLanes.length) * LANE - (LANE - 36);
 
   // ---- Saving ---------------------------------------------------------------------------------
   async function save(mode: "new" | "replace") {
@@ -949,7 +942,6 @@ export function VideoEditor({
     ...(edit.trim.end < duration - 0.01 ? [{ start: edit.trim.end, end: duration }] : []),
     ...edit.cuts,
   ];
-  const pickedPart = picked && picked.kind !== "overlay" ? ((picked.kind === "cut" ? edit.cuts : edit.mutes) as Part[]).find((p) => p.id === picked.id) : null;
 
   // Handles of the picked overlay, in CSS pixels on the stage.
   const handles: { key: string; x: number; y: number; cursor: string }[] = [];
@@ -973,135 +965,228 @@ export function VideoEditor({
     }
   }
 
-  const toolButtons = (shape: "row" | "grid") =>
-    (["blur", "arrow", "box", "highlight", "text"] as const).map((t) => (
-      <button
-        key={t}
-        type="button"
-        onClick={() => setTool((cur) => (cur === t ? null : t))}
-        aria-pressed={tool === t}
-        title={t === "text" ? "Click on the video" : "Drag on the video"}
-        className={`${shape === "grid" ? "flex h-14 flex-col justify-center gap-1 text-xs" : "inline-flex h-8 gap-1.5 px-2.5 text-sm"} items-center rounded-lg font-semibold transition-colors ${
-          tool === t ? "bg-text text-canvas" : shape === "grid" ? "border border-line text-text hover:bg-sunken" : "text-muted hover:bg-sunken hover:text-text"
-        }`}
-      >
-        {icons[t]}
-        {OVERLAY_LABELS[t]}
+  const noteKinds = ["arrow", "box", "highlight", "text"] as const;
+  const toolHint: Record<OverlayType, string> = {
+    blur: "Drag on the video, over what nobody should see.",
+    arrow: "Drag on the video to draw an arrow.",
+    box: "Drag on the video to draw a box.",
+    highlight: "Drag on the video to highlight something.",
+    text: "Press the video where the text should go.",
+  };
+  // Opening Hide or Notes gets you ready to draw; anything else puts the pen away.
+  const choose = (next: Tool) => {
+    setPanel(next);
+    setTool(next === "hide" ? "blur" : next === "notes" ? "arrow" : null);
+  };
+  /** Picked on the timeline or the picture: its settings open. */
+  const pick = (next: Picked) => {
+    setPicked(next);
+    if (!next) return;
+    if (next.kind === "cut") setPanel("cut");
+    else if (next.kind === "mute") setPanel("sound");
+    else setPanel(edit.overlays.find((o) => o.id === next.id)?.type === "blur" ? "hide" : "notes");
+  };
+  const remove = (kind: "cuts" | "mutes" | "overlays", partId: number) => {
+    change((x) => ({ ...x, [kind]: (x[kind] as Part[]).filter((p) => p.id !== partId) }));
+    setPicked(null);
+  };
+  const pickColor = (c: string) => {
+    setColor(c);
+    if (pickedOverlay && pickedOverlay.type !== "blur" && pickedOverlay.type !== "highlight") updateOverlay({ color: c } as Partial<Overlay>);
+  };
+  const swatches = <Swatches label="Color" colors={OVERLAY_COLORS} value={color} onChange={pickColor} custom={false} />;
+  const times = (p: Part) => `${clock(p.start)} to ${clock(p.end)}`;
+  const byTime = <T extends Part>(list: T[]) => [...list].sort((a, b) => a.start - b.start);
+  /** The hidden places, or the notes, in the order they show. */
+  const overlayList = (hidden: boolean) => {
+    const list = byTime(edit.overlays).filter((o) => (o.type === "blur") === hidden);
+    if (!list.length) return null;
+    return (
+      <Group title="On the video">
+        <Parts>
+          {list.map((o) => (
+            <PartRow
+              key={o.id}
+              at={times(o)}
+              icon={overlayIcons[o.type]}
+              picked={pickedOverlay?.id === o.id}
+              onPick={() => {
+                pick({ kind: "overlay", id: o.id });
+                seek(o.start);
+              }}
+              onDelete={() => remove("overlays", o.id)}
+            >
+              {o.type === "text" ? o.text.split("\n")[0] || "Text" : o.type === "blur" ? "Hidden" : OVERLAY_LABELS[o.type]}
+            </PartRow>
+          ))}
+        </Parts>
+      </Group>
+    );
+  };
+  const lockedNote = locked && (
+    <p className={`${hint} mt-auto border-t border-line pt-4`}>
+      Saving an edit is on the paid plans.{" "}
+      <button type="button" onClick={() => openUpgrade("editor")} className="cursor-pointer font-medium text-text underline decoration-line-strong underline-offset-4 hover:decoration-current">
+        See them
       </button>
-    ));
-  const colourButtons = OVERLAY_COLORS.map((c) => (
-    <button
-      key={c}
-      type="button"
-      aria-label={`Colour ${c}`}
-      onClick={() => {
-        setColor(c);
-        if (pickedOverlay && pickedOverlay.type !== "blur" && pickedOverlay.type !== "highlight") updateOverlay({ color: c } as Partial<Overlay>);
-      }}
-      className={`size-5 rounded-full border-2 border-surface ${color === c ? "ring-2 ring-text" : "ring-1 ring-line"}`}
-      style={{ background: c }}
-    />
-  ));
+    </p>
+  );
+  const panelClass = "hidden lg:flex";
+  const zoomedIn = span < duration - 0.001;
 
   const blurs = frame ? shown.filter((o): o is Extract<Overlay, { type: "blur" }> => o.type === "blur") : [];
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-canvas text-text">
-      {/* Top bar */}
-      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line px-3">
-        <Link href="/dashboard" className="grid size-9 shrink-0 place-items-center rounded-control text-muted hover:bg-sunken hover:text-text" aria-label="Back to library">
-          <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <path d="M15 18l-6-6 6-6" />
-          </svg>
-        </Link>
-        <span className="shrink-0 rounded-full bg-sunken px-2.5 py-1 text-xs font-semibold text-text ring-1 ring-line">Edit</span>
-        <p className="min-w-0 flex-1 truncate px-2 text-[15px] font-semibold">{title}</p>
-        <ThemeToggle />
-        <button type="button" onClick={toggleFullscreen} aria-label={fullscreen ? "Exit full screen" : "Full screen"} title={fullscreen ? "Exit full screen" : "Full screen"} className={buttonClass("ghost", "sm", "w-9 px-0")}>
-          {fullscreen ? icons.shrink : icons.expand}
+    <div data-ui="app" data-lights="off" className="flex h-dvh flex-col overflow-hidden bg-ground text-text">
+      <EditorBar back="/dashboard" note="Your original stays until you save" title={<h1 className="min-w-0 truncate px-1 text-sm font-semibold">{title}</h1>}>
+        <UndoRedo undo={undo} canUndo={Boolean(history.length) && !saving} />
+        <button type="button" onClick={toggleFullscreen} aria-label={fullscreen ? "Leave full screen" : "Full screen"} title={fullscreen ? "Leave full screen" : "Full screen"} className={iconBtn("md", "max-sm:hidden!")}>
+          <Icon name={fullscreen ? "minimize" : "maximize"} size={18} />
         </button>
-        <button type="button" disabled={!changed || saving} onClick={() => (locked ? openUpgrade("editor") : setPhase({ kind: "choose" }))} className={buttonClass("primary", "sm", "disabled:opacity-40")}>
+        <button type="button" disabled={!changed || saving} onClick={() => (locked ? openUpgrade("editor") : setPhase({ kind: "choose" }))} className={btn("primary", "md", "ml-2")}>
           Save
         </button>
-      </header>
+      </EditorBar>
 
       <div className="flex min-h-0 flex-1">
-        {(
-        <aside className="hidden w-[288px] shrink-0 flex-col overflow-y-auto border-r border-line lg:flex">
-          <h2 className="px-5 pb-1 pt-5 text-[17px] font-semibold" style={{ fontFamily: "inherit", letterSpacing: "-0.01em" }}>
-            Edit
-          </h2>
+        <Rail items={TOOLS} value={panel} onChange={choose} className={panelClass} />
 
-          <section className="space-y-3.5 px-5 pb-5 pt-2">
-            <h3 className="text-[13px] font-semibold text-muted" style={{ fontFamily: "inherit", letterSpacing: "normal" }}>Add</h3>
-            <div className="grid grid-cols-3 gap-1.5">{toolButtons("grid")}</div>
-            <div className="flex flex-wrap gap-2">{colourButtons}</div>
-          </section>
-
-          {(pickedOverlay || pickedPart) && (
-            <section className="space-y-3 border-t border-line px-5 py-5">
-              <div className="flex items-baseline justify-between gap-2">
-                <p className="text-sm font-semibold">
-                  {pickedOverlay
-                    ? OVERLAY_LABELS[pickedOverlay.type]
-                    : picked?.kind === "cut"
-                      ? "Cut"
-                      : (MUTE_LABELS[(pickedPart as MutePart).track] ?? "Mute")}
-                </p>
-                <p className="font-mono text-xs tabular-nums text-muted">
-                  {clock((pickedOverlay ?? pickedPart)!.start)} – {clock((pickedOverlay ?? pickedPart)!.end)}
-                </p>
-              </div>
-              {pickedOverlay?.type === "text" && (
-                <>
-                  <textarea
-                    value={pickedOverlay.text}
-                    autoFocus
-                    rows={2}
-                    onChange={(e) => {
-                      const text = e.target.value;
-                      live((x) => ({ ...x, overlays: x.overlays.map((o) => (o.id === pickedOverlay.id ? ({ ...o, text } as Overlay) : o)) }));
-                    }}
-                    onBlur={commit}
-                    aria-label="Text"
-                    className="w-full rounded-lg border border-line bg-canvas px-3 py-2 text-sm outline-none focus:border-text"
-                  />
-                  <input
-                    type="range"
-                    min={0.02}
-                    max={0.2}
-                    step={0.005}
-                    value={pickedOverlay.size}
-                    aria-label="Text size"
-                    onChange={(e) => {
-                      const size = Number(e.target.value);
-                      live((x) => ({ ...x, overlays: x.overlays.map((o) => (o.id === pickedOverlay.id ? ({ ...o, size } as Overlay) : o)) }));
-                    }}
-                    onPointerUp={commit}
-                    className="w-full accent-[var(--text)]"
-                  />
-                </>
-              )}
-              <button type="button" onClick={removePicked} className={buttonClass("secondary", "sm", "w-full text-[#dc2626]")}>
-                {pickedOverlay ? "Delete" : picked?.kind === "cut" ? "Put back" : "Unmute"}
-              </button>
-            </section>
-          )}
-
-          <section className="mt-auto space-y-4 border-t border-line px-5 py-5">
-            <div className="flex items-baseline justify-between">
-              <p className="text-[13px] font-semibold text-muted">Length</p>
-              <p className="font-mono text-sm tabular-nums">
-                {videoChanged && <span className="mr-1.5 text-muted line-through">{clock(duration, false)}</span>}
+        {panel === "cut" && (
+          <Panel title="Cut" className={panelClass}>
+            {edit.cuts.length > 0 && (
+              <Parts>
+                {byTime(edit.cuts).map((c) => (
+                  <PartRow
+                    key={c.id}
+                    at={`${(c.end - c.start).toFixed(1)}s`}
+                    icon="scissors"
+                    picked={picked?.kind === "cut" && picked.id === c.id}
+                    onPick={() => pick({ kind: "cut", id: c.id })}
+                    onDelete={() => remove("cuts", c.id)}
+                    deleteLabel="Put it back"
+                  >
+                    <span className="tabular">{times(c)}</span>
+                  </PartRow>
+                ))}
+              </Parts>
+            )}
+            <button type="button" onClick={addCut} disabled={saving} className={btn("new")}>
+              <Icon name="plus" className="-ml-0.5" />
+              <span className="tabular">Add a cut at {clock(time)}</span>
+            </button>
+            <p className={hint}>Drag a cut’s ends on the timeline to change it. The white handles trim the start and the end.</p>
+            <dl className="flex items-center justify-between border-t border-line pt-4">
+              <dt className="text-muted">Finished length</dt>
+              <dd className="tabular font-medium">
+                {videoChanged && <s className="mr-2 font-normal text-muted">{clock(duration, false)}</s>}
                 {clock(newLength, false)}
-              </p>
+              </dd>
+            </dl>
+            {lockedNote}
+          </Panel>
+        )}
+
+        {panel === "hide" && (
+          <Panel title="Hide" className={panelClass}>
+            <p className={hint}>{toolHint.blur}</p>
+            {overlayList(true)}
+            {tool !== "blur" && (
+              <button type="button" onClick={() => setTool("blur")} className={btn("new")}>
+                <Icon name="plus" className="-ml-0.5" />
+                Hide something else
+              </button>
+            )}
+            {lockedNote}
+          </Panel>
+        )}
+
+        {panel === "notes" && (
+          <Panel title="Notes" className={panelClass}>
+            <Group>
+              <Segmented
+                label="Kind of note"
+                value={tool ?? ("" as OverlayType)}
+                options={noteKinds.map((t) => ({ value: t, label: <Icon name={overlayIcons[t]} />, title: OVERLAY_LABELS[t] }))}
+                onChange={(t) => setTool((cur) => (cur === t ? null : t))}
+              />
+              <p className={hint}>{tool ? toolHint[tool] : "Pick one to add it."}</p>
+            </Group>
+            <Group title="Color">{swatches}</Group>
+            {pickedOverlay?.type === "text" && (
+              <Group title="Words">
+                <textarea
+                  value={pickedOverlay.text}
+                  autoFocus
+                  rows={2}
+                  onChange={(e) => {
+                    const text = e.target.value;
+                    live((x) => ({ ...x, overlays: x.overlays.map((o) => (o.id === pickedOverlay.id ? ({ ...o, text } as Overlay) : o)) }));
+                  }}
+                  onBlur={commit}
+                  aria-label="Words"
+                  className={input("h-auto! py-2")}
+                />
+                <Slider
+                  label="Size"
+                  min={0.02}
+                  max={0.2}
+                  step={0.005}
+                  value={pickedOverlay.size}
+                  format={(v) => `${Math.round(v * 1000) / 10}%`}
+                  onChange={(size) => live((x) => ({ ...x, overlays: x.overlays.map((o) => (o.id === pickedOverlay.id ? ({ ...o, size } as Overlay) : o)) }))}
+                  onDone={commit}
+                />
+              </Group>
+            )}
+            {overlayList(false)}
+            {lockedNote}
+          </Panel>
+        )}
+
+        {panel === "sound" && (
+          <Panel title="Sound" className={panelClass}>
+            {edit.mutes.length > 0 && (
+              <Parts>
+                {byTime(edit.mutes).map((m) => (
+                  <PartRow
+                    key={m.id}
+                    at={times(m)}
+                    icon="volume-x"
+                    picked={picked?.kind === "mute" && picked.id === m.id}
+                    onPick={() => pick({ kind: "mute", id: m.id })}
+                    onDelete={() => remove("mutes", m.id)}
+                    deleteLabel="Unmute"
+                  >
+                    {MUTED_LABELS[m.track] ?? "Muted"}
+                  </PartRow>
+                ))}
+              </Parts>
+            )}
+            <div className="flex flex-col gap-2">
+              {(stems ? ["all", ...stems.tracks] : ["all"]).map((name) => (
+                <button key={name} type="button" onClick={() => addMute(name)} disabled={saving} className={btn("new")}>
+                  <Icon name="plus" className="-ml-0.5" />
+                  <span className="tabular">
+                    {MUTE_LABELS[name] ?? `Mute ${name}`} at {clock(time)}
+                  </span>
+                </button>
+              ))}
             </div>
-            <div>
-              <p className="mb-2 text-[13px] font-semibold text-muted">Cover</p>
-              <div className="aspect-video w-full overflow-hidden rounded-lg bg-sunken">
+            {trackMutes && <p className={hint}>You hear a muted voice or tab only after saving.</p>}
+            {lockedNote}
+          </Panel>
+        )}
+
+        {panel === "cover" && (
+          <Panel title="Cover" className={panelClass}>
+            <Group>
+              <div className="aspect-video w-full overflow-hidden rounded-control bg-stage">
                 {(coverImage || !posterBroken) && (
                   // eslint-disable-next-line @next/next/no-img-element -- a frame from the video, or its saved cover
-                  <img src={coverImage ?? poster} alt="" className="size-full object-cover"
+                  <img
+                    src={coverImage ?? poster}
+                    alt="The cover now"
+                    className="size-full object-cover"
                     onError={() => setPosterBroken(true)}
                     ref={(el) => {
                       // A failed load can happen before the page is interactive.
@@ -1110,29 +1195,32 @@ export function VideoEditor({
                   />
                 )}
               </div>
-              <button type="button" onClick={setCover} disabled={saving} className={buttonClass("secondary", "sm", "mt-2 w-full disabled:opacity-40")}>
-                Use this frame
+              <button type="button" onClick={setCover} disabled={saving} className={btn("secondary")}>
+                <Icon name="image" />
+                <span className="tabular">Use the picture at {clock(time)}</span>
               </button>
+              <p className={hint}>What people see before they press play, and in link previews.</p>
+            </Group>
+            {lockedNote}
+          </Panel>
+        )}
+
+        <div className="flex min-w-0 flex-1 flex-col">
+          {/* Small windows have no room for the panel: its tools sit above the video. */}
+          <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-canvas px-4 py-2 lg:hidden">
+            <div className="flex flex-wrap gap-1">
+              {(["blur", ...noteKinds] as const).map((t) => (
+                <button key={t} type="button" onClick={() => setTool((cur) => (cur === t ? null : t))} aria-pressed={tool === t} className={btn("quiet", "sm", "px-2! text-muted aria-pressed:bg-sunken aria-pressed:text-text")}>
+                  <Icon name={overlayIcons[t]} />
+                  {OVERLAY_LABELS[t]}
+                </button>
+              ))}
             </div>
-            {trackMutes && <p className="text-xs text-muted">Muted voice or tab sound plays once saved.</p>}
-            {locked && (
-              <button type="button" onClick={() => openUpgrade("editor")} className={buttonClass("secondary", "sm", "w-full")}>
-                Saving is on the paid plan
-              </button>
-            )}
-          </section>
-        </aside>
-      )}
-        <div className="flex min-w-0 flex-1 flex-col bg-sunken/60">
-          {/* Tools above the video on small screens; in the side panel on large ones */}
-          <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-line bg-surface px-3 py-2 lg:hidden">
-            {toolButtons("row")}
-            <span className="mx-2 h-5 w-px bg-line" />
-            {colourButtons}
+            {swatches}
           </div>
 
-          <div className="flex min-h-0 flex-1 flex-col items-center p-4 sm:p-6">
-          {/* The picture, as big as the space allows */}
+          <div className="flex min-h-0 flex-1 flex-col p-4 sm:p-8">
+            {/* The picture, as big as the space allows */}
           <div ref={stageRef} className="relative min-h-[180px] w-full flex-1 overflow-hidden">
             <video
               ref={videoRef}
@@ -1150,7 +1238,7 @@ export function VideoEditor({
                   setEdit((cur) => (cur.trim.end >= duration - 0.05 ? { ...cur, trim: { ...cur.trim, end: d } } : cur));
                 }
               }}
-              className="absolute rounded-[10px] bg-black object-contain shadow-[0_1px_2px_rgba(0,0,0,.06),0_12px_32px_-12px_rgba(0,0,0,.25)]"
+              className="absolute rounded-[4px] bg-stage object-contain"
               style={frame ? { left: frame.x, top: frame.y, width: frame.w, height: frame.h } : { inset: 0, width: "100%", height: "100%" }}
             />
             {blurs.map((o) => {
@@ -1174,235 +1262,248 @@ export function VideoEditor({
                 style={{ left: frame.x, top: frame.y, width: frame.w, height: frame.h }}
               />
             )}
-            {outline && <div className="pointer-events-none absolute rounded-sm border border-dashed border-white/90 shadow-[0_0_0_1px_rgba(0,0,0,.5)]" style={{ left: outline.x - 3, top: outline.y - 3, width: outline.w + 6, height: outline.h + 6 }} />}
+            {outline && <div className="pointer-events-none absolute rounded-[4px] border-[1.5px] border-white shadow-[0_0_0_1px_rgb(0_0_0/0.4)]" style={{ left: outline.x - 3, top: outline.y - 3, width: outline.w + 6, height: outline.h + 6 }} />}
             {handles.map((h) => (
               <span
                 key={h.key}
                 onPointerDown={(e) => onHandleDown(e, h.key)}
-                className="absolute z-10 size-3 -translate-1/2 rounded-full border-2 border-white bg-text shadow"
+                className="absolute z-10 size-3 -translate-1/2 rounded-full border-2 border-white bg-[#171717]"
                 style={{ left: h.x, top: h.y, cursor: h.cursor }}
               />
             ))}
             {tool && !notice && (
-              <div className="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-full bg-black/70 px-3 py-1 text-xs font-semibold text-white">
+              <div className="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-control bg-[rgb(14_14_14/0.82)] px-3 py-1.5 text-small font-medium text-white lg:hidden">
                 {tool === "text" ? "Click to add text" : "Drag to draw"}
               </div>
             )}
-            {notice && <div className="absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-full bg-text px-4 py-1.5 text-sm font-semibold text-canvas shadow">{notice}</div>}
+            {notice && <div role="status" className="absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-control bg-brand px-3 py-1.5 text-small font-medium text-on-brand">{notice}</div>}
           </div>
 
-          {/* Play */}
-          <div className="mt-3 flex shrink-0 items-center gap-1 rounded-full border border-line bg-surface py-1 pl-1 pr-2 shadow-sm">
-            <button type="button" onClick={toggle} aria-label={playing ? "Pause" : "Play"} className="grid size-10 place-items-center rounded-full bg-text text-canvas hover:bg-text/85">
-              {playing ? (
-                <svg viewBox="0 0 24 24" className="size-4" fill="currentColor" aria-hidden>
-                  <rect x="6" y="5" width="4" height="14" rx="1" />
-                  <rect x="14" y="5" width="4" height="14" rx="1" />
-                </svg>
-              ) : (
-                <svg viewBox="0 0 24 24" className="size-4" fill="currentColor" aria-hidden>
-                  <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" />
-                </svg>
-              )}
-            </button>
-            <span className="ml-2 mr-2 font-mono text-[13px] tabular-nums">
-              {clock(time)} <span className="text-muted">/ {clock(duration)}</span>
-            </span>
-          </div>
           </div>
         </div>
       </div>
 
       {/* Timeline */}
-      <section className="shrink-0 border-t border-line bg-surface" aria-label="Timeline">
-          <div className="flex flex-wrap items-center gap-1 border-b border-line px-3 py-2">
-            <button type="button" onClick={addCut} disabled={saving} className={buttonClass("secondary", "sm", "disabled:opacity-40")}>
-              {icons.cut}
-              Cut
+      <section className="shrink-0 border-t border-line bg-canvas" aria-label="Timeline">
+        <div className={timelineBar}>
+          <div className="flex min-w-0 items-center gap-1">
+            <button type="button" onClick={addCut} disabled={saving} title="Cut a part out" className={barButton}>
+              <Icon name="scissors" />
+              <span className="hidden xl:inline">Cut</span>
+              <span className="sr-only xl:hidden">Cut</span>
             </button>
             {stems ? (
               <DropdownMenu>
-                <DropdownMenuTrigger disabled={saving} className={buttonClass("secondary", "sm", "disabled:opacity-40")}>
-                  {icons.mute}
-                  Mute
+                <DropdownMenuTrigger disabled={saving} title="Mute a part" className={barButton}>
+                  <Icon name="volume-x" />
+                  <span className="hidden xl:inline">Mute</span>
+                  <span className="sr-only xl:hidden">Mute</span>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-48">
-                  {["all", ...stems.tracks].map((track) => (
-                    <DropdownMenuItem key={track} onClick={() => addMute(track)}>
-                      {MUTE_LABELS[track] ?? `Mute ${track}`}
+                <DropdownMenuContent align="start" side="top" className="w-48">
+                  {["all", ...stems.tracks].map((name) => (
+                    <DropdownMenuItem key={name} onClick={() => addMute(name)}>
+                      {MUTE_LABELS[name] ?? `Mute ${name}`}
                     </DropdownMenuItem>
                   ))}
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
-              <button type="button" onClick={() => addMute("all")} disabled={saving} className={buttonClass("secondary", "sm", "disabled:opacity-40")}>
-                {icons.mute}
-                Mute
+              <button type="button" onClick={() => addMute("all")} disabled={saving} title="Mute a part" className={barButton}>
+                <Icon name="volume-x" />
+                <span className="hidden xl:inline">Mute</span>
+                <span className="sr-only xl:hidden">Mute</span>
               </button>
             )}
-            <button type="button" onClick={setCover} disabled={saving} className={buttonClass("secondary", "sm", "disabled:opacity-40 lg:hidden")}>
-              Use frame as cover
+            <button type="button" onClick={setCover} disabled={saving} title="Use this picture as the cover" className={barButton}>
+              <Icon name="image" />
+              <span className="hidden xl:inline">Cover</span>
+              <span className="sr-only xl:hidden">Cover</span>
             </button>
-            <span className="mx-1.5 h-5 w-px bg-line" />
-            <button type="button" onClick={undo} disabled={!history.length || saving} aria-label="Undo" title="Undo" className="grid size-9 place-items-center rounded-control text-muted hover:bg-sunken hover:text-text disabled:opacity-30">
-              <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="M9 14L4 9l5-5" />
-                <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
-              </svg>
+            <button type="button" onClick={removePicked} disabled={!picked || saving} aria-label="Delete" title="Delete what’s picked" className={iconBtn()}>
+              <Icon name="trash-2" />
             </button>
           </div>
+          <Transport
+            playing={playing}
+            onToggle={toggle}
+            onStart={() => seek(edit.trim.start)}
+            onBack={() => seek(time - 5)}
+            onForward={() => seek(time + 5)}
+            onEnd={() => seek(edit.trim.end - 0.05)}
+          />
+          <div className="flex min-w-0 items-center justify-end gap-2">
+            <span className="tabular whitespace-nowrap text-small text-muted">
+              <b className="font-semibold text-text">{clock(time)}</b> of {clock(duration)}
+              {videoChanged && <span className="hidden lg:inline">, {clock(newLength)} when finished</span>}
+            </span>
+            <span className="hidden sm:flex">
+              <button type="button" onClick={() => zoom(1.5, time)} disabled={!zoomedIn} aria-label="Zoom out" title="Zoom out" className={iconBtn()}>
+                <Icon name="zoom-out" />
+              </button>
+              <button type="button" onClick={() => zoom(1 / 1.5, time)} disabled={span <= minSpan + 0.001} aria-label="Zoom in" title="Zoom in (Ctrl or ⌘ and scroll)" className={iconBtn()}>
+                <Icon name="zoom-in" />
+              </button>
+            </span>
+          </div>
+        </div>
 
-          <div className="select-none px-3 pb-3 pt-1">
-            <div className="relative h-5 overflow-x-clip text-[11px] text-muted">
+        <div className="flex select-none px-4 pb-2 sm:px-5">
+          {/* Track names */}
+          <div className="w-[60px] shrink-0 sm:w-[88px]">
+            <div className="h-[22px]" />
+            <div className={trackName}>Video</div>
+            <div className={trackName} style={{ height: lanesHeight }}>
+              Notes
+            </div>
+            {sound.map((row) => (
+              <div key={row.name} className={trackName}>
+                {ROW_LABELS[row.name] ?? "Sound"}
+              </div>
+            ))}
+          </div>
+          <div ref={trackRef} onPointerDown={onTrackDown} className={tracks} data-testid="timeline">
+            <div className="relative h-[22px] overflow-x-clip text-xs text-faint">
               {ticks.map((t) => (
-                <span key={t} className="absolute -translate-x-1/2 tabular-nums" style={{ left: pct(t) }}>
-                  {span < 20 && t % 1 ? clock(t) : clock(t, false)}
+                <span key={t} className="tabular absolute bottom-0 flex -translate-x-px flex-col" style={{ left: pct(t) }}>
+                  <span className="pl-1">{span < 20 && t % 1 ? clock(t) : clock(t, false)}</span>
+                  <span className="h-1 w-px bg-line-strong" />
                 </span>
               ))}
             </div>
-            <div ref={trackRef} onPointerDown={onTrackDown} className="relative cursor-pointer touch-none overflow-x-clip rounded-[10px] bg-canvas ring-1 ring-inset ring-line" data-testid="timeline">
-              {/* Video row, with the cuts */}
-              <div className="relative h-11" data-row="video">
-                {keep.map((r) => (
-                  <div key={r.start} className="pointer-events-none absolute inset-y-1.5 rounded-md bg-[#3b82f6]/15 ring-1 ring-inset ring-[#3b82f6]/25" style={{ left: pct(r.start), width: len(r.end - r.start) }} />
-                ))}
-                <span className="pointer-events-none absolute left-5 top-1/2 z-10 -translate-y-1/2 rounded bg-sunken/80 px-1 text-[11px] font-semibold text-muted">Video</span>
-                {edit.cuts.map((c) => (
-                  <PartBar
-                    key={c.id}
-                    part={c}
-                    duration={duration}
-                    pct={pct}
-                    len={len}
-                    at={at}
-                    picked={picked?.kind === "cut" && picked.id === c.id}
-                    label="Cut"
-                    className="border-[#dc2626] bg-[#dc2626]/80 text-white"
-                    onPick={() => setPicked({ kind: "cut", id: c.id })}
-                    onChange={(range) => movePart("cuts", c.id, range)}
-                    onDone={commit}
-                  >
-                    {icons.cut}
-                    Cut
-                  </PartBar>
-                ))}
-              </div>
-              {/* Hide and annotations */}
-              <div className="relative border-t border-line" style={{ height: Math.max(1, overlayLanes.length) * 32 + 4 }} data-row="overlays">
-                {!overlayLanes.length && <span className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 text-[11px] text-muted">Hide and notes show here</span>}
-                {overlayLanes.map((lane, i) =>
-                  lane.map((o) => (
-                    <div key={o.id} className="absolute inset-x-0" style={{ top: 2 + i * 32, height: 32 }}>
-                      <PartBar
-                        part={o}
-                        duration={duration}
-                        pct={pct}
-                        len={len}
-                        at={at}
-                        picked={picked?.kind === "overlay" && picked.id === o.id}
-                        label={OVERLAY_LABELS[o.type]}
-                        className={o.type === "blur" ? "border-line-strong bg-surface text-text" : o.type === "highlight" ? "border-[#eab308] bg-[#fde047] text-black" : "border-black/10 text-white"}
-                        tint={o.type === "box" || o.type === "arrow" || o.type === "text" ? o.color : undefined}
-                        onPick={() => {
-                          setPicked({ kind: "overlay", id: o.id });
-                          if (time < o.start || time >= o.end) seek(o.start);
-                        }}
-                        onChange={(range) => movePart("overlays", o.id, range)}
-                        onDone={commit}
-                      >
-                        {icons[o.type]}
-                        {o.type === "text" ? o.text.split("\n")[0] : OVERLAY_LABELS[o.type]}
-                      </PartBar>
-                    </div>
-                  )),
-                )}
-              </div>
-              {/* Sound rows, with mutes */}
-              {sound.map((row) => (
-                <div key={row.name} className="relative h-11 border-t border-line" data-row={row.name} data-testid={`sound-${row.name}`}>
-                  <Waveform peaks={row.peaks} from={view.start / duration} to={view.end / duration} />
-                  <span className="pointer-events-none absolute left-5 top-1 z-10 rounded bg-sunken/80 px-1 text-[11px] font-semibold text-muted">
-                    {ROW_LABELS[row.name] ?? "Sound"}
-                  </span>
-                  {edit.mutes
-                    .filter((m) => m.track === "all" || m.track === row.name)
-                    .map((m) => (
-                      <PartBar
-                        key={m.id}
-                        part={m}
-                        duration={duration}
-                        pct={pct}
-                        len={len}
-                        at={at}
-                        picked={picked?.kind === "mute" && picked.id === m.id}
-                        label={MUTE_LABELS[m.track] ?? "Mute"}
-                        className="border-line-strong bg-surface/95 text-muted"
-                        onPick={() => setPicked({ kind: "mute", id: m.id })}
-                        onChange={(range) => movePart("mutes", m.id, range)}
-                        onDone={commit}
-                      >
-                        {icons.mute}
-                        Muted
-                      </PartBar>
-                    ))}
-                </div>
+            {/* The video, with the cuts and what's trimmed off */}
+            <div className={track} data-row="video">
+              {keep.map((r) => (
+                <div key={r.start} className="pointer-events-none absolute inset-y-0 rounded-control border border-line-strong bg-sunken" style={{ left: pct(r.start), width: len(r.end - r.start) }} />
               ))}
-              {/* What goes (trimmed ends and cuts), across every row */}
-              {removed.map((r, i) => (
-                <div
-                  key={`x${i}`}
-                  className="pointer-events-none absolute inset-y-0 z-10 bg-[repeating-linear-gradient(135deg,rgba(220,38,38,.16)_0_6px,transparent_6px_12px)]"
-                  style={{ left: pct(r.start), width: len(r.end - r.start) }}
-                />
+              {edit.cuts.map((c) => (
+                <PartBar
+                  key={c.id}
+                  part={c}
+                  duration={duration}
+                  pct={pct}
+                  len={len}
+                  at={at}
+                  picked={picked?.kind === "cut" && picked.id === c.id}
+                  look="gone"
+                  label="Cut"
+                  onPick={() => pick({ kind: "cut", id: c.id })}
+                  onChange={(range) => movePart("cuts", c.id, range)}
+                  onDone={commit}
+                >
+                  <Icon name="scissors" size={14} />
+                  Cut
+                </PartBar>
               ))}
               {edit.cover !== null && (
-                <div className="pointer-events-none absolute top-[34px] z-20 size-2.5 -translate-x-1/2 rotate-45 bg-brand" style={{ left: pct(edit.cover) }} title="Cover frame" />
+                <span className="pointer-events-none absolute bottom-0.5 z-20 -translate-x-1/2 rounded-[4px] bg-brand p-0.5 text-on-brand" style={{ left: pct(edit.cover) }} title="The cover">
+                  <Icon name="image" size={12} />
+                </span>
               )}
-              {/* Trim handles */}
               {(["start", "end"] as const).map((side) => (
                 <div
                   key={side}
                   role="slider"
+                  tabIndex={-1}
                   aria-label={side === "start" ? "Start of the video" : "End of the video"}
+                  aria-valuemin={0}
+                  aria-valuemax={Math.round(duration * 10) / 10}
                   aria-valuenow={Math.round(edit.trim[side] * 10) / 10}
                   data-testid={`trim-${side}`}
                   onPointerDown={(e) => onTrimDown(e, side)}
-                  className={`absolute inset-y-0 z-30 grid w-3 cursor-ew-resize place-items-center bg-[#f5b301] ${side === "start" ? "rounded-l-[10px]" : "-translate-x-full rounded-r-[10px]"}`}
+                  className={`${trimHandle} ${side === "end" ? "-translate-x-full" : ""}`}
                   style={{ left: pct(edit.trim[side]) }}
-                >
-                  <span className="h-6 w-0.5 rounded bg-black/40" />
-                </div>
+                />
               ))}
-              {/* Playhead */}
-              <div className="pointer-events-none absolute -inset-y-2 z-40 w-0.5 -translate-x-1/2 bg-text" style={{ left: pct(time) }}>
-                <span className="absolute -top-1.5 left-1/2 size-3.5 -translate-x-1/2 rounded-full border-2 border-surface bg-text" />
-              </div>
             </div>
-            {/* Zoom: the scroll bar (drag it, or stretch its ends) and buttons */}
-            <div className="mt-2.5 flex items-center gap-2">
-              <button type="button" onClick={() => zoom(1.5, time)} disabled={span >= duration} aria-label="Zoom out" title="Zoom out" className="grid size-7 shrink-0 place-items-center rounded-md text-muted hover:bg-sunken hover:text-text disabled:opacity-30">
-                <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden>
-                  <path d="M5 12h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                </svg>
-              </button>
-              <div ref={scrollerRef} onPointerDown={(e) => onScrollerDown(e, "track")} onDoubleClick={() => setView({ start: 0, end: duration })} className="relative h-3.5 flex-1 cursor-pointer rounded-full bg-sunken" data-testid="scroller">
-                <div
-                  onPointerDown={(e) => onScrollerDown(e, "move")}
-                  className="absolute inset-y-0 cursor-grab rounded-full bg-line-strong active:cursor-grabbing"
-                  style={{ left: `${(view.start / duration) * 100}%`, width: `${(span / duration) * 100}%`, minWidth: 28 }}
-                  title="Drag to scroll. Drag the ends to zoom. Double-click to see all."
-                >
-                  <span onPointerDown={(e) => onScrollerDown(e, "start")} className="absolute inset-y-0 left-0 w-3 cursor-ew-resize rounded-l-full bg-text/40" data-testid="scroller-start" />
-                  <span onPointerDown={(e) => onScrollerDown(e, "end")} className="absolute inset-y-0 right-0 w-3 cursor-ew-resize rounded-r-full bg-text/40" data-testid="scroller-end" />
-                </div>
+            {/* What's hidden, and the notes */}
+            <div className={track} style={{ height: lanesHeight }} data-row="overlays">
+              {overlayLanes.map((lane, i) =>
+                lane.map((o) => (
+                  <div key={o.id} className="absolute inset-x-0 h-9" style={{ top: i * LANE }}>
+                    <PartBar
+                      part={o}
+                      duration={duration}
+                      pct={pct}
+                      len={len}
+                      at={at}
+                      picked={picked?.kind === "overlay" && picked.id === o.id}
+                      label={OVERLAY_LABELS[o.type]}
+                      tint={o.type === "box" || o.type === "arrow" || o.type === "text" ? o.color : undefined}
+                      onPick={() => {
+                        pick({ kind: "overlay", id: o.id });
+                        if (time < o.start || time >= o.end) seek(o.start);
+                      }}
+                      onChange={(range) => movePart("overlays", o.id, range)}
+                      onDone={commit}
+                    >
+                      <Icon name={overlayIcons[o.type]} size={14} />
+                      {o.type === "text" ? o.text.split("\n")[0] : o.type === "blur" ? "Hidden" : OVERLAY_LABELS[o.type]}
+                    </PartBar>
+                  </div>
+                )),
+              )}
+            </div>
+            {/* Sound rows, with mutes */}
+            {sound.map((row) => (
+              <div key={row.name} className={`${track} [&>canvas]:text-control`} data-row={row.name} data-testid={`sound-${row.name}`}>
+                <Waveform peaks={row.peaks} from={view.start / duration} to={view.end / duration} />
+                {edit.mutes
+                  .filter((m) => m.track === "all" || m.track === row.name)
+                  .map((m) => (
+                    <PartBar
+                      key={m.id}
+                      part={m}
+                      duration={duration}
+                      pct={pct}
+                      len={len}
+                      at={at}
+                      picked={picked?.kind === "mute" && picked.id === m.id}
+                      look="gone"
+                      label={MUTE_LABELS[m.track] ?? "Mute"}
+                      onPick={() => pick({ kind: "mute", id: m.id })}
+                      onChange={(range) => movePart("mutes", m.id, range)}
+                      onDone={commit}
+                    >
+                      <Icon name="volume-x" size={14} />
+                      Muted
+                    </PartBar>
+                  ))}
               </div>
-              <button type="button" onClick={() => zoom(1 / 1.5, time)} disabled={span <= minSpan + 0.001} aria-label="Zoom in" title="Zoom in (Ctrl or ⌘ + scroll)" className="grid size-7 shrink-0 place-items-center rounded-md text-muted hover:bg-sunken hover:text-text disabled:opacity-30">
-                <svg viewBox="0 0 24 24" fill="none" className="size-4" aria-hidden>
-                  <path d="M5 12h14M12 5v14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                </svg>
-              </button>
+            ))}
+            {/* What goes (trimmed ends and cuts), across the rows under the video */}
+            <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 top-[70px] z-10 overflow-clip">
+              {removed.map((r, i) => (
+                <div key={i} className="absolute inset-y-0 bg-canvas/70" style={{ left: pct(r.start), width: len(r.end - r.start) }} />
+              ))}
+            </div>
+            {time >= view.start - 0.01 && time <= view.end + 0.01 && (
+              <div className={`${playheadLine} bottom-0 top-3 -ml-px`} style={{ left: pct(time) }}>
+                <PlayheadDot />
+              </div>
+            )}
+          </div>
+        </div>
+        {/* Which part the timeline shows: drag it to scroll, or its ends to zoom */}
+        <div className="flex px-4 pb-3 sm:px-5">
+          <div className="w-[60px] shrink-0 sm:w-[88px]" />
+          <div
+            ref={scrollerRef}
+            onPointerDown={(e) => onScrollerDown(e, "track")}
+            onDoubleClick={() => setView({ start: 0, end: duration })}
+            className={`${scroller.bar} ${zoomedIn ? "" : "opacity-0 hover:opacity-100"}`}
+            data-testid="scroller"
+          >
+            <div
+              onPointerDown={(e) => onScrollerDown(e, "move")}
+              className={scroller.view}
+              style={{ left: `${(view.start / duration) * 100}%`, width: `${(span / duration) * 100}%`, minWidth: 28 }}
+              title="Drag to scroll. Drag the ends to zoom. Double-click to see all."
+            >
+              <span onPointerDown={(e) => onScrollerDown(e, "start")} className={`${scroller.end} left-0`} data-testid="scroller-start" />
+              <span onPointerDown={(e) => onScrollerDown(e, "end")} className={`${scroller.end} right-0`} data-testid="scroller-end" />
             </div>
           </div>
+        </div>
       </section>
 
       {/* Save: as a new video, or replacing the original */}
@@ -1410,20 +1511,29 @@ export function VideoEditor({
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Save your edit</DialogTitle>
-            <DialogDescription>New length {clock(newLength, false)}. Saving takes a moment; keep this tab open.</DialogDescription>
+            <DialogDescription className="tabular">{clock(newLength, false)} when finished</DialogDescription>
           </DialogHeader>
-          <div className="mt-5 grid gap-3">
-            <button type="button" onClick={() => save("new")} className="rounded-card border border-line bg-surface p-4 text-left transition-colors hover:border-text">
-              <span className="block font-semibold">Save as a new video</span>
-              <span className="mt-0.5 block text-sm text-muted">Your original stays as it is. The edited copy gets its own link.</span>
-            </button>
-            <button type="button" onClick={() => setPhase({ kind: "confirm-replace" })} className="rounded-card border border-line bg-surface p-4 text-left transition-colors hover:border-[#dc2626]">
-              <span className="block font-semibold">Replace the original</span>
-              <span className="mt-0.5 block text-sm text-muted">Same link, comments and views. The original video is deleted.</span>
-            </button>
+          <div role="radiogroup" aria-label="How to save it" className="mt-5 flex flex-col gap-2">
+            {(
+              [
+                ["new", "Save as a new video", "Your original stays. The copy gets its own link."],
+                ["replace", "Replace the original", "Same link, comments and views. The original is deleted."],
+              ] as const
+            ).map(([value, name, note]) => (
+              <label key={value} className={`flex cursor-pointer gap-3 rounded-card border p-3.5 ${saveAs === value ? "border-text ring-1 ring-text" : "border-line-strong hover:bg-sunken"}`}>
+                <input type="radio" name="save-as" checked={saveAs === value} onChange={() => setSaveAs(value)} className={`${radio} mt-px`} />
+                <span>
+                  <span className="block font-medium">{name}</span>
+                  <span className="block text-small text-muted">{note}</span>
+                </span>
+              </label>
+            ))}
           </div>
           <DialogFooter>
-            <DialogClose className={buttonClass("ghost", "md")}>Cancel</DialogClose>
+            <DialogClose className={btn("quiet")}>Cancel</DialogClose>
+            <button type="button" onClick={() => (saveAs === "new" ? void save("new") : setPhase({ kind: "confirm-replace" }))} className={btn("primary")}>
+              {saveAs === "new" ? "Save" : "Continue"}
+            </button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -1433,16 +1543,15 @@ export function VideoEditor({
           <DialogHeader>
             <DialogTitle>Replace the original video?</DialogTitle>
             <DialogDescription>
-              The original video will be deleted for good. <b className="font-semibold text-text">You won&rsquo;t be able to get it back</b>, not from Showthrough and not from your Cloudflare. Anyone with the link will see the edited version; the link, comments and views stay.
+              The original is deleted for good. <b className="font-medium text-text">You can&rsquo;t get it back</b>, not from Showthrough and not from your Cloudflare. The link, comments and views stay.
             </DialogDescription>
           </DialogHeader>
-          <p className="mt-4 text-sm text-muted">Want to keep the original? Go back and choose &ldquo;Save as a new video&rdquo;.</p>
           <DialogFooter>
-            <button type="button" onClick={() => setPhase({ kind: "choose" })} className={buttonClass("ghost", "md")}>
+            <button type="button" onClick={() => setPhase({ kind: "choose" })} className={btn("quiet")}>
               Back
             </button>
-            <button type="button" onClick={() => save("replace")} className={buttonClass("danger", "md")}>
-              Replace and delete original
+            <button type="button" onClick={() => save("replace")} className={btn("danger")}>
+              Replace and delete it
             </button>
           </DialogFooter>
         </DialogContent>
@@ -1450,19 +1559,19 @@ export function VideoEditor({
 
       {/* Progress, result and errors */}
       <Dialog open={phase.kind === "saving" || phase.kind === "done" || phase.kind === "error"} onOpenChange={(open) => !open && phase.kind !== "saving" && setPhase({ kind: "editing" })}>
-        <DialogContent>
+        <DialogContent showCloseButton={phase.kind !== "saving"}>
           {phase.kind === "saving" && (
             <>
               <DialogHeader>
                 <DialogTitle>{STEP_TEXT[phase.step]}</DialogTitle>
-                <DialogDescription>Keep this tab open until it&rsquo;s done. It takes about as long as the video plays, often less.</DialogDescription>
+                <DialogDescription>Leave this tab open. It takes about as long as the video plays, often less.</DialogDescription>
               </DialogHeader>
-              <div className="mt-5 h-2 rounded-full bg-sunken">
-                <div className="h-full rounded-full bg-text transition-[width]" style={{ width: `${Math.round(phase.progress * 100)}%` }} />
+              <div className="mt-5 flex items-center gap-3">
+                <Meter value={phase.progress * 100} label="Saving" calm className="flex-1" />
+                <span className="tabular w-10 text-right text-small text-muted">{Math.round(phase.progress * 100)}%</span>
               </div>
-              <p className="mt-2 text-sm tabular-nums text-muted">{Math.round(phase.progress * 100)}%</p>
               <DialogFooter>
-                <button type="button" onClick={() => abortRef.current?.abort()} className={buttonClass("ghost", "md")}>
+                <button type="button" onClick={() => abortRef.current?.abort()} className={btn("quiet")}>
                   Cancel
                 </button>
               </DialogFooter>
@@ -1471,19 +1580,18 @@ export function VideoEditor({
           {phase.kind === "done" && (
             <>
               <DialogHeader>
-                <DialogTitle>{phase.mode === "new" ? "Saved as a new video" : "Video replaced"}</DialogTitle>
-                <DialogDescription>
-                  {phase.mode === "new" ? "The edited copy is in your library. Your original is unchanged." : "Everyone with the link now sees the edited version."}
-                </DialogDescription>
+                <DialogTitle>{phase.mode === "new" ? "Saved to your library" : "Video replaced"}</DialogTitle>
+                <DialogDescription>{phase.mode === "new" ? "The copy has its own link. Your original is unchanged." : "Everyone with the link now sees the edited version."}</DialogDescription>
               </DialogHeader>
               <DialogFooter>
-                <button type="button" onClick={() => navigator.clipboard?.writeText(phase.url)} className={buttonClass("ghost", "md")}>
-                  Copy link
-                </button>
-                <Link href="/dashboard" className={buttonClass("secondary", "md")}>
+                <Link href="/dashboard" className={btn("quiet")}>
                   Library
                 </Link>
-                <a href={phase.mode === "new" ? phase.url : shareUrl} className={buttonClass("primary", "md")}>
+                <button type="button" onClick={() => navigator.clipboard?.writeText(phase.url)} className={btn("secondary")}>
+                  <Icon name="link" />
+                  Copy link
+                </button>
+                <a href={phase.mode === "new" ? phase.url : shareUrl} className={btn("primary")}>
                   Open video
                 </a>
               </DialogFooter>
@@ -1492,11 +1600,11 @@ export function VideoEditor({
           {phase.kind === "error" && (
             <>
               <DialogHeader>
-                <DialogTitle>Couldn&rsquo;t save your edit</DialogTitle>
+                <DialogTitle>Your edit wasn&rsquo;t saved</DialogTitle>
                 <DialogDescription>{phase.message} Your original video is unchanged.</DialogDescription>
               </DialogHeader>
               <DialogFooter>
-                <button type="button" onClick={() => setPhase({ kind: "editing" })} className={buttonClass("primary", "md")}>
+                <button type="button" onClick={() => setPhase({ kind: "editing" })} className={btn("primary")}>
                   Back to editing
                 </button>
               </DialogFooter>
@@ -1507,6 +1615,8 @@ export function VideoEditor({
     </div>
   );
 }
+
+const barButton = btn("quiet", "sm", "h-9! rounded-control! px-2! text-muted hover:text-text");
 
 let measurer: CanvasRenderingContext2D | null = null;
 

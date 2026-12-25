@@ -1,5 +1,5 @@
-import { PanelPageSkeleton } from "@/components/skeletons";
+import { VideoPageSkeleton } from "@/components/skeletons";
 
 export default function Loading() {
-  return <PanelPageSkeleton page="team" />;
+  return <VideoPageSkeleton page="team" />;
 }

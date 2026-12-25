@@ -1,40 +1,49 @@
 "use client";
 
-import { useState } from "react";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Icon } from "@/components/app/icon";
+import { btn } from "@/components/app/ui";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
-// Sort control for the library. For now it only remembers the choice; sorting comes later.
-const options = [
-  { value: "created", label: "Date created" },
-  { value: "name", label: "Name" },
-  { value: "length", label: "Length" },
-];
+export const SORTS = {
+  newest: "Newest first",
+  oldest: "Oldest first",
+  watched: "Most watched",
+  name: "Name",
+  longest: "Longest",
+} as const;
+export type Sort = keyof typeof SORTS;
 
-export function LibrarySort() {
-  const [value, setValue] = useState("created");
-  const current = options.find((o) => o.value === value)?.label;
+type Sortable = { title: string; views: number; createdAt?: number | null; seconds?: number | null };
+
+/** The videos in the chosen order. Ones with the same value keep the order they came in. */
+export function sorted<T extends Sortable>(videos: T[], sort: Sort): T[] {
+  const by: Record<Sort, (a: T, b: T) => number> = {
+    newest: (a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0),
+    oldest: (a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0),
+    watched: (a, b) => b.views - a.views,
+    name: (a, b) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: "base" }),
+    longest: (a, b) => (b.seconds ?? 0) - (a.seconds ?? 0),
+  };
+  return [...videos].sort(by[sort]);
+}
+
+/** `stats`: views aren't counted on the free plan, so there's nothing to sort by. */
+export function LibrarySort({ value, onChange, stats = true }: { value: Sort; onChange: (sort: Sort) => void; stats?: boolean }) {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="inline-flex h-10 items-center gap-2 rounded-control border border-line bg-surface px-3.5 text-sm outline-none transition-colors hover:bg-sunken focus-visible:ring-2 focus-visible:ring-text/20 data-popup-open:bg-sunken">
-        <span className="text-muted">Sort:</span>
-        <span className="font-medium">{current}</span>
-        <svg viewBox="0 0 16 16" fill="none" aria-hidden className="size-4 text-muted">
-          <path d="M4 6l4 4 4-4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+      <DropdownMenuTrigger className={btn("quiet", "md", "data-popup-open:bg-sunken")}>
+        {SORTS[value]}
+        <Icon name="chevron-down" size={14} className="text-muted" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48">
-        <DropdownMenuRadioGroup value={value} onValueChange={(next) => setValue(String(next))}>
-          {options.map((option) => (
-            <DropdownMenuRadioItem key={option.value} value={option.value}>
-              {option.label}
-            </DropdownMenuRadioItem>
-          ))}
+        <DropdownMenuRadioGroup value={value} onValueChange={(next) => onChange(next as Sort)}>
+          {(Object.keys(SORTS) as Sort[])
+            .filter((s) => stats || s !== "watched")
+            .map((s) => (
+              <DropdownMenuRadioItem key={s} value={s}>
+                {SORTS[s]}
+              </DropdownMenuRadioItem>
+            ))}
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>

@@ -2,8 +2,10 @@
 
 import Hls from "hls.js";
 import Link from "next/link";
-import { buttonClass } from "@/components/ui";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Icon } from "@/components/app/icon";
+import { type Mark, PlayerControls } from "@/components/app/player-controls";
+import { Light, btn } from "@/components/app/ui";
 import { MovingPreview } from "@/components/moving-preview";
 import { previewPart } from "@/lib/preview-part";
 import { site } from "@/lib/site";
@@ -67,13 +69,13 @@ export function Player({
   poster,
   finishing = false,
   onVideo,
-  stats,
   belowVideo,
   bare = false,
   fill = false,
   captions = null,
   captionsLanguage = null,
   previewDuration = null,
+  marks,
 }: {
   src?: string;
   metaUrl?: string;
@@ -81,8 +83,6 @@ export function Player({
   finishing?: boolean;
   /** Receives the <video> element, e.g. so comments can read and jump to the current time. */
   onVideo?: (video: HTMLVideoElement | null) => void;
-  /** Shown under the title (views, comments). */
-  stats?: React.ReactNode;
   /** Shown right under the video (reactions). */
   belowVideo?: React.ReactNode;
   /** Just the video: the page around it shows the title, stats and Copy link (share pages). */
@@ -94,6 +94,8 @@ export function Player({
   captionsLanguage?: string | null;
   /** The video's length: until it's played, a few silent seconds of it loop instead of the picture. */
   previewDuration?: number | null;
+  /** Comments, shown as faces above the track. */
+  marks?: Mark[];
 } = {}) {
   const hash = useSyncExternalStore(subscribeHash, () => window.location.hash, () => null);
   const src = srcProp ?? readSource(hash);
@@ -121,7 +123,18 @@ export function Player({
       window.clearTimeout(timer);
     };
   }, [metaUrl]);
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  // Also kept as state: the controls are drawn once there's a video to control.
+  const [video, setVideo] = useState<HTMLVideoElement | null>(null);
+  const attach = useCallback(
+    (el: HTMLVideoElement | null) => {
+      videoRef.current = el;
+      onVideo?.(el);
+      setVideo(el);
+    },
+    [onVideo],
+  );
   const [status, setStatus] = useState<Status>("loading");
   // The <video> is swapped for a message while there's a problem; captions go on the new one.
   const broken = status === "missing" || status === "blocked" || status === "unsupported";
@@ -248,40 +261,27 @@ export function Player({
     window.setTimeout(() => setCopied(false), 2000);
   }
 
+  const length = previewDuration ?? null;
+  const box = "grid size-full place-items-center p-6 text-center text-white";
   return (
     <div>
-      {!bare && (meta?.title || stats) && (
-        <div className="mb-5">
-          {meta?.title && <h1 className="text-[28px] font-bold leading-tight tracking-[-0.02em]">{meta.title}</h1>}
-          <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-muted">
-            {meta?.createdAt && <span>Recorded {recordedAgo(meta.createdAt)}</span>}
-            {meta?.createdAt && stats && <span aria-hidden>·</span>}
-            {stats}
-          </p>
-        </div>
-      )}
-      <div className={fill ? "relative h-dvh w-full overflow-hidden bg-black" : "relative aspect-video overflow-hidden rounded-panel bg-stage"}>
+      <div
+        ref={frame}
+        tabIndex={-1}
+        className={`${fill ? "h-dvh w-full" : "aspect-video max-sm:-mx-4 sm:rounded-card"} relative overflow-hidden bg-stage outline-none! [&:fullscreen]:rounded-none`}
+      >
         {problem ? (
-          <div role="alert" className="absolute inset-0 grid place-items-center p-8 text-center text-white">
-            <div className="max-w-md">
-              <h1 className="text-2xl font-semibold tracking-tight">{problem.title}</h1>
-              <p className="mt-3 leading-relaxed text-white/70">{problem.body}</p>
+          <div role="alert" className={`absolute inset-0 ${box}`}>
+            <div className="max-w-[340px]">
+              <Icon name={shown === "missing" ? "link-2-off" : "monitor-x"} size={28} className="mx-auto" />
+              <h1 className="mt-3.5 text-heading">{problem.title}</h1>
+              <p className="mt-1 text-pretty text-white/65">{problem.body}</p>
             </div>
           </div>
         ) : (
-          <video
-            ref={(el) => {
-              videoRef.current = el;
-              onVideo?.(el);
-            }}
-            controls
-            playsInline
-            preload="auto"
-            poster={poster}
-            className="absolute inset-0 size-full"
-            aria-label="Shared screen recording"
-          />
+          <video ref={attach} playsInline preload="auto" poster={poster} className="absolute inset-0 size-full" aria-label="Shared screen recording" />
         )}
+        {video && !problem && shown !== "preparing" && <PlayerControls video={video} frame={frame} length={length} marks={marks} captions={Boolean(captions)} live={shown === "live" && !finishing} square={fill} />}
         {preview && src && (
           <MovingPreview
             src={src}
@@ -289,55 +289,50 @@ export function Player({
             end={preview.end}
             onPlay={() => {
               setStarted(true);
-              videoRef.current?.focus();
+              frame.current?.focus({ preventScroll: true });
               void videoRef.current?.play().catch(() => {});
             }}
           />
         )}
         {shown === "preparing" && (
-          <div role="status" className="absolute inset-0 grid place-items-center bg-stage p-8 text-center text-white">
+          <div role="status" className={`absolute inset-0 bg-stage ${box}`}>
             <div>
-              <span className="mx-auto block size-9 animate-spin rounded-full border-[3px] border-white/20 border-t-white" />
-              <p className="mt-4 text-lg font-semibold">{finishing ? "Finishing upload…" : "Preparing your video…"}</p>
-              <p className="mt-1 text-sm text-white/60">This takes a few seconds.</p>
+              <Icon name="loader-circle" size={28} className="mx-auto animate-spin" />
+              <p className="mt-3.5 text-heading font-semibold">{finishing ? "Finishing the upload" : "Getting your video ready"}</p>
+              <p className="mt-1 text-white/65">A few more seconds. This page starts on its own.</p>
             </div>
           </div>
         )}
-        {shown === "live" &&
-          (finishing ? (
-            <span className="absolute left-4 top-4 flex items-center gap-2 rounded-full bg-surface px-3 py-1 text-sm font-semibold text-text">
-              <span className="size-3 animate-spin rounded-full border-2 border-line-strong border-t-text" />
-              Finishing upload…
-            </span>
-          ) : (
-            <span className="absolute left-4 top-4 flex items-center gap-2 rounded-full bg-surface px-3 py-1 text-sm font-semibold text-text">
-              <span className="rec-dot size-2 rounded-full bg-rec" />
-              Recording now
-            </span>
-          ))}
+        {shown === "live" && (
+          <span role="status" className="pointer-events-none absolute left-3 top-3 flex items-center gap-2 rounded-[6px] bg-[rgb(14_14_14/0.82)] px-2.5 py-1 text-small font-medium text-white">
+            {finishing ? <Icon name="loader-circle" size={14} className="animate-spin" /> : <Light className="rec-dot mx-[3px]" />}
+            {finishing ? "Finishing the upload" : "Recording now"}
+          </span>
+        )}
       </div>
 
       {belowVideo}
 
       {!bare && (
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
-        <p className="text-sm text-muted">
-          Recorded with{" "}
-          <Link href="/" className="font-semibold text-text underline decoration-line-strong underline-offset-4 hover:decoration-brand">
-            {site.name}
-          </Link>
-          . Stored in the sender&rsquo;s own cloud.
-        </p>
-        {!problem && (
-          <button
-            type="button"
-            onClick={copyLink}
-            className={buttonClass("primary", "md")}
-          >
-            {copied ? "Link copied" : "Copy link"}
-          </button>
-        )}
-      </div>
+        <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            {meta?.title && <h1 className="text-title">{meta.title}</h1>}
+            <p className="mt-1 text-muted" suppressHydrationWarning>
+              {meta?.createdAt && <>Recorded {recordedAgo(meta.createdAt)}. </>}
+              Recorded with{" "}
+              <Link href="/" className="font-medium text-text underline decoration-line-strong underline-offset-4 hover:decoration-current">
+                {site.name}
+              </Link>
+              .
+            </p>
+          </div>
+          {!problem && (
+            <button type="button" onClick={copyLink} className={btn("primary")}>
+              <Icon name={copied ? "check" : "link"} />
+              {copied ? "Link copied" : "Copy link"}
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

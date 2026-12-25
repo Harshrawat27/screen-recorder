@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { buttonClass } from "@/components/ui";
+import { FocusHead } from "@/components/app/focus";
+import { Icon } from "@/components/app/icon";
+import { btn } from "@/components/app/ui";
 import { site } from "@/lib/site";
 
 export type ExtensionConfig = {
@@ -67,103 +69,63 @@ export function ExtensionHandoff({
   // Recording into someone else's team (they're not the admin).
   const member = Boolean(config.ownerId && config.ownerId !== config.userId);
 
-  if (status === "connected" && onboarding) {
-    return (
-      <div role="status" className="text-center">
-        <span className="mx-auto grid size-14 place-items-center rounded-full bg-success text-white">
-          <svg viewBox="0 0 20 20" fill="none" className="size-7" aria-hidden>
-            <path d="M5 10.5l3.2 3.2L15 7" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </span>
-        <h1 className="mt-6 text-[28px] font-bold tracking-[-0.02em]">Yes, connected!</h1>
-        <p className="mt-2 text-muted">You&rsquo;re all set to record. Taking you to your library…</p>
-      </div>
-    );
-  }
+  const add = (
+    <a href={site.chromeStoreUrl} target="_blank" rel="noopener noreferrer" className={btn("primary", "lg", "w-full")}>
+      Add to Chrome
+      <Icon name="arrow-up-right" />
+    </a>
+  );
 
   if (status === "connected") {
+    const moving = onboarding || afterJoin;
     return (
       <div role="status">
-        <span className="grid size-12 place-items-center rounded-full bg-success text-white">
-          <svg viewBox="0 0 20 20" fill="none" className="size-6" aria-hidden>
-            <path d="M5 10.5l3.2 3.2L15 7" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </span>
-        <h1 className="mt-6 text-[28px] font-bold tracking-[-0.02em]">
-          {afterJoin && config.teamName ? `You're in ${config.teamName}` : "Extension connected"}
-        </h1>
-        <p className="mt-2 text-muted">
-          {afterJoin ? (
-            <>Your extension is ready for this team. Taking you to your library…</>
-          ) : (
-            <>
-              Click the Showthrough icon in Chrome&rsquo;s toolbar and choose <b>Start recording</b>.{" "}
-              {member && config.teamName
-                ? `Your videos go to ${config.teamName}.`
-                : "Your videos go straight to your own Cloudflare."}
-            </>
-          )}
-        </p>
-        <div className="mt-8 flex flex-wrap gap-3">
-          {/* A full page load, not a client-side one: the extension only adds its panel to /record when the page loads. */}
-          <a href="/record" className={buttonClass("primary", "md")}>
-            Start recording
-          </a>
-          <Link href="/dashboard" className={buttonClass("secondary", "md")}>
-            Go to your library
-          </Link>
-        </div>
+        <FocusHead icon="check" tone="ok" title={afterJoin && config.teamName ? `You’re in ${config.teamName}` : "Extension connected"}>
+          {moving
+            ? "You’re set to record. Taking you to your library…"
+            : `${member && config.teamName ? `Your videos go to ${config.teamName}.` : "Your videos go straight to your own Cloudflare."} Press the Showthrough icon in Chrome to record.`}
+        </FocusHead>
+        {!moving && (
+          <div className="mt-7 flex flex-col gap-2">
+            {/* A full page load, not a client-side one: the extension only adds its panel to /record when the page loads. */}
+            <a href="/record" className={btn("primary", "lg", "w-full")}>
+              Record your first video
+            </a>
+            <Link href="/dashboard" className={btn("quiet", "lg", "w-full")}>
+              Go to your library
+            </Link>
+          </div>
+        )}
       </div>
     );
   }
 
-  if (onboarding && status === "waiting") {
-    return (
-      <div role="status" className="text-center">
-        <span className="mx-auto block size-12 animate-spin rounded-full border-[3px] border-line border-t-text motion-reduce:animate-none" aria-hidden />
-        <h1 className="mt-6 text-[28px] font-bold tracking-[-0.02em]">Checking for the extension…</h1>
-        <p className="mt-2 text-muted">One moment.</p>
-      </div>
-    );
-  }
-
-  if (onboarding) {
+  if (status === "waiting") {
     return (
       <div role="status">
-        <h1 className="text-[28px] font-bold tracking-[-0.02em]">Add the extension first</h1>
-        <p className="mt-2 text-muted">
-          We couldn&rsquo;t find the Showthrough extension in this browser. Add it from the Chrome Web Store, then press Check again.
-        </p>
-        <div className="mt-8 flex flex-wrap gap-3">
-          <a href={site.chromeStoreUrl} target="_blank" rel="noopener noreferrer" className={buttonClass("primary", "md")}>
-            Add to Chrome
-          </a>
-          <button type="button" onClick={() => window.location.reload()} className={buttonClass("secondary", "md")}>
-            Check again
-          </button>
-        </div>
-        <Link href="/onboarding" className="mt-6 inline-block text-sm text-muted underline-offset-2 hover:text-text hover:underline">
-          ← Back to setup
-        </Link>
+        <FocusHead icon="loader-circle" busy title={afterJoin ? "You’re in. Setting things up" : onboarding ? "Looking for the extension" : "Connecting the extension"}>
+          One moment.
+        </FocusHead>
       </div>
     );
   }
 
   return (
     <div role="status">
-      <h1 className="text-[28px] font-bold tracking-[-0.02em]">
-        {status === "waiting" ? (afterJoin ? "You're in. Setting things up…" : "Connecting the extension…") : "Install the extension first"}
-      </h1>
-      {status === "waiting" ? (
-        <p className="mt-2 text-muted">{afterJoin ? "Connecting your Showthrough extension to the team, if it's installed. One moment." : "One moment."}</p>
-      ) : (
-        <>
-          <p className="mt-2 text-muted">We couldn&rsquo;t find the Showthrough extension in this browser. Install it, then this page connects it automatically.</p>
-          <a href={site.chromeStoreUrl} target="_blank" rel="noopener noreferrer" className={buttonClass("primary", "md", "mt-8")}>
-            Add to Chrome
-          </a>
-          <p className="mt-4 text-sm text-muted">Once it&rsquo;s added, come back and refresh this page.</p>
-        </>
+      <FocusHead icon="puzzle" title="Add the extension first">
+        We looked for it in this browser and it isn&rsquo;t here yet. Add it from the Chrome Web Store, then come back.
+      </FocusHead>
+      <div className="mt-7 flex flex-col gap-2">
+        {add}
+        <button type="button" onClick={() => window.location.reload()} className={btn("quiet", "lg", "w-full")}>
+          Check again
+        </button>
+      </div>
+      {onboarding && (
+        <Link href="/onboarding" className={btn("quiet", "sm", "-ml-2.5 mt-4 text-muted")}>
+          <Icon name="arrow-left" size={14} />
+          Back to setup
+        </Link>
       )}
     </div>
   );

@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { buttonClass } from "@/components/ui";
-import { openUpgrade } from "@/components/upgrade";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Field, btn, checkbox, input } from "@/components/app/ui";
 import { useVideoUploads } from "@/components/video-upload";
 import type { LoomVideo } from "@/lib/loom";
 
@@ -28,21 +27,7 @@ function costLine(adding: number, using: number | null) {
   return `You're using ${gb(using)} of Cloudflare's 10 GB free storage. After this, ${gb(after)}: ${cost} a month for the storage above 10 GB, billed by Cloudflare.`;
 }
 
-export function LoomImportButton({ className }: { className?: string }) {
-  const uploads = useVideoUploads();
-  const [open, setOpen] = useState(false);
-  if (!uploads) return null;
-  return (
-    <>
-      <button type="button" onClick={() => (uploads.locked ? openUpgrade("upload") : setOpen(true))} className={className}>
-        Import from Loom
-      </button>
-      {open && <LoomImportDialog onClose={() => setOpen(false)} />}
-    </>
-  );
-}
-
-function LoomImportDialog({ onClose }: { onClose: () => void }) {
+export function LoomImportDialog({ onClose }: { onClose: () => void }) {
   const uploads = useVideoUploads();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -84,10 +69,12 @@ function LoomImportDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
-      <DialogContent className="max-w-xl">
+      <DialogContent className="max-w-[560px]!">
         <DialogHeader>
-          <DialogTitle>Import from Loom</DialogTitle>
-          <DialogDescription>Paste public Loom links, one per line. Each video is copied into your own Cloudflare.</DialogDescription>
+          <DialogTitle>{found ? `${ready.length} video${ready.length === 1 ? "" : "s"} found` : "Import from Loom"}</DialogTitle>
+          <DialogDescription>
+            {found ? (ready.length ? costLine(adding, found.storageBytes) : "None of these can be imported.") : "Paste public Loom links, one per line. Each video is copied into your own Cloudflare."}
+          </DialogDescription>
         </DialogHeader>
 
         {!found ? (
@@ -98,18 +85,23 @@ function LoomImportDialog({ onClose }: { onClose: () => void }) {
               rows={6}
               placeholder={"https://www.loom.com/share/…\nhttps://www.loom.com/share/…"}
               aria-label="Loom links"
-              className="w-full resize-y rounded-xl border border-line bg-canvas p-3.5 text-[14px] text-text outline-none! transition-colors placeholder:text-faint focus:border-text"
+              className={input("h-auto! resize-y py-2.5")}
             />
-            <p className="mt-2 text-xs text-muted">Only import videos you made or have permission to use. Private Loom videos can’t be imported.</p>
-            <button type="button" onClick={check} disabled={busy || !text.trim()} className={buttonClass("primary", "md", "mt-4")}>
-              {busy ? "Checking…" : "Continue"}
-            </button>
+            <p className="mt-2 text-small text-muted">Only import videos you made or have permission to use. Private ones can’t be imported.</p>
+            <DialogFooter>
+              <DialogClose className={btn("quiet")} disabled={busy}>
+                Cancel
+              </DialogClose>
+              <button type="button" onClick={check} disabled={busy || !text.trim()} className={btn("primary")}>
+                {busy ? "Checking…" : "Continue"}
+              </button>
+            </DialogFooter>
           </div>
         ) : (
           <div className="mt-5">
             <ul className="max-h-72 divide-y divide-line overflow-y-auto rounded-card border border-line">
               {found.videos.map((v) => (
-                <li key={v.id} className="flex items-center gap-3 px-3 py-2.5 text-sm">
+                <li key={v.id} className="flex min-h-14 items-center gap-3 px-3.5 py-2.5">
                   <input
                     type="checkbox"
                     disabled={Boolean(v.error)}
@@ -123,12 +115,12 @@ function LoomImportDialog({ onClose }: { onClose: () => void }) {
                       })
                     }
                     aria-label={`Import ${v.title}`}
-                    className="size-4 shrink-0 accent-[var(--text)]"
+                    className={checkbox}
                   />
                   <span className="min-w-0 flex-1">
                     <span className={`block truncate font-medium ${v.error ? "text-muted" : ""}`}>{v.title}</span>
-                    <span className={`block text-xs ${v.error ? "text-danger" : "truncate text-muted"}`}>
-                      {v.error ?? [length(v.durationSec), v.createdAt ? new Date(v.createdAt).toLocaleDateString(undefined, { dateStyle: "medium" }) : "", v.bytes ? gb(v.bytes) : ""].filter(Boolean).join(" · ")}
+                    <span className={`block text-small ${v.error ? "text-danger" : "truncate text-muted"}`}>
+                      {v.error ?? [length(v.durationSec), v.createdAt ? new Date(v.createdAt).toLocaleDateString(undefined, { dateStyle: "medium" }) : "", v.bytes ? gb(v.bytes) : ""].filter(Boolean).join(", ")}
                     </span>
                   </span>
                 </li>
@@ -136,37 +128,26 @@ function LoomImportDialog({ onClose }: { onClose: () => void }) {
             </ul>
 
             {ready.length > 0 && (
-              <>
-                <p className="mt-4 text-sm font-semibold">
-                  {picked.length} video{picked.length === 1 ? "" : "s"}, about {gb(adding)}
-                </p>
-                <p className="mt-1 text-sm text-muted">{costLine(adding, found.storageBytes)}</p>
-                <label className="mt-4 block">
-                  <span className="mb-1 block text-xs text-muted">Folder</span>
-                  <input
-                    value={folder}
-                    onChange={(e) => setFolder(e.target.value.slice(0, 80))}
-                    placeholder="Leave empty for your library"
-                    className="h-10 w-full rounded-xl border border-line bg-canvas px-3 text-sm outline-none! focus:border-text"
-                  />
-                </label>
-              </>
+              <div className="mt-4">
+                <Field label="Folder" help="Leave it empty to put them in your library.">
+                  <input value={folder} onChange={(e) => setFolder(e.target.value.slice(0, 80))} className={input()} />
+                </Field>
+              </div>
             )}
 
-            <div className="mt-5 flex flex-wrap gap-2">
-              <button type="button" onClick={start} disabled={busy || !picked.length} className={buttonClass("primary", "md")}>
-                {busy ? "Starting…" : `Import ${picked.length || ""}`.trim()}
-              </button>
-              <button type="button" onClick={() => setFound(null)} disabled={busy} className={buttonClass("ghost", "md")}>
+            <DialogFooter>
+              <button type="button" onClick={() => setFound(null)} disabled={busy} className={btn("quiet")}>
                 Back
               </button>
-            </div>
-            <p className="mt-3 text-xs text-muted">Keep this tab open while they import. Each video is converted in your browser.</p>
+              <button type="button" onClick={start} disabled={busy || !picked.length} className={btn("primary")}>
+                {busy ? "Starting…" : `Import ${picked.length} video${picked.length === 1 ? "" : "s"}`}
+              </button>
+            </DialogFooter>
           </div>
         )}
 
         {error && (
-          <p role="alert" className="mt-3 text-sm text-danger">
+          <p role="alert" className="mt-3 text-small text-danger">
             {error}
           </p>
         )}

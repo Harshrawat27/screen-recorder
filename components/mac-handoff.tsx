@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { buttonClass } from "@/components/ui";
+import { FocusHead } from "@/components/app/focus";
+import { OrgMark, btn } from "@/components/app/ui";
 
 /** Opens the Mac app with the one-time code, and offers a button in case the browser asks first. */
 export function MacHandoff({ href, places }: { href: string; places: string[] }) {
@@ -16,18 +17,22 @@ export function MacHandoff({ href, places }: { href: string; places: string[] })
   }, [href]);
 
   return (
-    <div>
-      <h1 className="text-[28px] font-bold tracking-[-0.02em]">{opened ? "Back to the app" : "Opening Showthrough…"}</h1>
-      <p className="mt-2 text-muted">
-        {places.length === 1
-          ? `Your Mac will save recordings to ${places[0]}.`
-          : `Your Mac can save recordings to: ${places.join(", ")}.`}{" "}
-        If your browser asks, choose Open Showthrough.
-      </p>
-      <a href={href} className={buttonClass("primary", "md", "mt-8")}>
+    <>
+      <FocusHead icon="laptop" title={opened ? "Back to the app" : "Opening Showthrough"}>
+        If your browser asks, choose Open Showthrough. Your Mac can then save recordings to:
+      </FocusHead>
+      <ul className="mt-5 divide-y divide-line rounded-card border border-line">
+        {places.map((name) => (
+          <li key={name} className="flex items-center gap-3 px-4 py-3 font-medium">
+            <OrgMark name={name} />
+            {name}
+          </li>
+        ))}
+      </ul>
+      <a href={href} className={btn("primary", "lg", "mt-5 w-full")}>
         Open Showthrough
       </a>
-      <p className="mt-4 text-[13px] text-muted">You can close this tab once the app says Connected.</p>
-    </div>
+      <p className="mt-4 text-small text-muted">Close this tab once the app says Connected.</p>
+    </>
   );
 }

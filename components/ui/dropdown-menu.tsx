@@ -40,7 +40,7 @@ function DropdownMenuContent({
         <MenuPrimitive.Popup
           data-slot="dropdown-menu-content"
           className={cn(
-            "z-50 min-w-48 transition-[opacity,scale] duration-150 ease-out data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0 max-h-(--available-height) origin-(--transform-origin) overflow-y-auto rounded-[14px] border border-line bg-surface p-1.5 text-text shadow-pop outline-none",
+            "z-50 min-w-48 transition-[opacity,scale] duration-150 ease-out data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 max-h-(--available-height) origin-(--transform-origin) overflow-y-auto rounded-card bg-surface p-1 text-text shadow-pop outline-none",
             className,
           )}
           {...props}
@@ -59,7 +59,7 @@ function DropdownMenuLabel({ className, inset, ...props }: MenuPrimitive.GroupLa
     <MenuPrimitive.GroupLabel
       data-slot="dropdown-menu-label"
       data-inset={inset}
-      className={cn("px-2.5 py-1.5 text-xs font-medium text-faint data-inset:pl-9", className)}
+      className={cn("px-2 py-1.5 text-small text-faint data-inset:pl-9", className)}
       {...props}
     />
   );
@@ -77,9 +77,24 @@ function DropdownMenuItem({
       data-inset={inset}
       data-variant={variant}
       className={cn(
-        "relative flex cursor-default items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-sm outline-hidden select-none data-highlighted:bg-sunken data-disabled:pointer-events-none data-disabled:opacity-50 data-inset:pl-9 data-[variant=destructive]:text-danger [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted",
+        "relative flex min-h-8 cursor-pointer items-center gap-2.5 rounded-control px-2 py-1 text-sm outline-hidden select-none data-highlighted:bg-sunken data-disabled:pointer-events-none data-disabled:opacity-50 data-inset:pl-9 data-[variant=destructive]:text-danger [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted data-[variant=destructive]:[&_svg]:text-danger",
         className,
       )}
+      {...props}
+    />
+  );
+}
+
+/** An item that is a link. */
+function DropdownMenuLinkItem({ className, ...props }: MenuPrimitive.LinkItem.Props) {
+  return (
+    <MenuPrimitive.LinkItem
+      data-slot="dropdown-menu-item"
+      className={cn(
+        "relative flex min-h-8 cursor-pointer items-center gap-2.5 rounded-control px-2 py-1 text-sm outline-hidden select-none data-highlighted:bg-sunken [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted",
+        className,
+      )}
+      closeOnClick
       {...props}
     />
   );
@@ -95,7 +110,7 @@ function DropdownMenuSubTrigger({ className, inset, children, ...props }: MenuPr
       data-slot="dropdown-menu-sub-trigger"
       data-inset={inset}
       className={cn(
-        "flex cursor-default items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-sm outline-hidden select-none data-highlighted:bg-sunken data-popup-open:bg-sunken data-inset:pl-9 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+        "flex min-h-8 cursor-pointer items-center gap-2.5 rounded-control px-2 py-1 text-sm outline-hidden select-none data-highlighted:bg-sunken data-popup-open:bg-sunken data-inset:pl-9 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
         className,
       )}
       {...props}
@@ -141,13 +156,13 @@ function DropdownMenuCheckboxItem({ className, children, checked, inset, ...prop
       data-slot="dropdown-menu-checkbox-item"
       data-inset={inset}
       className={cn(
-        "relative flex cursor-default items-center gap-2.5 rounded-[9px] py-2 pl-9 pr-2.5 text-sm outline-hidden select-none data-highlighted:bg-sunken data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+        "relative flex min-h-8 cursor-pointer items-center gap-2.5 rounded-control py-1 pl-2 pr-9 text-sm outline-hidden select-none data-highlighted:bg-sunken data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
         className,
       )}
       checked={checked}
       {...props}
     >
-      <span className="pointer-events-none absolute left-2.5" data-slot="dropdown-menu-checkbox-item-indicator">
+      <span className="pointer-events-none absolute right-2.5" data-slot="dropdown-menu-checkbox-item-indicator">
         <MenuPrimitive.CheckboxItemIndicator>{check}</MenuPrimitive.CheckboxItemIndicator>
       </span>
       {children}
@@ -165,12 +180,12 @@ function DropdownMenuRadioItem({ className, children, inset, ...props }: MenuPri
       data-slot="dropdown-menu-radio-item"
       data-inset={inset}
       className={cn(
-        "relative flex cursor-default items-center gap-2.5 rounded-[9px] py-2 pl-9 pr-2.5 text-sm outline-hidden select-none data-highlighted:bg-sunken data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+        "relative flex min-h-8 cursor-pointer items-center gap-2.5 rounded-control py-1 pl-2 pr-9 text-sm outline-hidden select-none data-highlighted:bg-sunken data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
         className,
       )}
       {...props}
     >
-      <span className="pointer-events-none absolute left-2.5" data-slot="dropdown-menu-radio-item-indicator">
+      <span className="pointer-events-none absolute right-2.5" data-slot="dropdown-menu-radio-item-indicator">
         <MenuPrimitive.RadioItemIndicator>{check}</MenuPrimitive.RadioItemIndicator>
       </span>
       {children}
@@ -179,11 +194,11 @@ function DropdownMenuRadioItem({ className, children, inset, ...props }: MenuPri
 }
 
 function DropdownMenuSeparator({ className, ...props }: MenuPrimitive.Separator.Props) {
-  return <MenuPrimitive.Separator data-slot="dropdown-menu-separator" className={cn("-mx-1.5 my-1.5 h-px bg-line", className)} {...props} />;
+  return <MenuPrimitive.Separator data-slot="dropdown-menu-separator" className={cn("mx-2 my-1 h-px bg-line", className)} {...props} />;
 }
 
 function DropdownMenuShortcut({ className, ...props }: React.ComponentProps<"span">) {
-  return <span data-slot="dropdown-menu-shortcut" className={["ml-auto text-xs tracking-wide text-faint", className].filter(Boolean).join(" ")} {...props} />;
+  return <span data-slot="dropdown-menu-shortcut" className={["ml-auto text-small text-faint", className].filter(Boolean).join(" ")} {...props} />;
 }
 
 export {
@@ -194,6 +209,7 @@ export {
   DropdownMenuGroup,
   DropdownMenuLabel,
   DropdownMenuItem,
+  DropdownMenuLinkItem,
   DropdownMenuCheckboxItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,

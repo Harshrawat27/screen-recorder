@@ -69,7 +69,7 @@ export const guideJa: GuideCopy = {
       title: "最初の動画を録画する",
       lead: "準備完了です。録画してみましょう。",
       actions: [
-        "ライブラリの **New video**、またはChromeツールバーのShowthroughアイコンをクリックします。",
+        "ライブラリの **Record**、またはChromeツールバーのShowthroughアイコンをクリックします。",
         "カメラとマイクを選び、**Start recording** を押します。",
         "終わったら停止を押します。リンクは自動でコピーされます。",
       ],
@@ -81,7 +81,7 @@ export const guideJa: GuideCopy = {
         { title: "「R2 isn’t turned on」と表示される", lines: ["[[R2を有効にする|#turn-on-r2]]を行ってから、もう一度 Connect Cloudflare をクリックしてください。"] },
         {
           title: "違うCloudflareアカウントを接続してしまった",
-          lines: ["Profileで「Disconnect Cloudflare」を押してから、接続し直してください。Authorizeページで「Edit」をクリックすると正しいアカウントを選べます。"],
+          lines: ["サイドバーの下にある自分の名前をクリックし、「Settings」→「Storage」を開いて「Disconnect」を押してから、接続し直してください。Authorizeページで「Edit」をクリックすると正しいアカウントを選べます。"],
         },
         { title: "Connect extensionで拡張機能が見つからない", lines: ["Chromeに追加されているか確認し、ライブラリを再読み込みしてからもう一度お試しください。"] },
         { title: "それでも解決しない場合", lines: ["{email} までご連絡ください。開発者本人が返信します（英語）。"] },

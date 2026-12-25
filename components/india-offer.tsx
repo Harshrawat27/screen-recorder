@@ -66,10 +66,10 @@ export function IndiaOffer() {
         </button>
       )}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
+        <DialogContent className="max-w-md!">
           <DialogHeader>
-            <DialogTitle>Hey India 🇮🇳</DialogTitle>
-            <DialogDescription>
+            <DialogTitle className="text-xl! font-medium!">Hey India 🇮🇳</DialogTitle>
+            <DialogDescription className="text-[15px]! leading-relaxed!">
               Dollar prices hit harder here, so Showthrough is half price for you. Use this code at checkout.
             </DialogDescription>
           </DialogHeader>

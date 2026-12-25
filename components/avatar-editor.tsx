@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { buttonClass } from "@/components/ui";
+import { Face, Row, btn } from "@/components/app/ui";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { AvatarInfo } from "@/lib/avatar";
 
 // Upload and crop a profile photo. The crop happens here in the browser: the photo is drawn
@@ -68,19 +69,22 @@ export function AvatarEditor({
   userId,
   googleImage,
   initial,
+  wait = null,
 }: {
   name: string;
   email: string;
   userId: string;
   googleImage: string | null;
   initial: AvatarInfo;
+  /** Why a photo can't be added yet, if it can't. */
+  wait?: string | null;
 }) {
   const [avatar, setAvatar] = useState(initial);
   const [crop, setCrop] = useState<Crop | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
+  const file = useRef<HTMLInputElement>(null);
   const drag = useRef<{ id: number; x: number; y: number } | null>(null);
 
   // Visiting this page also tells the extension which account it's connected to.
@@ -90,13 +94,13 @@ export function AvatarEditor({
     if (cropUrl) return () => URL.revokeObjectURL(cropUrl);
   }, [cropUrl]);
 
-  const pick = useCallback(async (file: File | undefined) => {
+  const pick = useCallback(async (chosen: File | undefined) => {
     setError(null);
     setSaved(false);
-    if (!file) return;
-    if (file.size > 30 * 1024 * 1024) return setError("That file is over 30 MB. Pick a smaller photo.");
+    if (!chosen) return;
+    if (chosen.size > 30 * 1024 * 1024) return setError("That file is over 30 MB. Pick a smaller photo.");
     try {
-      const { img, url } = await loadImage(file);
+      const { img, url } = await loadImage(chosen);
       setCrop({ img, url, zoom: 1, x: 0, y: 0 });
     } catch (err) {
       setError((err as Error).message);
@@ -138,147 +142,129 @@ export function AvatarEditor({
     }
   }
 
-  const fileInput = (
-    <input
-      ref={input}
-      type="file"
-      accept="image/*"
-      className="sr-only"
-      onChange={(e) => {
-        pick(e.target.files?.[0]);
-        e.target.value = "";
-      }}
-    />
-  );
-
-  if (crop) {
-    const s = coverScale(crop.img, STAGE) * crop.zoom;
-    return (
-      <section className="mt-8 max-w-xl rounded-panel border border-line bg-surface p-6 sm:p-8">
-        <h2 className="text-xl">Position your photo</h2>
-        <p className="mt-1.5 text-muted">Drag to move it. Use the slider to zoom.</p>
-        <div
-          className="relative mx-auto mt-6 cursor-grab touch-none select-none overflow-hidden rounded-card bg-sunken active:cursor-grabbing"
-          style={{ width: STAGE, height: STAGE }}
-          onPointerDown={(e) => {
-            e.currentTarget.setPointerCapture(e.pointerId);
-            drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
-          }}
-          onPointerMove={(e) => {
-            const d = drag.current;
-            if (!d || d.id !== e.pointerId) return;
-            const dx = e.clientX - d.x;
-            const dy = e.clientY - d.y;
-            drag.current = { id: d.id, x: e.clientX, y: e.clientY };
-            setCrop((c) => c && clamp({ ...c, x: c.x + dx, y: c.y + dy }));
-          }}
-          onPointerUp={() => (drag.current = null)}
-          onPointerCancel={() => (drag.current = null)}
-          onWheel={(e) => setCrop((c) => c && clamp({ ...c, zoom: Math.min(4, Math.max(1, c.zoom - e.deltaY * 0.002)) }))}
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={crop.url}
-            alt=""
-            draggable={false}
-            className="pointer-events-none absolute left-1/2 top-1/2 max-w-none"
-            style={{
-              width: crop.img.naturalWidth * s,
-              height: crop.img.naturalHeight * s,
-              transform: `translate(calc(-50% + ${crop.x}px), calc(-50% + ${crop.y}px))`,
-            }}
-          />
-          {/* Darken everything outside the circle the viewers will see. */}
-          <div aria-hidden className="pointer-events-none absolute inset-0 rounded-full" style={{ boxShadow: "0 0 0 999px rgb(0 0 0 / 0.5)" }} />
-          <div aria-hidden className="pointer-events-none absolute inset-0 rounded-full ring-2 ring-white/80" />
-        </div>
-        <label className="mx-auto mt-5 flex max-w-[288px] items-center gap-3 text-sm text-muted">
-          <span>Zoom</span>
-          <input
-            type="range"
-            min={1}
-            max={4}
-            step={0.01}
-            value={crop.zoom}
-            onChange={(e) => setCrop((c) => c && clamp({ ...c, zoom: Number(e.target.value) }))}
-            className="h-1 flex-1 cursor-pointer accent-[var(--color-text)]"
-            aria-label="Zoom"
-          />
-        </label>
-        {error && (
-          <p role="alert" className="mt-4 text-center text-sm text-danger">
-            {error}
-          </p>
-        )}
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <button type="button" className={buttonClass("primary", "md")} onClick={save} disabled={busy}>
-            {busy ? "Saving…" : "Save photo"}
-          </button>
-          <button type="button" className={buttonClass("secondary", "md")} onClick={() => input.current?.click()} disabled={busy}>
-            Choose another
-          </button>
-          <button type="button" className={buttonClass("ghost", "md")} onClick={() => setCrop(null)} disabled={busy}>
-            Cancel
-          </button>
-        </div>
-        {fileInput}
-      </section>
-    );
-  }
-
   const shown = avatar?.url ?? googleImage;
+  const s = crop ? coverScale(crop.img, STAGE) * crop.zoom : 1;
   return (
-    <section
-      className="mt-8 max-w-xl rounded-panel border border-line bg-surface p-6 sm:p-8"
+    <div
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
-        pick(e.dataTransfer.files?.[0]);
+        if (!wait) void pick(e.dataTransfer.files?.[0]);
       }}
     >
-      <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center">
-        {shown ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={shown} alt="Your profile photo" referrerPolicy="no-referrer" className="size-28 shrink-0 rounded-full object-cover" />
-        ) : (
-          <span aria-hidden className="grid size-28 shrink-0 place-items-center rounded-full bg-sunken text-4xl font-bold">
-            {name.trim().charAt(0).toUpperCase() || "?"}
-          </span>
+      <Row
+        left={<Face name={name} image={shown} size="xl" />}
+        title="Photo"
+        note={
+          error && !crop ? (
+            <span role="alert" className="text-danger">
+              {error}
+            </span>
+          ) : saved ? (
+            <span role="status">Saved. The extension uses it from your next recording.</span>
+          ) : (
+            (wait ?? "Shown in the corner when you pick My photo instead of your camera. Kept in your own Cloudflare.")
+          )
+        }
+      >
+        <button type="button" className={btn("secondary")} onClick={() => file.current?.click()} disabled={busy || Boolean(wait)}>
+          {avatar ? "Change photo" : "Add a photo"}
+        </button>
+        {avatar && (
+          <button type="button" className={btn("quiet")} onClick={remove} disabled={busy}>
+            {busy && !crop ? "Removing…" : "Remove"}
+          </button>
         )}
-        <div className="min-w-0 text-center sm:text-left">
-          <h2 className="text-xl">{avatar ? "Your recording photo" : "Add a photo"}</h2>
-          <p className="mt-1.5 text-muted">
-            {avatar
-              ? "When you don't want to show your face, pick My photo from the camera menu in the extension. Viewers see this photo, with a ring that moves when you talk."
-              : "Show a photo in the corner of your recordings instead of your camera. Upload one, then pick My photo from the camera menu in the extension."}
-          </p>
-          <div className="mt-5 flex flex-wrap justify-center gap-2 sm:justify-start">
-            <button type="button" className={buttonClass("primary", "md")} onClick={() => input.current?.click()} disabled={busy}>
-              {avatar ? "Change photo" : "Upload photo"}
-            </button>
-            {avatar && (
-              <button type="button" className={buttonClass("secondary", "md")} onClick={remove} disabled={busy}>
-                {busy ? "Removing…" : "Remove"}
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-      {saved && (
-        <p role="status" className="mt-5 text-sm text-muted">
-          Saved. The extension uses it from your next recording.
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="mt-5 text-sm text-danger">
-          {error}
-        </p>
-      )}
-      <p className="mt-6 border-t border-line pt-5 text-sm text-faint">
-        Your photo is kept in your own Cloudflare, next to your videos. It&rsquo;s cropped to a circle here in your browser, so the
-        original never leaves your computer.
-      </p>
-      {fileInput}
-    </section>
+      </Row>
+
+      <Dialog open={Boolean(crop)} onOpenChange={(open) => !open && !busy && setCrop(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Position your photo</DialogTitle>
+            <DialogDescription>Drag to move it. Use the slider to zoom.</DialogDescription>
+          </DialogHeader>
+          {crop && (
+            <>
+              <div
+                className="relative mx-auto mt-5 cursor-grab touch-none select-none overflow-hidden rounded-card bg-sunken active:cursor-grabbing"
+                style={{ width: STAGE, height: STAGE }}
+                onPointerDown={(e) => {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+                }}
+                onPointerMove={(e) => {
+                  const d = drag.current;
+                  if (!d || d.id !== e.pointerId) return;
+                  const dx = e.clientX - d.x;
+                  const dy = e.clientY - d.y;
+                  drag.current = { id: d.id, x: e.clientX, y: e.clientY };
+                  setCrop((c) => c && clamp({ ...c, x: c.x + dx, y: c.y + dy }));
+                }}
+                onPointerUp={() => (drag.current = null)}
+                onPointerCancel={() => (drag.current = null)}
+                onWheel={(e) => setCrop((c) => c && clamp({ ...c, zoom: Math.min(4, Math.max(1, c.zoom - e.deltaY * 0.002)) }))}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={crop.url}
+                  alt=""
+                  draggable={false}
+                  className="pointer-events-none absolute left-1/2 top-1/2 max-w-none"
+                  style={{
+                    width: crop.img.naturalWidth * s,
+                    height: crop.img.naturalHeight * s,
+                    transform: `translate(calc(-50% + ${crop.x}px), calc(-50% + ${crop.y}px))`,
+                  }}
+                />
+                {/* Darken everything outside the circle the viewers will see. */}
+                <div aria-hidden className="pointer-events-none absolute inset-0 rounded-full" style={{ boxShadow: "0 0 0 999px rgb(0 0 0 / 0.5)" }} />
+                <div aria-hidden className="pointer-events-none absolute inset-0 rounded-full ring-2 ring-white/80" />
+              </div>
+              <label className="mx-auto mt-4 flex max-w-[288px] items-center gap-3 text-small text-muted">
+                Zoom
+                <input
+                  type="range"
+                  min={1}
+                  max={4}
+                  step={0.01}
+                  value={crop.zoom}
+                  onChange={(e) => setCrop((c) => c && clamp({ ...c, zoom: Number(e.target.value) }))}
+                  className="h-1 flex-1 cursor-pointer accent-text"
+                  aria-label="Zoom"
+                />
+              </label>
+              {error && (
+                <p role="alert" className="mt-3 text-center text-small text-danger">
+                  {error}
+                </p>
+              )}
+              <DialogFooter>
+                <button type="button" className={btn("secondary", "md", "sm:mr-auto")} onClick={() => file.current?.click()} disabled={busy}>
+                  Choose another
+                </button>
+                <DialogClose className={btn("quiet")} disabled={busy}>
+                  Cancel
+                </DialogClose>
+                <button type="button" className={btn("primary")} onClick={save} disabled={busy}>
+                  {busy ? "Saving…" : "Save photo"}
+                </button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+      <input
+        ref={file}
+        type="file"
+        accept="image/*"
+        className="sr-only"
+        tabIndex={-1}
+        aria-label="Choose a photo"
+        onChange={(e) => {
+          void pick(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+    </div>
   );
 }

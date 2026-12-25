@@ -1,5 +1,5 @@
-import { LibrarySkeleton } from "@/components/skeletons";
+import { VideoPageSkeleton } from "@/components/skeletons";
 
 export default function Loading() {
-  return <LibrarySkeleton />;
+  return <VideoPageSkeleton page="library" tools />;
 }

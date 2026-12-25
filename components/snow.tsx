@@ -5,10 +5,11 @@ import { usePathname } from "next/navigation";
 
 // Light snow over the whole site for the holidays. Turns itself off after SNOW_UNTIL. It never
 // catches clicks, stops while the tab is hidden, and doesn't run for people who ask for less
-// motion. Not on shared videos and embeds (those are our customers' pages) in the editors, or in the dashboard and onboarding.
+// motion. Only on the website: not on shared videos and embeds (those are our customers' pages), and
+// not in the app (dashboard, editors, sign in, setup).
 
 const SNOW_UNTIL = Date.parse("2027-01-07T00:00:00+05:30");
-const SKIP = [/^\/v\//, /^\/embed\//, /^\/studio/, /^\/editor/, /^\/record/, /^\/dashboard/, /^\/onboarding/];
+const SKIP = [/^\/v\//, /^\/embed\//, /^\/studio/, /^\/editor/, /^\/record/, /^\/dashboard/, /^\/onboarding/, /^\/login/, /^\/join/, /^\/auth/, /^\/extension\/connect/, /^\/mac\/(connect|thanks)/, /^\/appsumo/, /^\/v$/];
 
 type Flake = { x: number; y: number; r: number; speed: number; drift: number; phase: number; alpha: number };
 

@@ -1,76 +1,81 @@
 "use client";
 
-import { resetAnalytics } from "@/components/analytics";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { authClient } from "@/lib/auth-client";
+import { resetAnalytics } from "@/components/analytics";
+import { Icon } from "@/components/app/icon";
+import { Face } from "@/components/app/ui";
+import { setTheme, useTheme } from "@/components/theme-toggle";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
+  DropdownMenuLinkItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { authClient } from "@/lib/auth-client";
 
-// The account menu at the bottom of the dashboard sidebar. More items will go here;
-// for now it holds sign out.
-export function AccountMenu({
-  name,
-  email,
-  avatar,
-  compact = false,
-}: {
-  name: string;
-  email: string;
-  avatar: React.ReactNode;
-  compact?: boolean;
-}) {
+/** Signs out and goes to the website's front page. Shared by the menu below and Settings, Profile. */
+export function useSignOut() {
   const router = useRouter();
-  const [signingOut, setSigningOut] = useState(false);
-
+  const [busy, setBusy] = useState(false);
   async function signOut() {
-    setSigningOut(true);
+    setBusy(true);
     await authClient.signOut();
     resetAnalytics();
     router.push("/");
     router.refresh();
   }
+  return { busy, signOut };
+}
+
+/** You, at the bottom of the sidebar. Pressing your name opens settings, the theme and sign out. */
+export function AccountMenu({ name, email, image }: { name: string; email: string; image?: string | null }) {
+  const router = useRouter();
+  const theme = useTheme();
+  const { busy, signOut } = useSignOut();
+  const other = theme === "dark" ? "light" : "dark";
 
   return (
     <DropdownMenu>
-      {compact ? (
-        <DropdownMenuTrigger aria-label="Account" className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-text/20">
-          {avatar}
-        </DropdownMenuTrigger>
-      ) : (
-        <DropdownMenuTrigger className="flex w-full min-w-0 items-center gap-3 rounded-control px-2 py-2 text-left outline-none transition-colors hover:bg-sunken focus-visible:ring-2 focus-visible:ring-text/20 data-popup-open:bg-sunken">
-          {avatar}
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-semibold">{name}</span>
-            <span className="block truncate text-xs text-muted">{email}</span>
-          </span>
-          <svg viewBox="0 0 16 16" fill="none" aria-hidden className="size-4 shrink-0 text-faint">
-            <path d="M5 6.5L8 3.5l3 3M5 9.5l3 3 3-3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </DropdownMenuTrigger>
-      )}
-      <DropdownMenuContent
-        side={compact ? "bottom" : "top"}
-        align={compact ? "end" : "start"}
-        sideOffset={6}
-        className={compact ? "w-60" : "w-(--anchor-width)"}
+      <DropdownMenuTrigger
+        id="account"
+        className="flex h-11 w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-control px-2 text-left font-medium transition-colors duration-75 hover:bg-sunken/60 data-popup-open:bg-sunken"
       >
-        <DropdownMenuGroup>
-          <DropdownMenuLabel className="truncate">{email}</DropdownMenuLabel>
-        </DropdownMenuGroup>
+        <Face name={name} image={image} />
+        <span className="min-w-0 flex-1 truncate">{name}</span>
+        <Icon name="chevrons-up-down" size={14} className="text-faint" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent side="top" align="start" sideOffset={6} className="w-62">
+        <div className="flex items-center gap-2.5 p-2">
+          <Face name={name} image={image} size="lg" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-semibold">{name}</span>
+            <span className="block truncate text-small text-muted">{email}</span>
+          </span>
+        </div>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={signOut} disabled={signingOut}>
-          <svg viewBox="0 0 16 16" fill="none" aria-hidden>
-            <path d="M6 2.75H4A1.25 1.25 0 0 0 2.75 4v8A1.25 1.25 0 0 0 4 13.25h2M10.5 11l3-3-3-3M13.25 8H6.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          {signingOut ? "Signing out…" : "Sign out"}
+        <DropdownMenuItem onClick={() => router.push("/dashboard/profile")}>
+          <Icon name="settings" />
+          Settings
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setTheme(other)}>
+          <Icon name={other === "dark" ? "moon" : "sun"} />
+          {other === "dark" ? "Dark theme" : "Light theme"}
+        </DropdownMenuItem>
+        <DropdownMenuLinkItem href="/guide" target="_blank">
+          <Icon name="book-open" />
+          Guide
+        </DropdownMenuLinkItem>
+        <DropdownMenuLinkItem href="/support" target="_blank">
+          <Icon name="life-buoy" />
+          Get help
+        </DropdownMenuLinkItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={signOut} disabled={busy}>
+          <Icon name="log-out" />
+          {busy ? "Signing out…" : "Sign out"}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

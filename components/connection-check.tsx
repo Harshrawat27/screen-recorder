@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CheckIcon, buttonClass } from "@/components/ui";
+import { Icon } from "@/components/app/icon";
+import { Badge, Row, Rows, Section, btn } from "@/components/app/ui";
 import { ConnectCloudflareButton } from "@/components/connect-cloudflare";
 
 // Checks the user's own video backend from *this* browser, the same path the
@@ -67,23 +68,10 @@ async function timed(input: string, init?: RequestInit) {
 }
 
 function Dot({ state }: { state: State }) {
-  if (state === "ok")
-    return (
-      <span className="grid size-6 shrink-0 place-items-center rounded-full bg-success text-white">
-        <CheckIcon className="size-3.5" />
-      </span>
-    );
-  if (state === "fail")
-    return (
-      <span className="grid size-6 shrink-0 place-items-center rounded-full bg-danger text-white" aria-hidden>
-        <svg viewBox="0 0 20 20" className="size-3.5" fill="none">
-          <path d="M6 6l8 8M14 6l-8 8" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-        </svg>
-      </span>
-    );
-  if (state === "running")
-    return <span className="size-6 shrink-0 animate-spin rounded-full border-[2.5px] border-line border-t-brand" aria-hidden />;
-  return <span className="size-6 shrink-0 rounded-full border-[2.5px] border-line" aria-hidden />;
+  if (state === "ok") return <Icon name="check" size={18} className="text-success" />;
+  if (state === "fail") return <Icon name="x" size={18} className="text-danger" />;
+  if (state === "running") return <Icon name="loader-circle" size={18} className="animate-spin text-muted" />;
+  return <span aria-hidden className="size-[18px] shrink-0 rounded-full border-[1.5px] border-line-strong" />;
 }
 
 export function ConnectionCheck({
@@ -91,7 +79,15 @@ export function ConnectionCheck({
   uploadKey,
   space,
   mediaBase,
+  row = false,
+  title = "Connection",
+  since,
 }: {
+  /** In Settings: a row that checks when asked. Otherwise it's a section, and checks by itself. */
+  row?: boolean;
+  title?: string;
+  /** When it was connected. */
+  since?: string;
   workerUrl: string;
   uploadKey: string;
   space: string;
@@ -192,10 +188,10 @@ export function ConnectionCheck({
   }, [workerUrl, uploadKey]);
 
   useEffect(() => {
-    if (started.current) return;
+    if (row || started.current) return;
     started.current = true;
     Promise.resolve().then(run);
-  }, [run]);
+  }, [run, row]);
 
   const rows: { key: keyof Steps; title: string }[] = [
     { key: "address", title: "Video address is online" },
@@ -205,8 +201,6 @@ export function ConnectionCheck({
   const allOk = rows.every((r) => steps[r.key].state === "ok");
   const anyFail = rows.some((r) => steps[r.key].state === "fail");
   const needsReconnect = !running && rows.some((r) => steps[r.key].reconnect);
-  const host = workerUrl.replace(/^https?:\/\//, "");
-
   const avg = stress.times.length ? stress.times.reduce((a, b) => a + b, 0) / stress.times.length : 0;
   const slowest = stress.times.length ? Math.max(...stress.times) : 0;
   const failureSummary = Object.entries(
@@ -215,85 +209,87 @@ export function ConnectionCheck({
     .map(([f, n]) => `${f} ×${n}`)
     .join(", ");
 
-  return (
-    <section aria-labelledby="connection" className="mt-12 max-w-3xl rounded-panel border border-line bg-surface p-6 sm:p-8">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2.5">
-            <h2 id="connection" className="text-xl font-bold tracking-tight">
-              Connection
-            </h2>
-            <span
-              className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                running ? "bg-sunken text-muted" : allOk ? "bg-success/15 text-success" : anyFail ? "bg-danger/15 text-danger" : "bg-sunken text-muted"
-              }`}
-            >
-              {running ? "Checking…" : allOk ? "All good" : anyFail ? "Problem found" : "Not checked"}
-            </span>
-          </div>
-          <p className="mt-1 truncate text-sm text-muted">
-            Tested from this browser against <span className="font-mono text-[13px] text-text">{host}</span>
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {needsReconnect && <ConnectCloudflareButton label="Connect again" />}
-          <button type="button" onClick={run} disabled={running || stress.state === "running"} className={buttonClass("secondary", "sm")}>
-            {running ? "Checking…" : "Check again"}
-          </button>
-        </div>
-      </div>
+  const checked = Boolean(checkedAt) || running;
 
-      <ol className="mt-6 space-y-4">
-        {rows.map(({ key, title }) => (
-          <li key={key} className="flex gap-3">
-            <Dot state={steps[key].state} />
-            <div className="min-w-0">
-              <p className={`font-semibold ${steps[key].state === "waiting" ? "text-faint" : ""}`}>{title}</p>
-              {steps[key].detail && <p className="mt-0.5 text-sm text-muted">{steps[key].detail}</p>}
-            </div>
-          </li>
-        ))}
-      </ol>
-
-      <div className="mt-6 border-t border-line pt-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+  const steppers = checked && (row ? running || anyFail : true) && (
+    <ol className={row ? "border-0! space-y-2.5 pb-3.5" : "space-y-3 border-t border-line pt-4"}>
+      {rows.map(({ key, title }) => (
+        <li key={key} className="flex gap-2.5">
+          <Dot state={steps[key].state} />
           <div className="min-w-0">
-            <p className="font-semibold">Recording test</p>
-            <p className="mt-0.5 text-sm text-muted">Uploads {STRESS_CHUNKS} chunks one after another, like 30 seconds of recording.</p>
+            <p className={`font-medium ${steps[key].state === "waiting" ? "text-faint" : ""}`}>{title}</p>
+            {steps[key].detail && <p className="text-pretty text-small text-muted">{steps[key].detail}</p>}
           </div>
-          <button type="button" onClick={runStress} disabled={running || stress.state === "running"} className={buttonClass("secondary", "sm")}>
-            {stress.state === "running" ? `Uploading ${stress.done}/${stress.total}…` : stress.state === "done" ? "Run again" : "Run test"}
-          </button>
+        </li>
+      ))}
+    </ol>
+  );
+  const actions = (
+    <>
+      {!running && allOk && <Badge tone="ok">{row ? "Works" : "All good"}</Badge>}
+      {needsReconnect && <ConnectCloudflareButton label="Connect again" />}
+      <button type="button" onClick={run} disabled={running || stress.state === "running"} className={btn("secondary")}>
+        {running ? "Checking…" : row && !checkedAt ? "Check it" : "Check again"}
+      </button>
+    </>
+  );
+  const test = (
+    <>
+      <Row title="Recording test" note={`Uploads ${STRESS_CHUNKS} pieces one after another, like 30 seconds of recording.`}>
+        <button type="button" onClick={runStress} disabled={running || stress.state === "running"} className={btn("secondary")}>
+          {stress.state === "running" ? `Uploading ${stress.done} of ${stress.total}…` : stress.state === "done" ? "Run again" : "Run the test"}
+        </button>
+      </Row>
+      {stress.state !== "idle" && (
+        <div className="border-0! pb-3.5">
+          <div className="flex gap-1" aria-hidden>
+            {Array.from({ length: stress.total }, (_, i) => (
+              <span key={i} className={`h-1 flex-1 rounded-full ${i >= stress.results.length ? "bg-sunken" : stress.results[i] ? "bg-text" : "bg-danger"}`} />
+            ))}
+          </div>
+          {stress.state === "done" && (
+            <p role="status" className={`mt-3 text-small ${stress.failures.length ? "text-danger" : "text-muted"}`}>
+              {stress.times.length} of {stress.total} uploaded
+              {stress.times.length > 0 && `, average ${ms(avg)}, slowest ${ms(slowest)}`}.
+              {stress.failures.length > 0
+                ? ` ${stress.failures.length} failed (${failureSummary}). Failed pieces make the extension pause and catch up later.`
+                : slowest < 2000
+                  ? " Every piece finished faster than the recorder makes them, so links stay live."
+                  : " Some pieces took longer than 2 seconds, so uploads will fall behind on long recordings."}
+            </p>
+          )}
         </div>
-
-        {stress.state !== "idle" && (
-          <div className="mt-4">
-            <div className="flex gap-1" aria-hidden>
-              {Array.from({ length: stress.total }, (_, i) => (
-                <span
-                  key={i}
-                  className={`h-2 flex-1 rounded-full ${i >= stress.results.length ? "bg-sunken" : stress.results[i] ? "bg-success" : "bg-danger"}`}
-                />
-              ))}
-            </div>
-            {stress.state === "done" && (
-              <p className={`mt-3 text-sm ${stress.failures.length ? "text-danger" : "text-muted"}`}>
-                {stress.times.length} of {stress.total} uploaded
-                {stress.times.length > 0 && `, average ${ms(avg)}, slowest ${ms(slowest)}`}.
-                {stress.failures.length > 0
-                  ? ` ${stress.failures.length} failed (${failureSummary}). Failed chunks are what make the extension pause and catch up later.`
-                  : slowest < 2000
-                    ? " Every chunk finished faster than the recorder makes them, so links stay live."
-                    : " Some chunks took longer than 2 seconds, so uploads will fall behind on long recordings."}
-              </p>
-            )}
-          </div>
-        )}
-      </div>
-
-      {checkedAt && !running && (
-        <p className="mt-5 text-xs text-faint">Last checked {new Date(checkedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. Test files are deleted afterwards.</p>
       )}
-    </section>
+    </>
+  );
+
+  if (row) {
+    return (
+      <>
+        <Row
+          title={title}
+          note={
+            checkedAt && !running
+              ? `${since ? `Connected ${since}. ` : ""}Checked just now, ${allOk ? "everything works" : "and something is wrong"}.`
+              : since && `Connected ${since}.`
+          }
+        >
+          {actions}
+        </Row>
+        {steppers}
+        {test}
+      </>
+    );
+  }
+  return (
+    <Section title={title}>
+      <Rows card>
+        <Row title="Your Cloudflare" note="Tested from this browser.">
+          {actions}
+        </Row>
+        <div className="border-0! pb-4">{steppers}</div>
+        {test}
+      </Rows>
+    </Section>
   );
 }

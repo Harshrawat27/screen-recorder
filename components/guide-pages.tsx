@@ -195,7 +195,7 @@ export const guideContent: Record<string, React.ReactNode> = {
       <Lead>You&rsquo;re all set. Let&rsquo;s record.</Lead>
       <Do>
         <li>
-          Click <b>New video</b> in your library, or the Showthrough icon in Chrome&rsquo;s toolbar.
+          Click <b>Record</b> in your library, or the Showthrough icon in Chrome&rsquo;s toolbar.
         </li>
         <li>
           Pick your camera and mic, then <b>Start recording</b>.
@@ -237,7 +237,7 @@ export const guideContent: Record<string, React.ReactNode> = {
       </Note>
       <Note title="Connected the wrong Cloudflare account">
         <p>
-          Go to Profile, press Disconnect Cloudflare, and connect again. On the Authorize page, click Edit to pick the right account.
+          Click your name at the bottom of the sidebar, open Settings, then Storage. Press Disconnect, and connect again. On the Authorize page, click Edit to pick the right account.
         </p>
       </Note>
       <Note title="Connect extension can't find the extension">

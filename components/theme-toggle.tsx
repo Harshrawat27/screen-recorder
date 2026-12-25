@@ -12,20 +12,27 @@ function subscribe(onChange: () => void) {
 
 const read = (): Theme => (document.documentElement.dataset.theme === "dark" ? "dark" : "light");
 
-export function ThemeToggle() {
-  const theme = useSyncExternalStore(subscribe, read, () => "light" as Theme);
-  const next: Theme = theme === "dark" ? "light" : "dark";
+/** The theme showing now. */
+export const useTheme = () => useSyncExternalStore(subscribe, read, () => "light" as Theme);
 
-  function toggle() {
-    document.documentElement.dataset.theme = next;
-    try {
-      localStorage.setItem("theme", next);
-    } catch {
-      // Storage blocked: the cookie below still remembers it.
-    }
-    // Also a cookie, read by the script in app/root-shell.tsx if localStorage isn't available.
-    document.cookie = `theme=${next}; path=/; max-age=31536000; samesite=lax`;
+/** Switches the theme and remembers it. "system" forgets the choice and follows the computer again. */
+export function setTheme(next: Theme | "system") {
+  const system = next === "system";
+  document.documentElement.dataset.theme = system ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : next;
+  try {
+    if (system) localStorage.removeItem("theme");
+    else localStorage.setItem("theme", next);
+  } catch {
+    // Storage blocked: the cookie below still remembers it.
   }
+  // Also a cookie, read by the script in app/root-shell.tsx if localStorage isn't available.
+  document.cookie = `theme=${system ? "" : next}; path=/; max-age=${system ? 0 : 31536000}; samesite=lax`;
+}
+
+export function ThemeToggle() {
+  const theme = useTheme();
+  const next: Theme = theme === "dark" ? "light" : "dark";
+  const toggle = () => setTheme(next);
 
   return (
     <button

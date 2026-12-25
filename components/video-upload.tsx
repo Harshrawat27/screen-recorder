@@ -9,9 +9,11 @@ import {
   useRef,
   useState,
 } from "react";
+import { Icon } from "@/components/app/icon";
+import { Meter, btn, iconBtn } from "@/components/app/ui";
 import { openUpgrade } from "@/components/upgrade";
 
-// The dashboard side of uploading a video file (paid plan): the Upload button, dropping a file
+// The dashboard side of uploading a video file (paid plan): the Add menu, dropping a file
 // anywhere on the dashboard, and the progress card. The converting and uploading itself is in
 // lib/upload-video.ts.
 //
@@ -304,66 +306,37 @@ export function VideoUploads({
         }}
       />
       {dragging && (
-        <div className="pointer-events-none fixed inset-0 z-[200] grid place-items-center bg-canvas/80 p-6 backdrop-blur-sm">
-          <div className="rounded-panel border-2 border-dashed border-line-strong bg-surface px-10 py-12 text-center shadow-pop">
-            <UploadIcon className="mx-auto size-8" />
-            <p className="mt-3 text-lg font-semibold">
-              {locked
-                ? "Uploading videos comes with the paid plan"
-                : "Drop to upload"}
-            </p>
-            <p className="mt-1 text-sm text-muted">
-              MP4, MOV or WebM. It goes straight to your own Cloudflare.
-            </p>
+        <div className="pointer-events-none fixed inset-0 z-[200] grid place-items-center bg-canvas/80 p-6">
+          <div className="flex w-full max-w-[440px] flex-col items-center rounded-card border-[1.5px] border-dashed border-text bg-surface px-5 py-12 text-center">
+            <Icon name="upload" size={22} className="text-muted" />
+            <p className="mt-3 font-medium">{locked ? "Uploading videos comes with a paid plan" : "Drop to upload"}</p>
+            <p className="text-small text-muted">MP4, MOV or WebM. It goes straight to your own Cloudflare.</p>
           </div>
         </div>
       )}
       {job && (
-        <div
-          role="status"
-          className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-sm rounded-card border border-line bg-surface p-4 text-sm shadow-pop sm:left-auto sm:right-5 sm:bottom-5"
-        >
-          <div className="flex items-start justify-between gap-3">
-            <p className="min-w-0">
+        <div role="status" className="fixed inset-x-3 bottom-20 z-30 mx-auto max-w-[360px] rounded-card bg-surface p-4 shadow-pop sm:left-auto sm:right-5 lg:bottom-5">
+          <div className="flex items-start gap-3">
+            <p className="min-w-0 flex-1">
               <span className="block font-semibold">{heading}</span>
-              {!summary && (
-                <span className={`block text-muted ${job.error ? "" : "truncate"}`}>
-                  {job.error ?? job.name}
-                </span>
-              )}
-              {job.waiting > 0 && (
-                <span className="block text-muted">
-                  {job.waiting} more waiting
-                </span>
-              )}
+              {!summary && <span className={`block text-small ${job.error ? "text-danger" : "truncate text-muted"}`}>{job.error ?? job.name}</span>}
+              {job.waiting > 0 && <span className="block text-small text-muted">{job.waiting} more waiting</span>}
             </p>
             {busy ? (
-              <button
-                type="button"
-                onClick={() => abort.current?.abort()}
-                className="shrink-0 text-muted hover:text-text"
-              >
+              <button type="button" onClick={() => abort.current?.abort()} className={btn("quiet", "sm", "-mr-1.5 -mt-1")}>
                 Cancel
               </button>
             ) : (
-              <button
-                type="button"
-                onClick={() => setJob(null)}
-                className="shrink-0 text-muted hover:text-text"
-              >
-                Close
+              <button type="button" onClick={() => setJob(null)} aria-label="Close" className={iconBtn("sm", "-mr-1.5 -mt-1")}>
+                <Icon name="x" />
               </button>
             )}
           </div>
           {busy && (
-            <div className="mt-3 h-1.5 rounded-full bg-sunken">
-              <div
-                className={`h-full rounded-full bg-text transition-[width] ${(job.phase === "preparing" || job.phase === "fetching") && job.progress === 0 ? "animate-pulse" : ""}`}
-                style={{
-                  width: `${Math.max(3, Math.round(job.progress * 100))}%`,
-                }}
-              />
-            </div>
+            <>
+              <Meter calm value={Math.max(3, job.progress * 100)} label={heading} className={`mt-3 ${(job.phase === "preparing" || job.phase === "fetching") && job.progress === 0 ? "animate-pulse" : ""}`} />
+              <p className="mt-2 text-small text-muted">You can keep working. Leave this tab open.</p>
+            </>
           )}
           {summary && summary.failed.length > 0 && (
             <>
@@ -371,33 +344,22 @@ export function VideoUploads({
                 {summary.failed.map((f, i) => (
                   <li key={i}>
                     <span className="block truncate font-medium">{sourceName(f.source)}</span>
-                    <span className="block text-muted">{f.error}</span>
+                    <span className="block text-small text-muted">{f.error}</span>
                   </li>
                 ))}
               </ul>
-              <button
-                type="button"
-                onClick={() => retry(summary.failed)}
-                className="btn-primary mt-3 inline-flex h-9 items-center rounded-control bg-text px-3.5 text-sm font-semibold text-canvas"
-              >
+              <button type="button" onClick={() => retry(summary.failed)} className={btn("primary", "sm", "mt-3")}>
                 Try again
               </button>
             </>
           )}
           {job.phase === "done" && job.link && !summary && (
             <div className="mt-3 flex gap-2">
-              <button
-                type="button"
-                onClick={() => copy(job.link!)}
-                className="btn-primary inline-flex h-9 items-center rounded-control bg-text px-3.5 text-sm font-semibold text-canvas"
-              >
+              <button type="button" onClick={() => copy(job.link!)} className={btn("primary", "sm")}>
+                <Icon name={copied ? "check" : "link"} size={14} />
                 {copied ? "Copied" : "Copy link"}
               </button>
-              <a
-                href={job.link}
-                target="_blank"
-                className="inline-flex h-9 items-center rounded-control border border-line px-3.5 text-sm font-semibold hover:bg-sunken"
-              >
+              <a href={job.link} target="_blank" className={btn("secondary", "sm")}>
                 Open
               </a>
             </div>
@@ -408,35 +370,4 @@ export function VideoUploads({
   );
 }
 
-function UploadIcon({ className = "size-4" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 20 20" fill="none" className={className} aria-hidden>
-      <path
-        d="M10 13V3.5M6 7l4-4 4 4M3.5 13v2a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5v-2"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
 export const useVideoUploads = () => useContext(UploadContext);
-
-/** "Upload" next to "New video" in the library header. Nothing outside the dashboard. */
-export function UploadButton({ className }: { className?: string }) {
-  const ctx = useContext(UploadContext);
-  if (!ctx) return null;
-  return (
-    <button
-      type="button"
-      onClick={ctx.pick}
-      className={className}
-      title="Upload a video file (MP4, MOV, WebM)"
-    >
-      <UploadIcon />
-      Upload
-    </button>
-  );
-}

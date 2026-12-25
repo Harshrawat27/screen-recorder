@@ -47,7 +47,7 @@ export default function BrandPage() {
           <LogoMark className="size-14" />
           <div>
             <h1 className="text-4xl font-bold tracking-[-0.03em]">Showthrough brand</h1>
-            <p className="mt-1 text-muted">Tokens and components for the site, the share page and the dashboard. Switch themes with the toggle above.</p>
+            <p className="mt-1 text-muted">Tokens and components for the website. The app (dashboard, share pages, editors, sign in) has its own, in BRAND.md. Switch themes with the toggle above.</p>
           </div>
         </div>
 

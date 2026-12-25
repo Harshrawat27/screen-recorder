@@ -3,7 +3,8 @@
 import { Popover } from '@base-ui/react/popover';
 import Link from 'next/link';
 import { useState, useSyncExternalStore } from 'react';
-import { Avatar } from '@/components/dashboard-ui';
+import { Icon } from '@/components/app/icon';
+import { Face, Light, iconBtn, tab as tabClass } from '@/components/app/ui';
 import { openUpgrade } from '@/components/upgrade';
 
 // The bell in the dashboard's top bar: new comments and reactions on your videos. They're kept
@@ -63,25 +64,6 @@ function ago(ms: number) {
 }
 
 const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
-
-const BellIcon = ({ className = '' }: { className?: string }) => (
-  <svg viewBox='0 0 24 24' fill='none' aria-hidden className={className}>
-    <path
-      d='M6 9.5a6 6 0 0 1 12 0c0 4.2 1.4 5.9 2.2 6.6.3.3.1.9-.4.9H4.2c-.5 0-.7-.6-.4-.9C4.6 15.4 6 13.7 6 9.5z'
-      stroke='currentColor'
-      strokeWidth='1.7'
-      strokeLinejoin='round'
-    />
-    <path d='M10 20.2a2.2 2.2 0 0 0 4 0' stroke='currentColor' strokeWidth='1.7' strokeLinecap='round' />
-  </svg>
-);
-
-const EyeIcon = ({ className = '' }: { className?: string }) => (
-  <svg viewBox='0 0 24 24' fill='none' aria-hidden className={className}>
-    <path d='M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z' stroke='currentColor' strokeWidth='1.8' strokeLinejoin='round' />
-    <circle cx='12' cy='12' r='3' stroke='currentColor' strokeWidth='1.8' />
-  </svg>
-);
 
 function emptyText(data: Data | null) {
   if (!data) return 'Loading…';
@@ -237,7 +219,7 @@ const store = (() => {
   };
 })();
 
-export function NotificationBell() {
+export function NotificationBell({ phone = false }: { phone?: boolean }) {
   const data = useSyncExternalStore(store.subscribe, store.get, () => null);
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<Tab>('all');
@@ -264,23 +246,19 @@ export function NotificationBell() {
     <Popover.Root open={open} onOpenChange={onOpenChange}>
       <Popover.Trigger
         aria-label={unread ? `Notifications, ${unread} new` : 'Notifications'}
-        className='relative grid size-10 cursor-pointer place-items-center rounded-full text-text outline-none transition-colors hover:bg-sunken focus-visible:ring-2 focus-visible:ring-text data-[popup-open]:bg-sunken'
+        className={iconBtn(phone ? 'lg' : 'md')}
       >
-        <BellIcon className='size-5' />
-        {unread > 0 && (
-          <span className='absolute right-1 top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[#f35733] px-1 text-[11px] font-bold leading-none text-white ring-2 ring-canvas'>
-            {unread > 9 ? '9+' : unread}
-          </span>
-        )}
+        <Icon name='bell' size={phone ? 20 : 18} />
+        {unread > 0 && <span className={`absolute size-2 rounded-full bg-signal ring-2 ${phone ? 'right-2.5 top-2.5 ring-canvas' : 'right-2 top-2 ring-ground'}`} />}
       </Popover.Trigger>
       <Popover.Portal>
         {/* The bell sits in a bar that stays at the top while the page scrolls, so the panel is placed
             relative to the window ("fixed"): it doesn't have to be moved on every scroll, which made it shake. */}
-        <Popover.Positioner side='bottom' align='end' sideOffset={8} positionMethod='fixed' className='z-[200]'>
-          <Popover.Popup className='w-[min(380px,calc(100vw-24px))] origin-[var(--transform-origin)] overflow-hidden rounded-[20px] border border-line bg-surface shadow-[0_24px_60px_-20px_rgb(0_0_0/0.35)] outline-none transition duration-150 data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0'>
+        <Popover.Positioner side='bottom' align={phone ? 'end' : 'start'} sideOffset={6} positionMethod='fixed' className='z-[200]'>
+          <Popover.Popup className='w-[min(420px,calc(100vw-24px))] origin-[var(--transform-origin)] overflow-hidden rounded-card bg-surface shadow-pop outline-none transition duration-150 data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0'>
             <div className='border-b border-line px-4 pt-3'>
-              <Popover.Title className='text-[15px] font-semibold'>Notifications</Popover.Title>
-              <div role='tablist' aria-label='Show' className='-mb-px mt-2 grid grid-cols-4'>
+              <Popover.Title className='text-heading'>Notifications</Popover.Title>
+              <div role='tablist' aria-label='Show' className='mt-3 flex gap-5'>
                 {TABS.map((t) => (
                   <button
                     key={t.key}
@@ -288,37 +266,35 @@ export function NotificationBell() {
                     role='tab'
                     aria-selected={tab === t.key}
                     onClick={() => setTab(t.key)}
-                    className={`relative flex cursor-pointer items-center justify-center gap-1.5 border-b-2 px-1 pb-2.5 pt-1.5 text-[13px] font-semibold transition-colors ${
-                      tab === t.key ? 'border-text text-text' : 'border-transparent text-muted hover:text-text'
-                    }`}
+                    className={`flex items-center gap-2 ${tabClass(tab === t.key)}`}
                   >
                     {t.label}
-                    {tab !== t.key && unseen(t.key) && t.key !== 'all' && <span aria-label='new' className='size-1.5 rounded-full bg-[#f35733]' />}
+                    {tab !== t.key && unseen(t.key) && t.key !== 'all' && <span aria-label='new' className='size-1.5 rounded-full bg-signal' />}
                   </button>
                 ))}
               </div>
             </div>
             {items.length === 0 ? (
-              <p className='px-5 py-10 text-center text-sm leading-relaxed text-muted'>
+              <p className='mx-auto max-w-[320px] text-pretty px-5 py-12 text-center text-muted'>
                 {all.length === 0 || tab === 'all' ? emptyText(data) : EMPTY[tab]}
               </p>
             ) : (
-              <ul className='max-h-[min(460px,70dvh)] overflow-y-auto overscroll-contain py-1.5'>
+              <ul className='max-h-[min(460px,70dvh)] overflow-y-auto overscroll-contain p-1'>
                 {items.map((n) => (
                   <li key={n.id}>
                     <Link
                       href={n.href}
                       onClick={() => setOpen(false)}
-                      className='flex gap-3 px-4 py-3 transition-colors hover:bg-sunken'
+                      className='flex gap-3 rounded-control px-3 py-2.5 hover:bg-sunken'
                     >
                       {n.kind === 'first_view' ? (
-                        <span aria-hidden className='grid size-8 shrink-0 place-items-center rounded-full bg-sunken text-text'>
-                          <EyeIcon className='size-4' />
+                        <span aria-hidden className='grid size-9 shrink-0 place-items-center rounded-full bg-sunken text-text'>
+                          <Icon name='eye' size={17} />
                         </span>
                       ) : (
-                        <Avatar name={n.actor.name} image={n.actor.image} size='sm' />
+                        <Face name={n.actor.name} image={n.actor.image} size='lg' />
                       )}
-                      <div className='min-w-0 flex-1 text-sm leading-snug'>
+                      <div className='min-w-0 flex-1'>
                         {n.kind === 'first_view' ? (
                           <p>
                             <span className='font-semibold'>{n.videoTitle || 'Your video'}</span> got its first view
@@ -331,14 +307,14 @@ export function NotificationBell() {
                           </p>
                         )}
                         {(n.kind === 'comment' || n.kind === 'reply') && n.body && (
-                          <p className='mt-1 line-clamp-2 text-muted'>“{n.body}”</p>
+                          <p className='mt-0.5 line-clamp-2 text-muted'>“{n.body}”</p>
                         )}
-                        <p className='mt-1 text-xs text-faint'>
+                        <p className='mt-0.5 text-small text-faint'>
                           {ago(n.createdAt)}
-                          {n.atSec !== null && <> · at {clock(n.atSec)}</>}
+                          {n.atSec !== null && <>, at {clock(n.atSec)}</>}
                         </p>
                       </div>
-                      {!n.read && <span aria-label='New' className='mt-1.5 size-2 shrink-0 rounded-full bg-[#f35733]' />}
+                      {!n.read && <span role='img' aria-label='New'><Light className='mx-1 mt-1.5' /></span>}
                     </Link>
                   </li>
                 ))}

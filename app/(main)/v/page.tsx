@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Logo } from "@/components/header";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { Player } from "@/components/player";
 
 export const metadata: Metadata = {
@@ -12,12 +11,11 @@ export const metadata: Metadata = {
 // server, so we serve the same empty page for every video and never learn which one.
 export default function VideoPage() {
   return (
-    <div className="min-h-screen">
-      <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5 sm:px-8">
+    <div data-ui="app" className="min-h-dvh">
+      <header className="flex h-14 items-center border-b border-line px-4 sm:px-5">
         <Logo />
-        <ThemeToggle />
       </header>
-      <main className="mx-auto max-w-6xl px-5 pb-16 sm:px-8">
+      <main className="mx-auto max-w-5xl px-4 pb-12 sm:pt-6 lg:px-8">
         <Player />
       </main>
     </div>

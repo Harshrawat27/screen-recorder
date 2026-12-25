@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { OAUTH_STORAGE_KEY, startCloudflareConnect } from "@/components/connect-cloudflare";
-import { buttonClass } from "@/components/ui";
+import { FocusHead } from "@/components/app/focus";
+import { Icon } from "@/components/app/icon";
+import { Badge, btn } from "@/components/app/ui";
 import { cloudflareRedirectUri } from "@/lib/config";
 
 // Cloudflare sends people back here after "Allow" with ?code=…&state=… (or ?error=…).
@@ -14,7 +16,7 @@ type State =
   | { kind: "denied" }
   | { kind: "failed"; message: string; detail?: string };
 
-const STEPS = ["Checking your Cloudflare account", "Creating private storage for your videos", "Setting up your video backend", "Turning on your video address"];
+const STEPS = ["Checking your Cloudflare account", "Creating private storage for your videos", "Setting up your library", "Turning on your video address"];
 
 export function CallbackStatus() {
   const router = useRouter();
@@ -68,30 +70,17 @@ export function CallbackStatus() {
     const done = state.kind === "done";
     return (
       <div role="status">
-        <h1 className="text-[28px] font-bold tracking-[-0.02em]">{done ? "You’re all set" : "Setting up your Cloudflare"}</h1>
-        <p className="mt-2 text-muted">
-          {done
-            ? `Connected${state.kind === "done" && state.accountName ? ` to ${state.accountName}` : ""}. Taking you to your dashboard…`
-            : "This takes about 30 seconds. Keep this page open."}
-        </p>
-        <ol className="mt-8 space-y-4">
+        <FocusHead title={done ? "Cloudflare is connected" : "Setting up your Cloudflare"}>
+          {done ? `${state.accountName ? `Saving to ${state.accountName}. ` : ""}Taking you to the next step…` : "This takes about 30 seconds. Keep this page open."}
+        </FocusHead>
+        <ol className="mt-7 divide-y divide-line rounded-card border border-line">
           {STEPS.map((label, i) => {
             const complete = done || i < step;
             const active = !done && i === step;
             return (
-              <li key={label} className={`flex items-center gap-3 ${complete || active ? "text-text" : "text-faint"}`}>
-                <span
-                  className={`grid size-6 shrink-0 place-items-center rounded-full ${complete ? "bg-success text-white" : active ? "bg-brand-soft" : "bg-sunken"}`}
-                >
-                  {complete ? (
-                    <svg viewBox="0 0 20 20" fill="none" className="size-3.5" aria-hidden>
-                      <path d="M5 10.5l3.2 3.2L15 7" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  ) : active ? (
-                    <span className="rec-dot size-2 rounded-full bg-brand" />
-                  ) : null}
-                </span>
-                {label}
+              <li key={label} className={`flex min-h-12 items-center gap-3 px-4 py-2.5 ${complete || active ? "" : "text-faint"}`}>
+                <span className="min-w-0 flex-1">{label}</span>
+                {complete ? <Badge tone="ok">Done</Badge> : active ? <Icon name="loader-circle" className="animate-spin text-muted" /> : null}
               </li>
             );
           })}
@@ -103,16 +92,15 @@ export function CallbackStatus() {
   const failed = state.kind === "failed" ? state : null;
   return (
     <div role="alert">
-      <h1 className="text-[28px] font-bold tracking-[-0.02em]">{failed ? "Setup didn’t finish" : "Cloudflare wasn’t connected"}</h1>
-      <p className="mt-2 leading-relaxed text-muted">
+      <FocusHead icon="triangle-alert" title={failed ? "Setup didn’t finish" : "Cloudflare wasn’t connected"}>
         {failed ? failed.message : "You chose not to allow access. Your videos need somewhere to live, so connect Cloudflare to continue."}
-      </p>
-      {failed?.detail && <p className="mt-3 rounded-control bg-sunken px-3 py-2 text-xs text-faint">Details: {failed.detail}</p>}
-      <div className="mt-8 flex flex-wrap gap-3">
-        <button type="button" onClick={() => startCloudflareConnect()} className={buttonClass("primary", "md")}>
+      </FocusHead>
+      {failed?.detail && <p className="mt-3 break-words rounded-control bg-ground px-3 py-2 text-small text-muted">{failed.detail}</p>}
+      <div className="mt-7 flex flex-col gap-2">
+        <button type="button" onClick={() => startCloudflareConnect()} className={btn("primary", "lg", "w-full")}>
           Connect again
         </button>
-        <Link href="/onboarding" className={buttonClass("secondary", "md")}>
+        <Link href="/onboarding" className={btn("quiet", "lg", "w-full")}>
           Back to setup
         </Link>
       </div>

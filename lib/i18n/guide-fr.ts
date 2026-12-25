@@ -69,7 +69,7 @@ export const guideFr: GuideCopy = {
       title: "Enregistrer votre première vidéo",
       lead: "Tout est prêt. On enregistre.",
       actions: [
-        "Cliquez sur **New video** dans votre bibliothèque, ou sur l’icône Showthrough dans la barre de Chrome.",
+        "Cliquez sur **Record** dans votre bibliothèque, ou sur l’icône Showthrough dans la barre de Chrome.",
         "Choisissez votre caméra et votre micro, puis **Start recording**.",
         "Appuyez sur Stop quand vous avez fini. Le lien est copié pour vous.",
       ],
@@ -81,7 +81,7 @@ export const guideFr: GuideCopy = {
         { title: "« R2 isn’t turned on »", lines: ["Suivez l’étape [[Activer R2|#turn-on-r2]], puis cliquez de nouveau sur Connect Cloudflare."] },
         {
           title: "Mauvais compte Cloudflare connecté",
-          lines: ["Allez dans Profile, cliquez sur Disconnect Cloudflare, puis reconnectez-vous. Sur la page Authorize, cliquez sur Edit pour choisir le bon compte."],
+          lines: ["Cliquez sur votre nom en bas de la barre latérale, ouvrez Settings, puis Storage. Cliquez sur Disconnect, puis reconnectez-vous. Sur la page Authorize, cliquez sur Edit pour choisir le bon compte."],
         },
         { title: "Connect extension ne trouve pas l’extension", lines: ["Vérifiez qu’elle est bien ajoutée à Chrome, puis rechargez votre bibliothèque et réessayez."] },
         { title: "Toujours bloqué ?", lines: ["Écrivez à {email}. Je réponds moi-même (en anglais)."] },

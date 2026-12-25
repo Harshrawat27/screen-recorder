@@ -1,6 +1,8 @@
 "use client";
 
 import { wholeFileFetch } from "@/lib/whole-file-fetch";
+import { Icon } from "@/components/app/icon";
+import { Meter, btn, iconBtn } from "@/components/app/ui";
 import { createContext, useCallback, useContext, useRef, useState } from "react";
 
 // Download a recording as one MP4 file. Recordings are stored as streaming chunks (HLS), so the
@@ -87,32 +89,23 @@ export function VideoDownloads({ children }: { children: React.ReactNode }) {
     <DownloadContext.Provider value={start}>
       {children}
       {job && (
-        <div
-          role="status"
-          className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-sm rounded-card border border-line bg-surface p-4 text-sm shadow-pop sm:left-auto sm:right-5 sm:bottom-5"
-        >
+        <div role="status" className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-sm rounded-card bg-surface p-4 text-text shadow-pop sm:left-auto sm:right-5 sm:bottom-5">
           <div className="flex items-start justify-between gap-3">
             <p className="min-w-0">
-              <span className="block font-semibold">
-                {job.error ? "Download failed" : job.done ? "Downloaded" : "Preparing your MP4…"}
-              </span>
-              <span className="block truncate text-muted">{job.error ?? job.title}</span>
+              <span className="block font-semibold">{job.error ? "Download failed" : job.done ? "Downloaded" : "Getting your MP4 ready"}</span>
+              <span className="block truncate text-small text-muted">{job.error ?? job.title}</span>
             </p>
             {!job.done && !job.error ? (
-              <button type="button" onClick={() => cancelRef.current?.()} className="shrink-0 text-muted hover:text-text">
+              <button type="button" onClick={() => cancelRef.current?.()} className={btn("quiet", "sm", "-mr-1.5 -mt-1")}>
                 Cancel
               </button>
             ) : (
-              <button type="button" onClick={() => setJob(null)} className="shrink-0 text-muted hover:text-text">
-                Close
+              <button type="button" onClick={() => setJob(null)} aria-label="Close" className={iconBtn("sm", "-mr-1.5 -mt-1")}>
+                <Icon name="x" />
               </button>
             )}
           </div>
-          {!job.error && (
-            <div className="mt-3 h-1.5 rounded-full bg-sunken">
-              <div className="h-full rounded-full bg-text transition-[width]" style={{ width: `${Math.round(job.progress * 100)}%` }} />
-            </div>
-          )}
+          {!job.error && <Meter value={job.progress * 100} label="Download" calm className="mt-3" />}
         </div>
       )}
     </DownloadContext.Provider>

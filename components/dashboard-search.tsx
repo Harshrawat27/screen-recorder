@@ -2,12 +2,15 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { dashboardPages } from "@/components/dashboard-nav";
+import { Icon } from "@/components/app/icon";
+import { PLACES } from "@/components/app/nav";
+import { Kbd, iconBtn } from "@/components/app/ui";
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { VideoThumb } from "@/components/video-thumb";
 import type { SearchResults, SearchVideo } from "@/lib/search";
+import { SETTINGS } from "@/lib/settings-pages";
 
-// The dashboard's search: a small button in the top bar (or ⌘K / Ctrl+K) opens a command
+// The dashboard's search: a button in the sidebar (or ⌘K / Ctrl+K) opens a command
 // palette. Typing is debounced, older requests are cancelled, and answers are remembered
 // for the session, so going back to an earlier query is instant.
 
@@ -22,13 +25,6 @@ function duration(sec: number | null) {
 function date(ms: number | null) {
   return ms ? new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
 }
-
-const SearchIcon = ({ className = "size-4" }: { className?: string }) => (
-  <svg viewBox="0 0 20 20" fill="none" aria-hidden className={className}>
-    <circle cx="9" cy="9" r="5.5" stroke="currentColor" strokeWidth="1.7" />
-    <path d="M13.2 13.2L17 17" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-  </svg>
-);
 
 function useSearch(query: string, enabled: boolean) {
   const cache = useRef(new Map<string, SearchResults>());
@@ -80,10 +76,23 @@ function useSearch(query: string, enabled: boolean) {
   return { results, loading, failed };
 }
 
-export function DashboardSearch({ compact = false }: { compact?: boolean }) {
+// Where search can take you besides videos and folders. A few words people look for that aren't a
+// page's name lead to the page they're on.
+const WORDS: Record<string, string> = {
+  "/dashboard/profile": "photo email theme sign out settings",
+  "/dashboard/general": "organization name logo settings",
+  "/dashboard/team-members": "invite people remove settings",
+  "/dashboard/share-pages": "domain badge recorded with settings",
+  "/dashboard/usage": "cloudflare connection usage disconnect cost settings",
+  "/dashboard/billing": "plan receipt upgrade settings",
+  "/dashboard/mac": "chrome extension mac license key download settings",
+};
+
+export function DashboardSearch({ compact = false, member = false }: { compact?: boolean; member?: boolean }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [mac, setMac] = useState(true);
+  const trigger = useRef<HTMLButtonElement>(null);
   const router = useRouter();
   const { results, loading, failed } = useSearch(query, open);
 
@@ -91,7 +100,8 @@ export function DashboardSearch({ compact = false }: { compact?: boolean }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the platform is only known in the browser
     setMac(/Mac|iPhone|iPad/.test(navigator.platform));
     const onKey = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey)) {
+      // Two of these are on the page (sidebar and phone bar); only the one showing answers.
+      if (event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey) && trigger.current?.offsetParent) {
         event.preventDefault();
         setOpen((value) => !value);
       }
@@ -101,11 +111,13 @@ export function DashboardSearch({ compact = false }: { compact?: boolean }) {
   }, []);
 
   const q = query.trim().toLowerCase();
-  const pages = dashboardPages.filter((page) => !q || page.label.toLowerCase().includes(q));
+  const finds = (href: string, label: string) => !q || label.toLowerCase().includes(q) || (q.length > 2 && (WORDS[href] ?? "").includes(q));
+  const pages = PLACES.filter((page) => finds(page.href, page.label));
+  const settings = q ? SETTINGS.filter((page) => !(member && page.adminOnly) && finds(page.href, page.label)) : [];
   const videos = results?.videos ?? [];
   const folders = q ? (results?.folders ?? []) : [];
   // Keep the highlight on the best match as results arrive, not on whatever was first before.
-  const first = videos[0] ? `video-${videos[0].id}` : folders[0] ? `folder-${folders[0].id}` : pages[0] ? `page-${pages[0].href}` : "";
+  const first = videos[0] ? `video-${videos[0].id}` : folders[0] ? `folder-${folders[0].id}` : (pages[0] ?? settings[0]) ? `page-${(pages[0] ?? settings[0]).href}` : "";
   const [selected, setSelected] = useState("");
   const [shownFirst, setShownFirst] = useState("");
   if (first !== shownFirst) {
@@ -123,23 +135,19 @@ export function DashboardSearch({ compact = false }: { compact?: boolean }) {
   return (
     <>
       {compact ? (
-        <button
-          type="button"
-          aria-label="Search"
-          onClick={() => setOpen(true)}
-          className="grid size-9 place-items-center rounded-full text-muted transition-colors hover:bg-sunken hover:text-text"
-        >
-          <SearchIcon className="size-[18px]" />
+        <button ref={trigger} type="button" aria-label="Search" onClick={() => setOpen(true)} className={iconBtn("lg")}>
+          <Icon name="search" size={20} />
         </button>
       ) : (
         <button
+          ref={trigger}
           type="button"
           onClick={() => setOpen(true)}
-          className="flex h-9 w-full max-w-[380px] items-center gap-2.5 rounded-full border border-line bg-surface pl-3.5 pr-2 text-sm text-faint transition-colors hover:border-line-strong hover:text-muted"
+          className="flex h-8 w-full cursor-pointer items-center gap-2 rounded-control border border-line-strong bg-canvas pl-2.5 pr-2 text-faint transition-colors duration-75 hover:border-control"
         >
-          <SearchIcon />
-          <span className="flex-1 text-left">Search videos</span>
-          <kbd className="rounded-md border border-line bg-sunken px-1.5 py-0.5 font-sans text-[11px] text-muted">{mac ? "⌘K" : "Ctrl K"}</kbd>
+          <Icon name="search" />
+          <span className="flex-1 text-left">Search</span>
+          <Kbd>{mac ? "⌘K" : "Ctrl K"}</Kbd>
         </button>
       )}
 
@@ -160,13 +168,13 @@ export function DashboardSearch({ compact = false }: { compact?: boolean }) {
               <CommandGroup heading={q ? "Videos" : "Recent videos"}>
                 {videos.map((video) => (
                   <CommandItem key={video.id} value={`video-${video.id}`} onSelect={() => openVideo(video)}>
-                    <span className="relative aspect-video w-16 shrink-0 overflow-hidden rounded-md bg-text/90">
+                    <span className="relative aspect-video w-16 shrink-0 overflow-hidden rounded-[6px] bg-stage">
                       <VideoThumb src={video.thumb} />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">{video.title}</span>
-                      <span className="tabular block text-xs text-muted">
-                        {[date(video.createdAt), duration(video.durationSec)].filter(Boolean).join(" · ")}
+                      <span className="block truncate font-semibold">{video.title}</span>
+                      <span className="tabular block text-small text-muted">
+                        {[date(video.createdAt), duration(video.durationSec)].filter(Boolean).join(", ")}
                       </span>
                     </span>
                   </CommandItem>
@@ -178,18 +186,9 @@ export function DashboardSearch({ compact = false }: { compact?: boolean }) {
               <CommandGroup heading="Folders">
                 {folders.map((folder) => (
                   <CommandItem key={folder.id} value={`folder-${folder.id}`} onSelect={() => go(() => router.push(folder.href))}>
-                    <span className="grid size-7 place-items-center text-muted">
-                      <svg viewBox="0 0 20 20" fill="none" aria-hidden className="size-[18px]">
-                        <path
-                          d="M2.8 6.2c0-1 .8-1.7 1.7-1.7h3.2l1.6 1.8h6.2c1 0 1.7.8 1.7 1.7v6.6c0 1-.8 1.7-1.7 1.7H4.5c-1 0-1.7-.8-1.7-1.7z"
-                          stroke="currentColor"
-                          strokeWidth="1.6"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
-                    </span>
+                    <Icon name="folder" className="mx-6 text-muted" />
                     <span className="min-w-0 flex-1 truncate">{folder.name}</span>
-                    <span className="tabular text-xs text-muted">
+                    <span className="tabular text-small text-muted">
                       {folder.videos} video{folder.videos === 1 ? "" : "s"}
                     </span>
                   </CommandItem>
@@ -197,23 +196,29 @@ export function DashboardSearch({ compact = false }: { compact?: boolean }) {
               </CommandGroup>
             )}
 
-            {pages.length > 0 && (
-              <CommandGroup heading="Go to">
-                {pages.map((page) => (
-                  <CommandItem key={page.href} value={`page-${page.href}`} onSelect={() => go(() => router.push(page.href))}>
-                    <span className="grid size-7 place-items-center text-muted">{page.icon}</span>
-                    {page.label}
-                  </CommandItem>
-                ))}
-              </CommandGroup>
+            {[
+              { heading: "Go to", list: pages },
+              { heading: "Settings", list: settings },
+            ].map(
+              ({ heading, list }) =>
+                list.length > 0 && (
+                  <CommandGroup key={heading} heading={heading}>
+                    {list.map((page) => (
+                      <CommandItem key={page.href} value={`page-${page.href}`} onSelect={() => go(() => router.push(page.href))}>
+                        <Icon name={page.icon} className="mx-6 text-muted" />
+                        {page.label}
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
+                ),
             )}
 
-            {videos.length === 0 && folders.length === 0 && pages.length === 0 && (
+            {videos.length === 0 && folders.length === 0 && pages.length === 0 && settings.length === 0 && (
               <CommandEmpty>
                 {loading ? "Searching…" : failed ? "Search isn’t available right now. Try again in a moment." : `Nothing matches “${query.trim()}”.`}
               </CommandEmpty>
             )}
-            {loading && (videos.length > 0 || folders.length > 0 || pages.length > 0) && <p className="px-2.5 pb-1 pt-2 text-xs text-faint">Searching…</p>}
+            {loading && (videos.length > 0 || folders.length > 0 || pages.length > 0) && <p className="px-2 pb-1 pt-2 text-small text-faint">Searching…</p>}
           </CommandList>
         </Command>
       </CommandDialog>

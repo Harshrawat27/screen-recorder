@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { FocusHead, FocusPage, Problem } from "@/components/app/focus";
+import { Notice, btn, input } from "@/components/app/ui";
 import { EmailSignIn, GoogleSignInButton, OrDivider } from "@/components/auth-buttons";
-import { Logo } from "@/components/header";
-import { ThemeToggle } from "@/components/theme-toggle";
-import { buttonClass } from "@/components/ui";
 import { getAccess } from "@/lib/billing";
 import { getSession } from "@/lib/session";
 import { emailConfigured } from "@/lib/email";
+import { site } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Redeem your AppSumo purchase", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -35,75 +36,49 @@ export default async function AppsumoPage({ searchParams }: PageProps<"/appsumo"
   const next = license ? "/api/appsumo/link" : `/appsumo${code ? `?code=${encodeURIComponent(code)}` : ""}`;
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-5 sm:px-8">
-        <Logo />
-        <ThemeToggle />
-      </header>
-      <main className="flex flex-1 items-center justify-center px-5 pb-24">
-        <div className="w-full max-w-[440px] rounded-panel border border-line bg-surface p-8 shadow-pop sm:p-10">
-          <h1 className="text-[28px] font-bold tracking-[-0.02em]">{license ? "Activate your AppSumo license" : "Redeem your AppSumo purchase"}</h1>
-
-          {!session ? (
-            <>
-              <p className="mt-2 text-muted">
-                {license
-                  ? "Your lifetime license is tied to your Showthrough account. Sign in, and it's activated right away."
-                  : "Your lifetime license is tied to your Showthrough account. Sign in with Google first, then paste your license key or code."}
-              </p>
-              <div className="mt-8">
-                <GoogleSignInButton callbackURL={next} />
-                {emailConfigured() && (
-                  <>
-                    <OrDivider />
-                    <EmailSignIn callbackURL={next} />
-                  </>
-                )}
+    <FocusPage right={session && <span className="truncate text-small text-muted">{session.user.email}</span>}>
+      <FocusHead title={license ? "Activate your AppSumo license" : "Redeem your AppSumo purchase"}>
+        Your lifetime license is tied to your Showthrough account.
+        {!session && (license ? " Sign in, and it’s activated right away." : " Sign in, then paste your license key or code.")}
+      </FocusHead>
+      <div className="mt-7">
+        {!session ? (
+          <>
+            <GoogleSignInButton callbackURL={next} />
+            {emailConfigured() && (
+              <>
+                <OrDivider />
+                <EmailSignIn callbackURL={next} />
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            {access?.paid && (
+              <div className="mb-5">
+                <Notice icon="check" action={<Link href="/dashboard" className={btn("secondary", "sm")}>Open library</Link>}>
+                  This account already has a lifetime license.
+                </Notice>
               </div>
-            </>
-          ) : (
-            <>
-              <p className="mt-2 text-muted">
-                Signed in as {session.user.email}. Paste the license key or code from your AppSumo account to unlock Showthrough for life,
-                with every future update.
-              </p>
-              {access?.paid && (
-                <p className="mt-6 rounded-control bg-sunken px-4 py-3 text-sm">
-                  This account already has a lifetime license.{" "}
-                  <a href="/dashboard" className="font-semibold underline underline-offset-2">
-                    Go to your dashboard
-                  </a>
-                </p>
-              )}
+            )}
+            <form action="/api/appsumo/redeem" method="post">
+              <label className="mb-1.5 block font-medium" htmlFor="code">
+                License key or code
+              </label>
+              <input id="code" name="code" required defaultValue={code} autoComplete="off" spellCheck={false} aria-invalid={error ? true : undefined} className={input("h-11! px-3.5! font-mono")} />
               {error && (
-                <p role="alert" className="mt-6 rounded-control bg-brand-soft px-4 py-3 text-sm text-brand-ink">
-                  {error}
-                </p>
+                <div className="mt-2">
+                  <Problem>{error}</Problem>
+                </div>
               )}
-              <form action="/api/appsumo/redeem" method="post" className="mt-8 space-y-4">
-                <label className="block text-sm font-semibold" htmlFor="code">
-                  License key or code
-                </label>
-                <input
-                  id="code"
-                  name="code"
-                  required
-                  defaultValue={code}
-                  autoComplete="off"
-                  spellCheck={false}
-                  className="h-11 w-full rounded-control border border-line bg-canvas px-4 font-mono text-sm outline-none focus:border-line-strong"
-                />
-                <button type="submit" className={buttonClass("primary", "md", "w-full")}>
-                  Redeem
-                </button>
-              </form>
-              <p className="mt-6 text-xs leading-relaxed text-faint">
-                Next you&rsquo;ll connect your Cloudflare account. It&rsquo;s a simple click on your side, and we handle the rest.
-              </p>
-            </>
-          )}
-        </div>
-      </main>
-    </div>
+              <button type="submit" className={btn("primary", "lg", "mt-4 w-full")}>
+                Redeem
+              </button>
+            </form>
+            <p className="mt-4 text-small text-muted">Still stuck? Write to {site.contactEmail}.</p>
+          </>
+        )}
+      </div>
+    </FocusPage>
   );
 }

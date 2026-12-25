@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { SiteFooter } from "@/components/home-sections";
+import { FocusHead, FocusPage } from "@/components/app/focus";
+import { Icon } from "@/components/app/icon";
+import { btn } from "@/components/app/ui";
 import { LicenseKey } from "@/components/license-key";
-import { SiteNav } from "@/components/site-nav";
-import { buttonClass } from "@/components/ui";
 import { macPurchase } from "@/lib/billing";
 import { MAC_DOWNLOAD_URL } from "@/lib/pricing";
 import { site } from "@/lib/site";
@@ -13,18 +13,6 @@ import { site } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Thanks for buying Showthrough for Mac", robots: { index: false } };
 export const dynamic = "force-dynamic";
-
-function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
-  return (
-    <li className="flex gap-4 py-6">
-      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-text text-sm font-semibold text-canvas">{n}</span>
-      <div className="min-w-0 flex-1">
-        <p className="text-[17px] font-semibold">{title}</p>
-        <div className="mt-2 text-[15px] leading-relaxed text-muted">{children}</div>
-      </div>
-    </li>
-  );
-}
 
 export default async function MacThanksPage({ searchParams }: PageProps<"/mac/thanks">) {
   const params = await searchParams;
@@ -41,74 +29,62 @@ export default async function MacThanksPage({ searchParams }: PageProps<"/mac/th
   }
   const paid = Boolean(purchase?.paid);
 
+  if (!paid) {
+    return (
+      <FocusPage foot={false}>
+        <FocusHead icon="circle-alert" title={purchase ? "The payment didn’t go through" : failed ? "We couldn’t load your purchase" : "Nothing to show here"}>
+          {purchase
+            ? "You haven’t been charged. You can try again."
+            : failed
+              ? "If you paid, your license key is in the email from Dodo Payments. Refresh this page to try again."
+              : "This page shows your license key after you buy the Mac app."}
+        </FocusHead>
+        <div className="mt-7 flex flex-col gap-2">
+          <Link href="/mac" className={btn("primary", "lg", "w-full")}>
+            Back to the Mac app
+          </Link>
+          <a href={`mailto:${site.contactEmail}`} className={btn("quiet", "lg", "w-full")}>
+            Write to us
+          </a>
+        </div>
+      </FocusPage>
+    );
+  }
+
+  const number = "grid size-7 shrink-0 place-items-center rounded-full bg-sunken text-xs font-semibold";
   return (
-    <>
-      <div className="sky">
-        <SiteNav />
-      </div>
-      <main className="mx-auto max-w-2xl px-5 pb-28 pt-14 sm:px-8 sm:pt-20">
-        {paid ? (
-          <>
-            <h1 className="text-[44px] leading-[1.02] sm:text-[60px]" style={{ letterSpacing: "-0.03em" }}>
-              Thank you. It&rsquo;s yours.
-            </h1>
-            <p className="mt-5 text-lg text-muted">
-              Your license key{purchase?.email ? <> was also emailed to {purchase.email}</> : <> was also emailed to you</>}. Keep it somewhere safe.
-            </p>
-            <ol className="mt-8 divide-y divide-line border-y border-line">
-              <Step n={1} title="Your license key">
-                {purchase?.key ? (
-                  <LicenseKey value={purchase.key} />
-                ) : (
-                  <p>It&rsquo;s being made and will be in your inbox in a minute. Refresh this page to see it here.</p>
-                )}
-              </Step>
-              <Step n={2} title="Download the app">
-                {MAC_DOWNLOAD_URL ? (
-                  <a href={MAC_DOWNLOAD_URL} className={buttonClass("primary", "md")}>
-                    Download for Mac
-                  </a>
-                ) : (
-                  <p>The download opens at launch. We&rsquo;ll email you the link the moment it&rsquo;s out.</p>
-                )}
-                <p className="mt-2 text-sm">macOS 14 or later.</p>
-              </Step>
-              <Step n={3} title="Open it and paste your key">
-                <p>Showthrough lives in your menu bar. Paste the key when it asks, and you&rsquo;re ready to record.</p>
-              </Step>
-            </ol>
-            <p className="mt-8 text-sm text-muted">
-              Something not right?{" "}
-              <a href={`mailto:${site.contactEmail}`} className="font-medium text-text underline underline-offset-2">
-                Email {site.contactEmail}
-              </a>
-              .
-            </p>
-          </>
-        ) : (
-          <>
-            <h1 className="text-[40px] leading-[1.04] sm:text-[52px]" style={{ letterSpacing: "-0.03em" }}>
-              {purchase ? "The payment didn\u2019t go through." : failed ? "We couldn\u2019t load your purchase." : "Nothing to show here."}
-            </h1>
-            <p className="mt-5 text-lg text-muted">
-              {purchase
-                ? "You haven\u2019t been charged. You can try again."
-                : failed
-                  ? "If you paid, your license key is in the email from Dodo Payments. Refresh this page to try again."
-                  : "This page shows your license key after you buy the Mac app."}
-            </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/mac" className={buttonClass("primary", "lg")}>
-                Back to the Mac app
-              </Link>
-              <a href={`mailto:${site.contactEmail}`} className={buttonClass("secondary", "lg")}>
-                Email us
-              </a>
-            </div>
-          </>
-        )}
-      </main>
-      <SiteFooter />
-    </>
+    <FocusPage foot={false}>
+      <FocusHead title="Thanks for buying Showthrough for Mac">Two steps and you&rsquo;re recording. The key was also emailed to {purchase?.email ?? "you"}.</FocusHead>
+      <ol className="mt-7 divide-y divide-line rounded-card border border-line">
+        <li className="flex items-center gap-3 px-4 py-3.5">
+          <span className={number}>1</span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-medium">Download the app</span>
+            <span className="block text-small text-muted">{MAC_DOWNLOAD_URL ? "macOS 14 or later" : "It opens at launch. We’ll email you the link."}</span>
+          </span>
+          {MAC_DOWNLOAD_URL && (
+            <a href={MAC_DOWNLOAD_URL} className={btn("primary")}>
+              <Icon name="download" />
+              Download
+            </a>
+          )}
+        </li>
+        <li className="flex gap-3 px-4 py-3.5">
+          <span className={number}>2</span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-medium">Open it and paste your key</span>
+            <span className="mt-2 block">
+              {purchase?.key ? <LicenseKey value={purchase.key} /> : <span className="text-small text-muted">It&rsquo;s being made. Refresh this page in a minute to see it here.</span>}
+            </span>
+          </span>
+        </li>
+      </ol>
+      <p className="mt-4 text-small text-muted">
+        Something not right?{" "}
+        <a href={`mailto:${site.contactEmail}`} className="font-medium text-text underline decoration-line-strong underline-offset-4 hover:decoration-current">
+          Write to {site.contactEmail}
+        </a>
+      </p>
+    </FocusPage>
   );
 }

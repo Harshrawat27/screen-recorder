@@ -5,9 +5,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { EmailSignIn, GoogleSignInButton, OrDivider } from "@/components/auth-buttons";
 import { Logo } from "@/components/header";
 import { Player } from "@/components/player";
-import { ThemeToggle } from "@/components/theme-toggle";
-import { buttonClass } from "@/components/ui";
-import { CtaButtons, CtaOwnerTools, useCta } from "@/components/video-cta";
+import { Icon } from "@/components/app/icon";
+import { type Mark, clock } from "@/components/app/player-controls";
+import { Face, btn, checkbox, iconBtn, tab as tabClass } from "@/components/app/ui";
+import { setTheme, useTheme } from "@/components/theme-toggle";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { CtaButtons, OwnerTools, useCta } from "@/components/video-cta";
+import { VideoVisibility } from "@/components/video-visibility";
 import { VideoDownloads } from "@/components/video-download";
 import { site } from "@/lib/site";
 import {
@@ -21,10 +25,9 @@ import "./video-social.css";
 import { openUpgrade } from "@/components/upgrade";
 import { AiProblem, AiSummary, AiWorking, Transcript, useTranscript, useVideoAi } from "@/components/video-ai";
 
-// The share page. A top bar with the title, stats and every tool (Copy link, the owner's
-// buttons, download and sharing, Watch later); the video with its call-to-action buttons and
-// reactions under it; comments in a panel on the right. The panel's frame is drawn straight
-// away with placeholder rows, so the video never jumps when comments arrive.
+// The share page. A top bar with what you can do; the video, and under it its title, reactions and
+// buttons; comments in a panel on the right. The panel is there from the first paint with
+// placeholder rows, so the video never jumps when comments arrive.
 // Anyone can type a comment or tap a reaction; if they aren't signed in, a sign-in dialog
 // opens and what they did is posted as soon as they're back.
 
@@ -65,14 +68,6 @@ type Pending =
 
 const REFRESH_MS = 20_000;
 
-const clock = (sec: number) => {
-  const s = Math.max(0, Math.floor(sec));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const rest = String(s % 60).padStart(2, "0");
-  return h ? `${h}:${String(m).padStart(2, "0")}:${rest}` : `${m}:${rest}`;
-};
-
 function recordedAgo(ms: number) {
   const minutes = Math.round((Date.now() - ms) / 60000);
   if (minutes < 1) return "just now";
@@ -85,11 +80,11 @@ function recordedAgo(ms: number) {
 function ago(ms: number) {
   const minutes = Math.round((Date.now() - ms) / 60000);
   if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 60) return `${minutes} min`;
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return `${hours} h`;
   const days = Math.round(hours / 24);
-  if (days < 30) return `${days}d ago`;
+  if (days < 30) return `${days} d`;
   return new Date(ms).toLocaleDateString(undefined, {
     day: "numeric",
     month: "short",
@@ -99,28 +94,6 @@ function ago(ms: number) {
 const plural = (n: number, word: string) =>
   `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
 
-function Face({ name, image, small = false }: { name: string; image: string | null; small?: boolean }) {
-  if (image) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={image}
-        alt=""
-        referrerPolicy="no-referrer"
-        className={`${small ? "size-6" : "size-8"} shrink-0 rounded-full object-cover`}
-      />
-    );
-  }
-  return (
-    <span
-      aria-hidden
-      className={`grid ${small ? "size-6 text-[11px]" : "size-8 text-[13px]"} shrink-0 place-items-center rounded-full bg-sunken font-bold`}
-    >
-      {name.trim().charAt(0).toUpperCase() || "?"}
-    </span>
-  );
-}
-
 /** A comment's text. A reply that starts with "@Name" shows the name highlighted. */
 function CommentBody({ text, names }: { text: string; names: string[] }) {
   const name = text.startsWith("@")
@@ -129,7 +102,7 @@ function CommentBody({ text, names }: { text: string; names: string[] }) {
   if (!name) return <>{text}</>;
   return (
     <>
-      <span className="font-semibold text-brand-ink">@{name}</span>
+      <span className="font-semibold">@{name}</span>
       {text.slice(name.length + 1)}
     </>
   );
@@ -190,6 +163,7 @@ export function VideoSocial({
 }) {
   const api = `/api/v/${space}/${id}/social`;
   const cta = useCta(space, id);
+  const theme = useTheme();
   const [meta, setMeta] = useState({ title: initialTitle, createdAt: initialCreatedAt });
   const [copied, setCopied] = useState(false);
   // Just recorded: captions and the summary may still be on their way.
@@ -275,6 +249,8 @@ export function VideoSocial({
   }
   const [draft, setDraft] = useState("");
   const [draftAt, setDraftAt] = useState<number | null>(null);
+  // They unticked the time: the comment is about the whole video.
+  const [general, setGeneral] = useState(false);
   // The video's listeners outlive renders, so they read the draft from here.
   const draftRef = useRef("");
   useEffect(() => {
@@ -499,7 +475,7 @@ export function VideoSocial({
       (document.activeElement as HTMLElement | null)?.blur();
       return openUpgrade("comments");
     }
-    if (draftAt !== null || draft) return;
+    if (draftAt !== null || draft || general) return;
     const video = videoRef.current;
     if (video && !video.paused) video.pause();
     setDraftAt(now());
@@ -528,6 +504,7 @@ export function VideoSocial({
       if (await send(action)) {
         setDraft("");
         setDraftAt(null);
+        setGeneral(false);
       }
     } catch (err) {
       setError((err as Error).message);
@@ -619,141 +596,147 @@ export function VideoSocial({
       .filter((m) => m.atSec !== null)
       .map((m) => ({ kind: "moment" as const, at: m.atSec as number, item: m })),
   ].sort((a, b) => a.at - b.at);
-  const statsLine = (
-    <p className="flex min-h-5 flex-wrap items-center gap-x-2 text-sm text-muted">
-      {/* Worked out on the server too, where the clock, time zone and date format differ:
-          let the browser's version win instead of failing the whole page's hydration. */}
-      {meta.createdAt && (
-        <span suppressHydrationWarning>
-          {image ? "Captured" : "Recorded"} {recordedAgo(meta.createdAt)}
-        </span>
-      )}
-      {commentsOn &&
-        (enabled ? (
-          <>
-            {meta.createdAt && <span aria-hidden>·</span>}
-            <span>{plural(enabled.views, "view")}</span>
-            <span aria-hidden>·</span>
-            <span>{plural(enabled.comments.length, "comment")}</span>
-          </>
-        ) : social === null ? (
-          <span aria-hidden className="animate-pulse bg-sunken h-3.5 w-28 rounded" />
-        ) : null)}
-    </p>
-  );
+  const count = enabled ? enabled.comments.length : null;
+  // The moments people commented on, as faces above the video's track.
+  const marks: Mark[] = comments.filter((c) => c.atSec !== null).map((c) => ({ id: c.id, at: c.atSec as number, name: c.name, image: c.image }));
 
-  const watchLater = later?.enabled && (
-    <button
-      type="button"
-      onClick={toggleLater}
-      aria-pressed={later.saved}
-      className={buttonClass("secondary", "sm", later.saved ? "border-text bg-sunken" : "")}
-    >
-      <svg viewBox="0 0 24 24" fill={later.saved ? "currentColor" : "none"} aria-hidden className="size-4">
-        <path
-          d="M7 4h10a1.2 1.2 0 0 1 1.2 1.2V20L12 16l-6.2 4V5.2A1.2 1.2 0 0 1 7 4z"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinejoin="round"
-        />
-      </svg>
-      {later.saved ? "Saved for later" : image ? "Save for later" : "Watch later"}
-    </button>
-  );
-
+  const laterLabel = later?.saved ? "Saved for later" : "Save for later";
   const topBar = (
-    <header className="shrink-0 border-b border-line">
-      <div className="px-5 py-4 sm:px-8">
-        <div className="flex items-center gap-4">
-          <Logo />
-          <span aria-hidden className="hidden h-6 w-px bg-line sm:block" />
-          <div className="hidden min-w-0 flex-1 sm:block">
-            {owner && meta.title ? (
-              <EditableTitle id={id} title={meta.title} onSaved={(title) => setMeta((m) => ({ ...m, title }))} className="text-xl font-semibold tracking-[-0.01em]" />
-            ) : (
-              <h1 className="truncate text-xl font-semibold tracking-[-0.01em]">
-                {meta.title || <span aria-hidden className="animate-pulse bg-sunken inline-block h-5 w-56 rounded align-middle" />}
-              </h1>
-            )}
-          </div>
-          <div className="ml-auto flex shrink-0 items-center gap-2">
-            <ThemeToggle />
-            <button type="button" onClick={copyLink} className={buttonClass("primary", "sm")}>
-              {copied ? "Link copied" : "Copy link"}
-            </button>
-          </div>
-        </div>
-        {/* On phones the title gets its own line. */}
-        {meta.title && (
-          <div className="mt-3 sm:hidden">
-            {owner ? (
-              <EditableTitle id={id} title={meta.title} onSaved={(title) => setMeta((m) => ({ ...m, title }))} className="text-lg font-semibold leading-snug" />
-            ) : (
-              <h1 className="text-lg font-semibold leading-snug">{meta.title}</h1>
-            )}
-          </div>
-        )}
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 sm:mt-3">
-          {statsLine}
-          <div className="flex flex-wrap items-center gap-2">
-            <CtaOwnerTools cta={cta} space={space} id={id} image={image} downloadLocked={downloadLocked} editLocked={editLocked} title={meta.title} fresh={fresh} />
-            {watchLater}
-          </div>
-        </div>
-      </div>
+    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line px-4 sm:px-5">
+      {owner ? (
+        <Link href="/dashboard" aria-label="Back to the library" title="Back to the library" className={iconBtn("md", "-ml-2")}>
+          <Icon name="arrow-left" size={18} />
+        </Link>
+      ) : (
+        <Logo />
+      )}
+      {owner && <VideoVisibility space={space} id={id} />}
+      <span className="flex-1" />
+      {!owner && later?.enabled && (
+        <button type="button" onClick={toggleLater} aria-pressed={later.saved} aria-label={laterLabel} title={laterLabel} className={btn("quiet", "md", "max-sm:w-9 max-sm:px-0!")}>
+          <Icon name="bookmark" className={later.saved ? "fill-current" : ""} />
+          <span className="hidden sm:inline">{laterLabel}</span>
+        </button>
+      )}
+      <button type="button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Light colors" : "Dark colors"} title={theme === "dark" ? "Light colors" : "Dark colors"} className={iconBtn()}>
+        <Icon name={theme === "dark" ? "sun" : "moon"} size={18} />
+      </button>
+      {owner && (
+        <OwnerTools
+          space={space}
+          id={id}
+          src={src}
+          title={meta.title}
+          ready={!finishing}
+          image={image}
+          downloadLocked={downloadLocked}
+          editLocked={editLocked}
+          fresh={fresh}
+          later={later?.enabled ? { saved: later.saved, toggle: toggleLater } : null}
+        />
+      )}
+      <button type="button" onClick={copyLink} className={btn(owner ? "primary" : "secondary")}>
+        <Icon name={copied ? "check" : "link"} />
+        {copied ? "Link copied" : "Copy link"}
+      </button>
+      {!owner && social && !social.me && (
+        <button type="button" onClick={() => setSignInOpen(true)} className={btn("quiet", "md", "max-sm:hidden!")}>
+          Sign in
+        </button>
+      )}
     </header>
   );
 
-  const reactionBar = commentsOn ? (
-    <div className="mt-4 flex justify-center">
-      <div className="flex flex-wrap items-center justify-center gap-1.5 rounded-full border border-line bg-surface p-1.5" aria-label="Reactions">
-        {enabled
-          ? enabled.reactions.map((r) => (
-              <button
-                key={r.emoji}
-                type="button"
-                onClick={() => tapReaction(r.emoji)}
-                aria-label={`React with ${r.emoji}`}
-                className={`relative inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-[15px] transition-colors ${
-                  r.mine ? "bg-sunken ring-1 ring-text" : "hover:bg-sunken"
-                }`}
-              >
-                <span className="text-lg leading-none">{r.emoji}</span>
-                {r.count > 0 && <span className="tabular text-sm font-semibold text-muted">{r.count}</span>}
-                {burst?.emoji === r.emoji && (
-                  <span key={burst.key} aria-hidden className="reaction-burst pointer-events-none absolute -top-2 left-1/2 text-xl">
-                    {r.emoji}
-                  </span>
-                )}
-              </button>
-            ))
-          : Array.from({ length: 6 }, (_, i) => <span key={i} aria-hidden className="animate-pulse bg-sunken size-10 rounded-full" />)}
-      </div>
+  // The ones people used, filled up to three; the rest are one press away.
+  const reactions = enabled?.reactions ?? [];
+  const used = reactions.filter((r) => r.count > 0);
+  const chips = reactions.filter((r) => r.count > 0 || reactions.filter((x) => x.count === 0).indexOf(r) < 3 - used.length);
+  const reactionBar = commentsOn && (enabled || social === null) && (
+    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Reactions">
+      {enabled
+        ? chips.map((r) => (
+            <button
+              key={r.emoji}
+              type="button"
+              onClick={() => tapReaction(r.emoji)}
+              aria-pressed={r.mine}
+              aria-label={r.count ? `${r.emoji}, ${r.count}` : r.emoji}
+              className={`relative inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-control border px-2.5 font-medium transition-colors duration-75 hover:bg-sunken ${r.mine ? "border-text bg-sunken" : "border-line-strong bg-surface"}`}
+            >
+              <span className="text-base leading-none">{r.emoji}</span>
+              {r.count > 0 && <span className="tabular">{r.count}</span>}
+              {burst?.emoji === r.emoji && (
+                <span key={burst.key} aria-hidden className="reaction-burst pointer-events-none absolute -top-2 left-1/2 text-xl">
+                  {r.emoji}
+                </span>
+              )}
+            </button>
+          ))
+        : [0, 1, 2].map((i) => <span key={i} aria-hidden className="h-9 w-14 animate-pulse rounded-control bg-sunken" />)}
+      {enabled && chips.length < reactions.length && (
+        <DropdownMenu>
+          <DropdownMenuTrigger aria-label="More reactions" title="More reactions" className={iconBtn()}>
+            <Icon name="smile-plus" size={18} />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" sideOffset={6} className="flex min-w-0! gap-0.5">
+            {reactions
+              .filter((r) => !chips.includes(r))
+              .map((r) => (
+                <DropdownMenuItem key={r.emoji} onClick={() => tapReaction(r.emoji)} aria-label={r.emoji} className="grid size-10 place-items-center p-0! text-xl">
+                  {r.emoji}
+                </DropdownMenuItem>
+              ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
     </div>
-  ) : null;
+  );
 
   const below = (
-        <>
-          <CtaButtons cta={cta} />
-          {reactionBar}
-          {description && <p className="mt-6 max-w-[75ch] whitespace-pre-line break-words text-[15px] leading-relaxed text-muted">{description}</p>}
-          {ai?.status === "working" && owner && <AiWorking ai={ai} />}
-          {aiDone && <AiSummary ai={aiDone} onSeek={seek} />}
-          {(ai?.status === "failed" || ai?.status === "quota") && owner && <AiProblem ai={ai} />}
-          {badge && (
-          <p className="mt-6 text-sm text-muted">
-            {image ? "Captured with" : "Recorded with"}{" "}
-            <Link href="/" className="font-semibold text-text underline decoration-line-strong underline-offset-4 hover:decoration-brand">
-              {site.name}
-            </Link>
-            . Stored in the sender&rsquo;s own cloud.
-          </p>
+    <>
+      <div className="mt-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-3 sm:mt-[18px]">
+        <div className="min-w-0 flex-1 basis-[300px]">
+          {meta.title ? (
+            owner ? (
+              <EditableTitle id={id} title={meta.title} onSaved={(title) => setMeta((m) => ({ ...m, title }))} />
+            ) : (
+              <h1 className="text-pretty text-title">{meta.title}</h1>
+            )
+          ) : (
+            <span aria-hidden className="block h-[26px] w-56 max-w-full animate-pulse rounded-[6px] bg-sunken" />
           )}
-        </>
+          <p className="mt-1.5 flex min-h-5 flex-wrap items-center gap-x-3 text-muted">
+            {/* Worked out on the server too, where the clock, time zone and date format differ:
+                let the browser's version win instead of failing the whole page's hydration. */}
+            {meta.createdAt && (
+              <span suppressHydrationWarning>
+                {image ? "Captured" : "Recorded"} {recordedAgo(meta.createdAt)}
+              </span>
+            )}
+            {commentsOn && (enabled ? <span className="tabular">{plural(enabled.views, "view")}</span> : social === null ? <span aria-hidden className="h-3.5 w-16 animate-pulse rounded bg-sunken" /> : null)}
+          </p>
+        </div>
+        {reactionBar}
+      </div>
+      <CtaButtons cta={cta} owner={owner} />
+      {description && <p className="mt-5 max-w-[75ch] whitespace-pre-line break-words text-muted">{description}</p>}
+      {ai?.status === "working" && owner && <AiWorking ai={ai} />}
+      {aiDone && <AiSummary ai={aiDone} onSeek={seek} />}
+      {(ai?.status === "failed" || ai?.status === "quota") && owner && <AiProblem ai={ai} />}
+      {badge && (
+        <p className="mt-6 text-small text-faint">
+          {image ? "Captured with" : "Recorded with"}{" "}
+          <Link href="/" className="font-medium text-muted underline decoration-line-strong underline-offset-4 hover:text-text">
+            {site.name}
+          </Link>
+          . Stored in the sender&rsquo;s own cloud.
+        </p>
+      )}
+    </>
   );
   const player = image ? (
     <div>
-      <div className="grid place-items-center overflow-hidden rounded-panel border border-line bg-sunken">
+      <div className={`grid place-items-center border-line bg-ground max-sm:-mx-4 max-sm:border-b sm:rounded-card sm:border ${tallShot ? "p-4 sm:p-6" : "p-4 sm:p-8"}`}>
         {/* eslint-disable-next-line @next/next/no-img-element -- served from the sender's own Cloudflare */}
         <img
           src={image}
@@ -762,7 +745,7 @@ export function VideoSocial({
             if (img?.complete && img.naturalWidth) setTallShot(img.naturalHeight > img.naturalWidth * 2);
           }}
           onLoad={(e) => setTallShot(e.currentTarget.naturalHeight > e.currentTarget.naturalWidth * 2)}
-          className={tallShot ? "block h-auto w-full" : "block h-auto max-h-[78vh] w-auto max-w-full"}
+          className={`block h-auto rounded-control ${tallShot ? "w-full" : "max-h-[72vh] w-auto max-w-full"}`}
         />
       </div>
       {below}
@@ -775,6 +758,7 @@ export function VideoSocial({
       onVideo={onVideo}
       previewDuration={durationSec}
       bare
+      marks={marks}
       belowVideo={below}
       captions={aiDone?.captions ?? null}
       captionsLanguage={aiDone?.language ?? null}
@@ -782,102 +766,78 @@ export function VideoSocial({
   );
 
   const skeletonRows = (
-    <ol aria-hidden className="min-h-0 flex-1 space-y-6 overflow-hidden px-5 py-5">
+    <ol aria-hidden className="flex-1 overflow-hidden lg:min-h-0">
       {[0.9, 0.65, 0.8].map((w, i) => (
-        <li key={i} className="flex gap-3">
-          <span className="animate-pulse bg-sunken size-8 shrink-0 rounded-full" />
+        <li key={i} className="flex gap-2.5 py-3.5">
+          <span className="size-7 shrink-0 animate-pulse rounded-full bg-sunken" />
           <div className="flex-1 space-y-2 pt-1">
-            <span className="animate-pulse bg-sunken block h-3 w-24 rounded" />
-            <span className="animate-pulse bg-sunken block h-3 rounded" style={{ width: `${w * 100}%` }} />
+            <span className="block h-3 w-24 animate-pulse rounded bg-sunken" />
+            <span className="block h-3 animate-pulse rounded bg-sunken" style={{ width: `${w * 100}%` }} />
           </div>
         </li>
       ))}
     </ol>
   );
 
+  const field =
+    "block w-full resize-none rounded-control border border-control bg-surface px-3 py-2 text-sm outline-none! placeholder:text-faint focus:border-text focus:ring-1 focus:ring-text max-sm:text-base";
+  const moment = "tabular cursor-pointer rounded-[6px] bg-sunken px-1.5 text-xs leading-[18px] font-medium transition-colors duration-75 hover:bg-line-strong";
+  const small = "cursor-pointer text-small font-medium text-faint hover:text-text";
+  const shownTab = aiDone?.transcript ? tab : "comments";
+
   const panel = (
-    // On wide screens a full-height column on the right edge, under the top bar. On phones a
-    // box under the video. Either way it has a fixed height, so a long conversation scrolls
-    // inside it instead of growing the page.
-    <aside className="mx-5 mb-10 flex h-[min(70dvh,640px)] flex-col overflow-hidden rounded-panel border border-line bg-surface sm:mx-8 lg:m-0 lg:h-auto lg:w-[380px] lg:shrink-0 lg:rounded-none lg:border-0 lg:border-l">
-      {aiDone?.transcript ? (
-        // Comments and the transcript, as two tabs.
-        <div role="tablist" className="flex items-center gap-1 border-b border-line px-3 py-2.5">
-          {(["comments", "transcript"] as const).map((key) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={tab === key}
-              onClick={() => setTab(key)}
-              className={`inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-[15px] font-semibold transition-colors ${
-                tab === key ? "bg-sunken text-text" : "text-muted hover:text-text"
-              }`}
-            >
+    // On wide screens a full-height column on the right edge, under the top bar, where the list
+    // scrolls on its own. On phones it follows the video, and the box to write in stays at the bottom.
+    <aside aria-label="Comments" className="flex flex-1 flex-col px-4 pt-6 lg:w-[360px] lg:flex-none lg:border-l lg:border-line lg:px-5 lg:pt-[18px]">
+      <div role="tablist" className="flex gap-5 border-b border-line">
+        {(["comments", "transcript"] as const)
+          .filter((key) => key === "comments" || aiDone?.transcript)
+          .map((key) => (
+            <button key={key} type="button" role="tab" aria-selected={shownTab === key} onClick={() => setTab(key)} className={tabClass(shownTab === key)}>
               {key === "comments" ? "Comments" : "Transcript"}
-              {key === "comments" && enabled && (
-                <span className="tabular rounded-full bg-canvas px-2 text-xs font-semibold text-muted">{enabled.comments.length}</span>
-              )}
+              {key === "comments" && count !== null && <span className="tabular ml-1 font-normal text-faint">{count}</span>}
             </button>
           ))}
-        </div>
-      ) : (
-      <div className="flex items-center justify-between border-b border-line px-5 py-4">
-        <h2 className="text-lg">Comments</h2>
-        {enabled ? (
-          <span className="tabular rounded-full bg-sunken px-2.5 py-0.5 text-sm font-semibold text-muted">{enabled.comments.length}</span>
-        ) : social === null ? (
-          <span aria-hidden className="animate-pulse bg-sunken h-6 w-8 rounded-full" />
-        ) : null}
       </div>
-      )}
 
-      {tab === "transcript" && aiDone?.transcript ? (
+      {shownTab === "transcript" ? (
         <Transcript lines={lines} video={videoRef} onSeek={seek} />
       ) : social === null ? (
         <>
           {skeletonRows}
-          <div className="border-t border-line p-4">
-            <div aria-hidden className="h-[66px] rounded-[14px] border border-line bg-canvas" />
-            <div className="mt-2 h-8" />
-          </div>
+          <div className="h-[134px]" />
         </>
       ) : !enabled ? (
-        <div className="grid flex-1 place-items-center p-6 text-center">
+        <div className="grid flex-1 place-items-center py-16 text-center">
           <div>
             <p className="font-semibold">Comments aren&rsquo;t available right now</p>
-            <p className="mt-1.5 text-sm text-muted">{image ? "The screenshot is still here." : "The video still plays."} Try again in a minute.</p>
+            <p className="mt-1 text-muted">{image ? "The screenshot is still here." : "The video still plays."} Try again in a minute.</p>
             {!social.enabled && social.isOwner && social.reason === "update" && (
-              <Link href="/dashboard" className="mt-4 inline-block text-sm font-semibold underline underline-offset-4">
+              <Link href="/dashboard" className={btn("secondary", "md", "mt-4")}>
                 Update from your dashboard
               </Link>
             )}
           </div>
         </div>
       ) : (
-          <>
-          <ol ref={listRef} className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 py-5">
+        <>
+          <ol ref={listRef} className="flex-1 pb-4 lg:-mx-5 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:px-5">
             {feed.length === 0 && (
-              <li className="py-10 text-center text-sm text-muted">
-                {image ? "No comments yet. Say something about this screenshot." : "No comments yet. Pause on a moment and say something about it."}
+              <li className="py-12 text-center text-muted">
+                <Icon name="message-square" size={22} className="mx-auto mb-3 text-faint" />
+                {image ? "Say something about this screenshot." : "Pause on a moment and say something about it."}
               </li>
             )}
             {feed.map((entry) => {
               if (entry.kind === "moment") {
                 const m = entry.item;
                 return (
-                  <li key={m.key} className="flex items-center gap-3">
-                    <Face name={m.name} image={m.image} />
-                    <p className="min-w-0 flex-1 text-sm">
-                      <span className="font-semibold">{m.mine ? "You" : m.name}</span>{" "}
-                      <span className="text-muted">reacted</span> <span className="text-base leading-none">{m.emoji}</span>
+                  <li key={m.key} className="flex items-center gap-2.5 py-2">
+                    <Face name={m.name} image={m.image} className="scale-[0.72]" />
+                    <p className="min-w-0 truncate text-muted">
+                      <span className="font-medium text-text">{m.mine ? "You" : m.name}</span> reacted <span className="text-base leading-none">{m.emoji}</span>
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => seek(m.atSec as number)}
-                      className="tabular rounded-md bg-sunken px-1.5 py-0.5 text-[13px] font-semibold text-text hover:bg-line"
-                      title="Jump to this moment"
-                    >
+                    <button type="button" onClick={() => seek(m.atSec as number)} className={moment} title="Jump to this moment">
                       {clock(m.atSec as number)}
                     </button>
                   </li>
@@ -888,126 +848,107 @@ export function VideoSocial({
               const threadOpen = open.has(c.id);
               const names = [c.name, ...replies.map((r) => r.name)];
               const row = (item: Comment, isReply: boolean) => (
-                <div key={item.id} data-comment={item.id} className={`group flex ${isReply ? "gap-2.5" : "gap-3"} rounded-lg`}>
-                  <Face name={item.name} image={item.image} small={isReply} />
+                <div key={item.id} data-comment={item.id} className="group flex gap-2.5 rounded-control">
+                  <Face name={item.name} image={item.image} size={isReply ? "xs" : "md"} />
                   <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
-                      <span className="font-semibold">{item.name}</span>
-                      <span className="text-xs text-faint">{ago(item.createdAt)}</span>
-                    </p>
-                    <p className={`mt-1 whitespace-pre-wrap break-words leading-relaxed ${isReply ? "text-[14px]" : "text-[15px]"}`}>
+                    <p className="flex items-center gap-2">
+                      <span className="truncate font-semibold">{item.name}</span>
                       {item.atSec !== null && (
-                        <button
-                          type="button"
-                          onClick={() => seek(item.atSec as number)}
-                          className="tabular mr-1.5 rounded-md bg-sunken px-1.5 py-0.5 text-[13px] font-semibold text-text hover:bg-line"
-                          title="Jump to this moment"
-                        >
+                        <button type="button" onClick={() => seek(item.atSec as number)} className={moment} title="Jump to this moment">
                           {clock(item.atSec)}
                         </button>
                       )}
+                      <span className="tabular ml-auto shrink-0 text-small text-faint">{ago(item.createdAt)}</span>
+                    </p>
+                    <p className="mt-0.5 whitespace-pre-wrap break-words text-pretty">
                       <CommentBody text={item.body} names={names} />
                     </p>
-                    <div className="mt-1 flex items-center gap-3 text-xs font-medium">
-                      {enabled.replies && (
-                        <button type="button" onClick={() => startReply(c.id, item)} className="text-muted hover:text-text">
-                          Reply
-                        </button>
-                      )}
-                      {item.canDelete && (
-                        <button
-                          type="button"
-                          onClick={() => remove(item.id)}
-                          className="text-faint opacity-0 transition-opacity hover:text-danger focus-visible:opacity-100 group-hover:opacity-100"
-                        >
-                          Delete
-                        </button>
-                      )}
-                    </div>
+                    {(enabled.replies || item.canDelete) && (
+                      <div className="mt-1 flex items-center gap-3">
+                        {enabled.replies && (
+                          <button type="button" onClick={() => startReply(c.id, item)} className={small}>
+                            Reply
+                          </button>
+                        )}
+                        {!isReply && replies.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setOpen((o) => {
+                                const next = new Set(o);
+                                if (next.has(c.id)) next.delete(c.id);
+                                else next.add(c.id);
+                                return next;
+                              })
+                            }
+                            aria-expanded={threadOpen}
+                            className={`${small} inline-flex items-center gap-1 text-text!`}
+                          >
+                            {threadOpen ? "Hide replies" : `${replies.length} ${replies.length === 1 ? "reply" : "replies"}`}
+                            <Icon name="chevron-down" size={14} className={threadOpen ? "rotate-180" : ""} />
+                          </button>
+                        )}
+                        {item.canDelete && (
+                          <button
+                            type="button"
+                            onClick={() => remove(item.id)}
+                            className={`${small} opacity-0 transition-opacity hover:text-danger! focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100`}
+                          >
+                            Delete
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               );
               return (
-                <li key={c.id}>
+                <li key={c.id} className="py-3.5">
                   {row(c, false)}
-                  {(replies.length > 0 || reply?.thread === c.id) && (
-                    <div className="ml-11 mt-2">
-                      {replies.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setOpen((o) => {
-                              const next = new Set(o);
-                              if (next.has(c.id)) next.delete(c.id);
-                              else next.add(c.id);
-                              return next;
-                            })
-                          }
-                          aria-expanded={threadOpen}
-                          className="-ml-2 inline-flex h-7 items-center gap-1.5 rounded-full px-2 text-[13px] font-semibold text-brand-ink hover:bg-sunken"
-                        >
-                          <svg viewBox="0 0 16 16" aria-hidden className={`size-3.5 transition-transform ${threadOpen ? "rotate-180" : ""}`}>
-                            <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-                          </svg>
-                          {threadOpen ? "Hide replies" : `${replies.length} ${replies.length === 1 ? "reply" : "replies"}`}
-                        </button>
-                      )}
-                      {threadOpen && replies.length > 0 && (
-                        <div className="mt-2 space-y-4">{replies.map((r) => row(r, true))}</div>
-                      )}
+                  {((threadOpen && replies.length > 0) || reply?.thread === c.id) && (
+                    <div className="ml-[38px] mt-3 space-y-3.5">
+                      {threadOpen && replies.map((r) => row(r, true))}
                       {reply?.thread === c.id && (
                         <form
-                          className={`flex gap-2.5 ${replies.length > 0 ? "mt-3" : ""}`}
                           onSubmit={(e) => {
                             e.preventDefault();
                             submitReply();
                           }}
                         >
-                          {enabled.me ? <Face name={enabled.me.name} image={enabled.me.image} small /> : <span aria-hidden className="size-6 shrink-0 rounded-full bg-sunken" />}
-                          <div className="min-w-0 flex-1">
-                            <textarea
-                              autoFocus
-                              value={reply.text}
-                              onChange={(e) => setReply({ ...reply, text: e.target.value })}
-                              onFocus={(e) => {
-                                const end = e.target.value.length;
-                                e.target.setSelectionRange(end, end);
-                              }}
-                              onKeyDown={(e) => {
-                                if (e.key === "Escape") setReply(null);
-                                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                                  e.preventDefault();
-                                  submitReply();
-                                }
-                              }}
-                              rows={2}
-                              maxLength={2000}
-                              placeholder={`Reply to ${(enabled.comments.find((x) => x.id === reply.to) ?? c).name}…`}
-                              aria-label="Write a reply"
-                              className="block w-full resize-none rounded-[12px] border border-line bg-canvas px-3 py-2 text-[14px] outline-none! transition-colors placeholder:text-faint focus:border-text/40"
-                            />
-                            <div className="mt-2 flex items-center justify-end gap-2">
-                              <button
-                                type="button"
-                                onClick={() => setReply(null)}
-                                className="inline-flex h-7 items-center rounded-full px-3 text-[13px] font-semibold text-muted hover:bg-sunken hover:text-text"
-                              >
-                                Cancel
-                              </button>
-                              <button
-                                type="submit"
-                                disabled={!reply.text.trim() || replyPosting}
-                                className="btn-primary inline-flex h-7 items-center rounded-control bg-text px-3 text-[13px] font-semibold text-canvas transition-colors hover:bg-text/85 disabled:opacity-40"
-                              >
-                                {replyPosting ? "Replying…" : "Reply"}
-                              </button>
-                            </div>
-                            {replyError && (
-                              <p role="alert" className="mt-1.5 text-sm text-danger">
-                                {replyError}
-                              </p>
-                            )}
+                          <textarea
+                            autoFocus
+                            value={reply.text}
+                            onChange={(e) => setReply({ ...reply, text: e.target.value })}
+                            onFocus={(e) => {
+                              const end = e.target.value.length;
+                              e.target.setSelectionRange(end, end);
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === "Escape") setReply(null);
+                              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                                e.preventDefault();
+                                submitReply();
+                              }
+                            }}
+                            rows={2}
+                            maxLength={2000}
+                            placeholder={`Reply to ${(enabled.comments.find((x) => x.id === reply.to) ?? c).name}…`}
+                            aria-label="Write a reply"
+                            className={field}
+                          />
+                          <div className="mt-2 flex items-center justify-end gap-1">
+                            <button type="button" onClick={() => setReply(null)} className={btn("quiet", "sm")}>
+                              Cancel
+                            </button>
+                            <button type="submit" disabled={!reply.text.trim() || replyPosting} className={btn("primary", "sm")}>
+                              {replyPosting ? "Replying…" : "Reply"}
+                            </button>
                           </div>
+                          {replyError && (
+                            <p role="alert" className="mt-1.5 text-small text-danger">
+                              {replyError}
+                            </p>
+                          )}
                         </form>
                       )}
                     </div>
@@ -1018,78 +959,63 @@ export function VideoSocial({
           </ol>
 
           <form
-            className="border-t border-line p-4"
+            className="sticky bottom-0 -mx-4 border-t border-line bg-canvas px-4 pb-4 pt-3.5 lg:static lg:-mx-5 lg:px-5 lg:pb-[18px]"
             onSubmit={(e) => {
               e.preventDefault();
               submit();
             }}
           >
-            <div className="rounded-[14px] border border-line bg-canvas transition-colors focus-within:border-text/40">
-              {draftAt !== null && (
-                <div className="flex items-center gap-1.5 px-3 pt-2.5 text-xs text-muted">
-                  <span className="tabular rounded-md bg-sunken px-1.5 py-0.5 font-semibold text-text">
-                    at {clock(draftAt)}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setDraftAt(null)}
-                    className="hover:text-text"
-                    aria-label="Post without a time"
-                  >
-                    ✕
-                  </button>
-                </div>
-              )}
-              <textarea
-                value={draft}
-                onChange={(e) => {
-                  startDraft();
-                  setDraft(e.target.value);
-                }}
-                onFocus={startDraft}
-                // Also on click: the box may still have focus after the video was played again.
-                onPointerDown={startDraft}
-                onKeyDown={(e) => {
-                  if (
-                    e.key === "Enter" &&
-                    !e.shiftKey &&
-                    !e.nativeEvent.isComposing
-                  ) {
-                    e.preventDefault();
-                    submit();
-                  }
-                }}
-                rows={2}
-                maxLength={2000}
-                placeholder={
-                  enabled.me
-                    ? "Add a comment…"
-                    : "Add a comment… (you'll sign in to post)"
+            <textarea
+              value={draft}
+              onChange={(e) => {
+                startDraft();
+                setDraft(e.target.value);
+              }}
+              onFocus={startDraft}
+              // Also on click: the box may still have focus after the video was played again.
+              onPointerDown={startDraft}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  submit();
                 }
-                aria-label="Add a comment"
-                className="block w-full resize-none bg-transparent px-3 py-2.5 text-[15px] outline-none! placeholder:text-faint"
-              />
-            </div>
-            <div className="mt-2 flex items-center justify-between gap-3">
-              <p className="text-xs text-faint">
-                Enter to post · Shift+Enter for a new line
-              </p>
-              <button
-                type="submit"
-                disabled={!draft.trim() || posting}
-                className="btn-primary inline-flex h-8 items-center rounded-control bg-text px-3.5 text-[13px] font-semibold text-canvas transition-colors hover:bg-text/85 disabled:opacity-40"
-              >
+              }}
+              rows={2}
+              maxLength={2000}
+              placeholder={image ? "Say something about this screenshot…" : "Say something about this moment…"}
+              aria-label="Add a comment"
+              // One line at the bottom of a phone, until they write in it.
+              className={`${field} max-sm:py-2.5 ${draft ? "" : "max-sm:h-11"}`}
+            />
+            <div className={`mt-2.5 flex min-h-7 items-center justify-between gap-3 ${draft || draftAt !== null || general ? "" : "max-sm:hidden"}`}>
+              {!image && (draftAt !== null || general) ? (
+                <label className="tabular flex cursor-pointer items-center gap-2 text-small text-muted">
+                  <input
+                    type="checkbox"
+                    checked={!general}
+                    onChange={(e) => {
+                      setGeneral(!e.target.checked);
+                      setDraftAt(e.target.checked ? now() : null);
+                    }}
+                    className={checkbox}
+                  />
+                  {general ? "Add the time" : `At ${clock(draftAt ?? 0)}`}
+                </label>
+              ) : (
+                <span className="text-small text-faint">{enabled.me ? "Enter to post" : "You’ll sign in to post"}</span>
+              )}
+              <button type="submit" disabled={!draft.trim() || posting} className={btn("primary", "sm")}>
                 {posting ? "Posting…" : "Post"}
               </button>
             </div>
             {error && (
-              <p role="alert" className="mt-2 text-sm text-danger">
+              <p role="alert" className="mt-2 text-small text-danger">
                 {error}
               </p>
             )}
           </form>
         </>
-        )}
+      )}
     </aside>
   );
 
@@ -1097,35 +1023,31 @@ export function VideoSocial({
     <VideoDownloads>
       {/* Wide screens: the page fills the window. The top bar spans it, the video scrolls on
           the left and comments fill the right edge. Phones: one normal scrolling page. */}
-      <div className="flex flex-col lg:h-dvh">
+      <div className="flex min-h-dvh flex-col lg:h-dvh">
         {topBar}
         {commentsOn ? (
-          <div className="lg:flex lg:min-h-0 lg:flex-1">
-            <main className="min-w-0 px-5 pb-10 pt-6 sm:px-8 lg:flex-1 lg:overflow-y-auto lg:pb-16">
+          <div className="flex flex-1 flex-col lg:min-h-0 lg:flex-row">
+            <main className="min-w-0 px-4 sm:pt-6 lg:flex-1 lg:overflow-y-auto lg:px-8 lg:pb-8">
               <div className="mx-auto max-w-6xl">{player}</div>
             </main>
             {panel}
           </div>
         ) : (
-          <main className="px-5 pb-16 pt-6 sm:px-8">
+          <main className="px-4 pb-12 sm:pt-6 lg:px-8">
             <div className="mx-auto max-w-5xl">{player}</div>
           </main>
         )}
       </div>
 
       <Dialog open={signInOpen} onOpenChange={setSignInOpen}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-[400px]">
           <DialogHeader>
-            <DialogTitle>Sign in to join the conversation</DialogTitle>
-            <DialogDescription>
-              Comments and reactions show your name, so the person who shared
-              this video knows who it&rsquo;s from. We&rsquo;ll post yours as
-              soon as you&rsquo;re back.
-            </DialogDescription>
+            <DialogTitle>Sign in to join in</DialogTitle>
+            <DialogDescription>Comments and reactions show your name. If you just wrote one, we post it when you&rsquo;re back.</DialogDescription>
           </DialogHeader>
-          <div className="mt-6">
+          <div className="mt-5">
             {signInUrl ? (
-              <a href={signInUrl} className={buttonClass("secondary", "lg", "w-full")}>
+              <a href={signInUrl} className={btn("secondary", "lg", "w-full")}>
                 Continue on Showthrough
               </a>
             ) : (
@@ -1140,9 +1062,7 @@ export function VideoSocial({
               </>
             )}
           </div>
-          <p className="mt-4 text-center text-xs text-faint">
-            Free. No purchase needed to comment.
-          </p>
+          <p className="mt-4 text-center text-small text-faint">Free. No purchase needed.</p>
         </DialogContent>
       </Dialog>
     </VideoDownloads>
@@ -1154,7 +1074,7 @@ export function VideoSocial({
  * click, turns it into a text box. Enter or clicking away saves, Escape cancels. Saved through
  * /api/videos/<id>, which also updates the library and the link previews.
  */
-function EditableTitle({ id, title, onSaved, className = "" }: { id: string; title: string; onSaved: (title: string) => void; className?: string }) {
+function EditableTitle({ id, title, onSaved }: { id: string; title: string; onSaved: (title: string) => void }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(title);
   const [saving, setSaving] = useState(false);
@@ -1203,29 +1123,20 @@ function EditableTitle({ id, title, onSaved, className = "" }: { id: string; tit
         }}
         // As wide as the title (field-sizing in Chrome and Safari; `size` elsewhere), never wider than the bar.
         size={Math.max(8, draft.length + 1)}
-        className={`-mx-2 field-sizing-content min-w-[8ch] max-w-full rounded-control bg-sunken px-2 py-0.5 outline-none ring-1 ring-line-strong ${className}`}
+        className="-mx-2 -my-1 field-sizing-content min-w-[8ch] max-w-full rounded-control bg-surface px-2 py-1 text-title outline-none! ring-1 ring-text"
       />
     );
   }
   return (
-    <div className="group flex min-w-0 items-center gap-1.5">
-      <h1 onDoubleClick={start} title="Double-click to rename" className={`min-w-0 cursor-text truncate ${saving ? "opacity-60" : ""} ${className}`}>
+    <div className="flex min-w-0 items-start gap-1.5">
+      <h1 onDoubleClick={start} title="Double-click to rename" className={`min-w-0 cursor-text text-pretty text-title ${saving ? "opacity-60" : ""}`}>
         {title}
       </h1>
-      <button
-        type="button"
-        onClick={start}
-        aria-label="Rename video"
-        title="Rename"
-        className="grid size-7 shrink-0 place-items-center rounded-control text-muted transition-colors hover:bg-sunken hover:text-text"
-      >
-        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3z" />
-          <path d="M14 8l2 2" />
-        </svg>
+      <button type="button" onClick={start} aria-label="Rename" title="Rename" className={iconBtn("sm")}>
+        <Icon name="pencil" size={14} />
       </button>
       {error && (
-        <span role="alert" className="shrink-0 text-xs text-danger">
+        <span role="alert" className="shrink-0 text-small text-danger">
           {error}
         </span>
       )}

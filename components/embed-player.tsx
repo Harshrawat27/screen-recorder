@@ -33,7 +33,7 @@ export function EmbedPlayer({ space, id, src, poster, badge }: { space: string; 
           href="https://www.showthrough.com/?ref=embed"
           target="_blank"
           rel="noopener"
-          className="absolute right-3 top-3 z-10 flex items-center gap-1.5 rounded-full bg-black/55 py-1 pl-1 pr-2.5 text-[12px] font-semibold text-white backdrop-blur transition-colors hover:bg-black/75"
+          className="absolute right-3 top-3 z-10 flex items-center gap-1.5 rounded-control bg-[rgb(14_14_14/0.82)] py-1 pl-1 pr-2.5 text-xs font-medium text-white transition-colors hover:bg-black"
         >
           <LogoMark className="size-5" />
           Showthrough

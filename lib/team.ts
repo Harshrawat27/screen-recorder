@@ -139,23 +139,22 @@ async function chosenTeam(): Promise<string | null> {
   }
 }
 
-/** A team someone can switch to: their own ("Personal") or one they're a member of. */
+/** An organization someone can switch to: their own, or one they're a member of. */
 export type TeamChoice = { ownerId: string; label: string; personal: boolean };
 
 /**
- * The teams in the switcher. Their own ("Personal") appears when they have their own
+ * The organizations in the switcher. Their own appears when they have their own
  * Cloudflare or bought Showthrough themselves (so they can connect one), or have no team.
  */
 export async function teamChoices(user: { id: string; name: string; email: string }, ownPaid: boolean): Promise<TeamChoice[]> {
-  const [own, memberships, ownMembers] = await Promise.all([getWorkspace(user.id), getMemberships(user.id), listMembers(user.id)]);
+  const [own, memberships, ownName] = await Promise.all([getWorkspace(user.id), getMemberships(user.id), getTeamName(user.id).catch(() => null)]);
   const admins = await people(memberships.map((m) => m.owner_id));
   const names = await Promise.all(memberships.map((m) => getTeamName(m.owner_id).catch(() => null)));
   const teams = memberships.flatMap((m, i) => {
     const admin = admins.get(m.owner_id);
     return admin ? [{ ownerId: m.owner_id, label: teamLabel(admin, names[i]), personal: false }] : [];
   });
-  // Their own: "Your team" once they've invited people, otherwise "Personal".
-  const personal = { ownerId: user.id, label: ownMembers.length ? "Your team" : "Personal", personal: true };
+  const personal = { ownerId: user.id, label: teamLabel({ ...user, image: null }, ownName), personal: true };
   return own || ownPaid || !teams.length ? [personal, ...teams] : teams;
 }
 
@@ -208,8 +207,8 @@ export async function setTeamName(ownerId: string, name: string | null) {
   getTeamName.clear(ownerId);
 }
 
-/** How a team is called: its own name, or "Harsh's team". */
-export const teamLabel = (owner: Person, name: string | null) => name || `${firstName(owner)}'s team`;
+/** What an organization is called: the name its admin gave it, or "Harsh’s organization". */
+export const teamLabel = (owner: Person, name: string | null) => name || `${firstName(owner)}’s organization`;
 
 // ---- The team ---------------------------------------------------------------------------------
 

@@ -68,7 +68,7 @@ export const teamGuideContent: Record<string, React.ReactNode> = {
           .
         </li>
         <li>
-          If you see <b>New version available</b> at the bottom of the sidebar, click <b>Update to version 7</b>.
+          If you see <b>Update ready</b> at the bottom of the sidebar, click <b>Update to version 7</b>.
         </li>
         <li>On Cloudflare, click Authorize, like when you first connected.</li>
       </Do>
@@ -90,14 +90,14 @@ export const teamGuideContent: Record<string, React.ReactNode> = {
       <Lead>Each teammate gets their own invite, tied to their email.</Lead>
       <Do>
         <li>
-          In the sidebar, open{" "}
-          <Link href="/dashboard/team" className={guideLink}>
-            Manage team
+          Click your name at the bottom of the sidebar, open <b>Settings</b>, then{" "}
+          <Link href="/dashboard/team-members" className={guideLink}>
+            Members
           </Link>
           .
         </li>
         <li>
-          Type your teammate&rsquo;s email and click <b>Create invite</b>.
+          Click <b>Invite</b>, type your teammate&rsquo;s email and click <b>Create invite</b>.
         </li>
       </Do>
       <Shot
@@ -129,18 +129,18 @@ export const teamGuideContent: Record<string, React.ReactNode> = {
   "manage-your-team": (
     <>
       <Lead>
-        As the admin, you see everyone on{" "}
-        <Link href="/dashboard/team" className={guideLink}>
-          Manage team
+        As the admin, you see everyone in Settings, under{" "}
+        <Link href="/dashboard/team-members" className={guideLink}>
+          Members
         </Link>
         .
       </Lead>
       <Do>
         <li>
-          Click <b>videos</b> next to someone to see everything they&rsquo;ve recorded.
+          Click <b>⋯</b> next to someone, then <b>See their videos</b>, for everything they&rsquo;ve recorded.
         </li>
         <li>
-          Click <b>Remove</b> when someone leaves your team.
+          Click <b>⋯</b>, then <b>Remove from the team</b>, when someone leaves.
         </li>
       </Do>
       <Shot
@@ -164,7 +164,7 @@ export const teamGuideContent: Record<string, React.ReactNode> = {
         <li>Open the invite link.</li>
         <li>Sign in with Google, using the email the invite was sent to.</li>
         <li>
-          Click <b>Join team</b>.
+          Click <b>Join</b>.
         </li>
       </Do>
       <Shot
@@ -267,7 +267,7 @@ export const teamGuideContent: Record<string, React.ReactNode> = {
       <Shot src="team/share-dialog" width={1056} height={984} alt="Who can see this: Everyone on the team, or Only people I choose" />
       <Note title="Good to know">
         <p>
-          You can also change it on the video&rsquo;s own page: click <b>Who can see this</b> under the video.
+          You can also change it on the video&rsquo;s own page, at the top: click <b>Everyone on the team can find it</b>.
         </p>
         <p>Your admin can always see every video in their Cloudflare.</p>
         <p>This only changes who finds it in the dashboard. Anyone you send the link to can still watch it.</p>
@@ -280,8 +280,8 @@ export const teamGuideContent: Record<string, React.ReactNode> = {
     <>
       <Lead>On more than one team, or have your own Showthrough too? Switch libraries at the top of the sidebar.</Lead>
       <Do>
-        <li>Click the team name under the Showthrough logo.</li>
-        <li>Pick another team. Your library, team and profile pages switch to it.</li>
+        <li>Click the team name at the top of the sidebar.</li>
+        <li>Pick another team. Your library and settings switch to it.</li>
       </Do>
       <Shot
         src="team/team-switcher"
@@ -307,11 +307,11 @@ export const teamGuideContent: Record<string, React.ReactNode> = {
       <Lead>Stopped working with a team? You can leave it yourself.</Lead>
       <Do>
         <li>
-          Switch to that team, then open{" "}
-          <Link href="/dashboard/team" className={guideLink}>
-            Team
-          </Link>{" "}
-          in the sidebar.
+          Switch to that team, click your name at the bottom of the sidebar, open <b>Settings</b>, then{" "}
+          <Link href="/dashboard/team-members" className={guideLink}>
+            Members
+          </Link>
+          .
         </li>
         <li>
           Click <b>Leave team</b> and confirm.

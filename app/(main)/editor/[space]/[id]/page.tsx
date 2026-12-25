@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { StudioEditor } from "@/components/studio-editor";
 import { VideoEditor } from "@/components/video-editor";
-import { buttonClass } from "@/components/ui";
+import { Empty, btn } from "@/components/app/ui";
 import { MEDIA_URL } from "@/lib/config";
 import { editAccess } from "@/lib/edit-access";
 import { ownerFeatures } from "@/lib/plan";
@@ -20,14 +20,10 @@ export const metadata: Metadata = { title: "Edit video", robots: { index: false 
 
 function Message({ title, body }: { title: string; body: string }) {
   return (
-    <main className="grid min-h-dvh place-items-center bg-canvas px-5">
-      <div className="max-w-sm text-center">
-        <h1 className="font-serif text-2xl">{title}</h1>
-        <p className="mt-2 text-muted">{body}</p>
-        <Link href="/dashboard" className={buttonClass("secondary", "md", "mt-6")}>
-          Back to library
-        </Link>
-      </div>
+    <main data-ui="app" className="grid min-h-dvh place-items-center">
+      <Empty icon="video" title={title} action={<Link href="/dashboard" className={btn("secondary")}>Back to the library</Link>}>
+        {body}
+      </Empty>
     </main>
   );
 }

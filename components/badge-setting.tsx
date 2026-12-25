@@ -1,15 +1,20 @@
 "use client";
 
 import { useState } from "react";
+import { Row, Rows } from "@/components/app/ui";
+import { Switch } from "@/components/app/switch";
+import { Picture } from "@/components/app/video-card";
+import { LogoMark } from "@/components/ui";
 
-// Paid plan: show or hide "Recorded with Showthrough" under your videos on their share pages.
-export function BadgeSetting({ initialHidden }: { initialHidden: boolean }) {
+// Paid plan: show or hide "Recorded with Showthrough" under your videos on their share pages. The
+// small page above the switch shows what changes.
+export function BadgeSetting({ initialHidden, video }: { initialHidden: boolean; video: { title: string; thumb: string } | null }) {
   const [hidden, setHidden] = useState(initialHidden);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  async function toggle() {
-    const next = !hidden;
+  async function set(show: boolean) {
+    const next = !show;
     setHidden(next);
     setSaving(true);
     setError("");
@@ -34,31 +39,36 @@ export function BadgeSetting({ initialHidden }: { initialHidden: boolean }) {
   }
 
   return (
-    <section className="mt-10 max-w-2xl rounded-panel border border-line bg-surface p-6 sm:p-8">
-      <div className="flex items-start justify-between gap-6">
-        <div>
-          <h2 className="text-xl">Share pages</h2>
-          <p className="mt-2 text-muted">
-            Show &ldquo;Recorded with Showthrough&rdquo; under your videos. Turn it off to keep your share pages free of our name.
-          </p>
+    <Rows>
+      {video && (
+        <div className="py-3.5">
+          <div aria-hidden className="grid place-items-center rounded-control bg-ground p-4">
+            <div className="w-full max-w-[304px] rounded-card border border-line bg-surface p-3">
+              <Picture src={video.thumb} className="rounded-control!" />
+              <p className="mt-2.5 truncate font-semibold">{video.title}</p>
+              {!hidden && (
+                <p className="mt-1 flex items-center gap-1.5 text-small text-muted">
+                  Recorded with <LogoMark className="size-3.5" /> Showthrough
+                </p>
+              )}
+            </div>
+          </div>
         </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={!hidden}
-          aria-label="Show “Recorded with Showthrough”"
-          onClick={toggle}
-          disabled={saving}
-          className={`relative mt-1 h-7 w-12 shrink-0 cursor-pointer rounded-full transition-colors disabled:opacity-60 ${hidden ? "bg-line-strong" : "bg-text"}`}
-        >
-          <span className={`absolute top-1 size-5 rounded-full bg-canvas shadow transition-all ${hidden ? "left-1" : "left-6"}`} />
-        </button>
-      </div>
-      {error && (
-        <p role="alert" className="mt-3 text-sm text-danger">
-          {error}
-        </p>
       )}
-    </section>
+      <Row
+        title="Show “Recorded with Showthrough”"
+        note={
+          error ? (
+            <span role="alert" className="text-danger">
+              {error}
+            </span>
+          ) : (
+            "Turn it off to keep our name off your pages."
+          )
+        }
+      >
+        <Switch on={!hidden} onChange={set} disabled={saving} label="Show “Recorded with Showthrough”" />
+      </Row>
+    </Rows>
   );
 }

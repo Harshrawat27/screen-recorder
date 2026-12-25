@@ -1,10 +1,8 @@
 "use client";
 
-import { resetAnalytics } from "@/components/analytics";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
-import { buttonClass } from "@/components/ui";
+import { btn, input } from "@/components/app/ui";
 
 function GoogleIcon() {
   return (
@@ -38,12 +36,12 @@ export function GoogleSignInButton({ callbackURL = "/dashboard" }: { callbackURL
 
   return (
     <div>
-      <button type="button" onClick={signIn} disabled={pending} className={buttonClass("secondary", "lg", "w-full")}>
+      <button type="button" onClick={signIn} disabled={pending} className={btn("secondary", "lg", "w-full")}>
         <GoogleIcon />
         {pending ? "Opening Google…" : "Continue with Google"}
       </button>
       {error && (
-        <p role="alert" className="mt-3 text-sm text-danger">
+        <p role="alert" className="mt-2 text-small text-danger">
           {error}
         </p>
       )}
@@ -51,27 +49,7 @@ export function GoogleSignInButton({ callbackURL = "/dashboard" }: { callbackURL
   );
 }
 
-export function SignOutButton() {
-  const router = useRouter();
-  const [pending, setPending] = useState(false);
-
-  async function signOut() {
-    setPending(true);
-    await authClient.signOut();
-    resetAnalytics();
-    router.push("/");
-    router.refresh();
-  }
-
-  return (
-    <button type="button" onClick={signOut} disabled={pending} className={buttonClass("ghost", "sm")}>
-      {pending ? "Signing out…" : "Sign out"}
-    </button>
-  );
-}
-
-const fieldClass =
-  "h-11 w-full min-w-0 rounded-xl border border-line bg-canvas px-3.5 text-[15px] text-text outline-none! transition-colors placeholder:text-faint focus:border-text";
+const field = input("h-11! px-3.5!");
 
 /**
  * "Continue with email": type your email, get a 6-digit code (the email also has a link that
@@ -117,12 +95,15 @@ export function EmailSignIn({ callbackURL = "/dashboard" }: { callbackURL?: stri
         }}
         className="space-y-2.5"
       >
-        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@company.com" aria-label="Email" autoComplete="email" className={fieldClass} />
-        <button type="submit" disabled={pending || !email.trim()} className={buttonClass("secondary", "lg", "w-full")}>
-          {pending ? "Sending code…" : "Continue with email"}
+        <label htmlFor="sign-in-email" className="mb-1.5 block font-medium">
+          Email
+        </label>
+        <input id="sign-in-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@company.com" autoComplete="email" className={field} />
+        <button type="submit" disabled={pending || !email.trim()} className={btn("primary", "lg", "w-full")}>
+          {pending ? "Sending the code…" : "Continue with email"}
         </button>
         {error && (
-          <p role="alert" className="text-sm text-danger">
+          <p role="alert" className="text-small text-danger">
             {error}
           </p>
         )}
@@ -138,9 +119,9 @@ export function EmailSignIn({ callbackURL = "/dashboard" }: { callbackURL?: stri
       }}
       className="space-y-2.5"
     >
-      <p className="text-sm text-muted">
+      <p className="text-muted">
         {sentAgain ? "We sent a new code to " : "We sent a 6-digit code to "}
-        <span className="font-semibold text-text">{email.trim()}</span>.
+        <span className="font-medium text-text">{email.trim()}</span>.
       </p>
       <input
         value={code}
@@ -154,21 +135,21 @@ export function EmailSignIn({ callbackURL = "/dashboard" }: { callbackURL?: stri
         autoFocus
         placeholder="123456"
         aria-label="Code"
-        className={`${fieldClass} text-center font-mono text-lg tracking-[0.4em]`}
+        className={`${field} tabular text-center text-lg! font-medium tracking-[0.3em]`}
       />
-      <button type="submit" disabled={pending || code.length !== 6} className={buttonClass("primary", "lg", "w-full")}>
+      <button type="submit" disabled={pending || code.length !== 6} className={btn("primary", "lg", "w-full")}>
         {pending ? "Signing in…" : "Sign in"}
       </button>
       {error && (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-small text-danger">
           {error}
         </p>
       )}
-      <div className="flex justify-between text-sm">
-        <button type="button" onClick={() => { setStep("email"); setCode(""); setError(""); }} className="text-muted hover:text-text">
+      <div className="flex justify-between pt-1 text-small font-medium">
+        <button type="button" onClick={() => { setStep("email"); setCode(""); setError(""); }} className="cursor-pointer text-muted hover:text-text">
           Use another email
         </button>
-        <button type="button" onClick={() => send(true)} disabled={pending} className="text-muted hover:text-text disabled:opacity-50">
+        <button type="button" onClick={() => send(true)} disabled={pending} className="cursor-pointer text-muted hover:text-text disabled:opacity-50">
           Send a new code
         </button>
       </div>
@@ -179,7 +160,7 @@ export function EmailSignIn({ callbackURL = "/dashboard" }: { callbackURL?: stri
 /** "or", between Google and email sign-in. */
 export function OrDivider() {
   return (
-    <div className="my-5 flex items-center gap-3 text-xs text-faint">
+    <div className="my-4 flex items-center gap-3 text-small text-faint">
       <span className="h-px flex-1 bg-line" />
       or
       <span className="h-px flex-1 bg-line" />
@@ -206,11 +187,11 @@ export function CodeLinkSignIn({ email, code }: { email: string; code: string })
   }
   return (
     <div>
-      <button type="button" onClick={signIn} disabled={pending} className={buttonClass("primary", "lg", "w-full")}>
+      <button type="button" onClick={signIn} disabled={pending} className={btn("primary", "lg", "w-full")}>
         {pending ? "Signing in…" : "Sign in"}
       </button>
       {error && (
-        <p role="alert" className="mt-3 text-sm text-danger">
+        <p role="alert" className="mt-2 text-small text-danger">
           {error}
         </p>
       )}

@@ -40,7 +40,10 @@ export function toLibraryVideos(
   stats = true,
   downloads = true,
   editing = true,
+  people: { id: string; name: string }[] = [],
 ): LibraryVideo[] {
+  // Several people's videos in one list: say whose each one is.
+  const names = new Map(people.length > 1 ? people.map((p) => [p.id, p.name.trim().split(/\s+/)[0]]) : []);
   return videos.map((video) => ({
     id: video.id,
     title: video.title || "Untitled recording",
@@ -52,6 +55,7 @@ export function toLibraryVideos(
     length: duration(video.durationSec),
     seconds: video.durationSec,
     when: when(video.createdAt),
+    createdAt: video.createdAt,
     ready: video.ready,
     // From the Worker's database (version 2+); 0 on older Workers.
     views: video.views ?? 0,
@@ -60,6 +64,7 @@ export function toLibraryVideos(
     stats,
     folderId: video.folderId ?? null,
     recordedBy: recorderOf(video, ws.owner_id),
+    by: names.get(recorderOf(video, ws.owner_id)),
     canManage: canManage(video, viewerId, ws.owner_id),
     visibility: video.visibility ?? "team",
     sharedWith: video.sharedWith ?? [],

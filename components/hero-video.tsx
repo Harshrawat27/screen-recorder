@@ -163,21 +163,21 @@ export function GuideVideo({ src, gif, label }: { src: string; gif: string; labe
         type='button'
         onClick={() => setOpen(true)}
         aria-label={label}
-        className='group relative mx-auto block w-full cursor-pointer overflow-hidden rounded-[18px] border border-line bg-black shadow-[0_30px_60px_-30px_rgb(0_0_0/0.45)] outline-none focus-visible:ring-2 focus-visible:ring-text'
+        className='group relative block w-full cursor-pointer overflow-hidden rounded-dialog bg-stage'
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- an animated GIF, shown as is */}
-        <img src={gif} alt='' className='block h-auto w-full transition-transform duration-500 ease-out group-hover:scale-[1.015]' />
-        <span className='absolute inset-0 grid place-items-center bg-black/10 transition-colors group-hover:bg-black/20'>
-          <span className='grid size-20 place-items-center rounded-full bg-white text-[#18181b] shadow-[0_18px_40px_-10px_rgb(0_0_0/0.55)] ring-8 ring-white/25 transition-transform duration-300 group-hover:scale-105 sm:size-24'>
-            <PlayIcon className='ml-1 size-8 sm:size-10' />
-          </span>
+        <img src={gif} alt='' className='block h-auto min-h-[200px] w-full' />
+        <span aria-hidden className='pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-black/8 dark:ring-white/10' />
+        <span className='absolute left-1/2 top-1/2 flex h-14 -translate-x-1/2 -translate-y-1/2 items-center gap-2.5 whitespace-nowrap rounded-full bg-[rgb(14_14_14/0.82)] pl-5 pr-6 font-medium text-white transition-colors group-hover:bg-black'>
+          <PlayIcon className='size-5' />
+          Watch how
         </span>
       </button>
       {/* Under the player: this video was made with Showthrough itself. */}
-      <p className='mt-4 flex items-center justify-center gap-2 text-[17px] text-muted' style={{ fontFamily: 'var(--font-display)' }}>
-        <span className='italic'>Made with</span>
-        <LogoMark className='size-[22px]' />
-        <span className='font-semibold tracking-[-0.01em] text-text'>Showthrough</span>
+      <p className='mt-3.5 flex items-center justify-center gap-1.5 text-small text-muted'>
+        Made with
+        <LogoMark className='size-4' />
+        <span className='font-medium text-text'>Showthrough</span>
       </p>
       <DemoDialog open={open} onOpenChange={setOpen} src={src} poster={gif} />
     </>

@@ -64,6 +64,97 @@
   --shadow-pop: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 40px -16px rgb(0 0 0 / 0.6);
 }
 
+/* Corners. The website is rounder than the app. */
+:root {
+  --r-control: 10px;
+  --r-card: 16px;
+  --r-panel: 24px;
+  --r-dialog: 22px;
+  --shadow-dialog: var(--shadow-pop);
+}
+
+/* ---- The web app -------------------------------------------------------------------------------
+   Dashboard, share pages, editors and sign in. Those pages carry data-ui="app" on their outermost
+   element, and the whole document (menus and dialogs too, which render outside it) switches to
+   the quieter app look below. The public website keeps the values above. See BRAND.md, "The app".
+
+   canvas   the page          surface  things that float: menus, dialogs, inputs inside them
+   ground   sidebar, strips   sunken   selected, hover, empty meters
+   signal   the light: recording, playhead, unread. Never a button, never text. */
+:root:has([data-ui="app"]) {
+  --brand: #171717;
+  --brand-hover: #3a3a3a;
+  --brand-soft: #ededec;
+  --brand-ink: #171717;
+  --on-brand: #ffffff;
+
+  --canvas: #ffffff;
+  --surface: #ffffff;
+  --ground: #f6f6f5;
+  --sunken: #ededec;
+  --line: #e5e5e3;
+  --line-strong: #cfcfcc;
+  --control: #8f8f8f;
+  --text: #171717;
+  --muted: #525252;
+  --faint: #666666;
+
+  --signal: #f35733;
+  --signal-text: #c23410;
+  --signal-soft: #fdeee9;
+  --rec: #f35733;
+  --stage: #0e0e0e;
+  --success: #0f7a55;
+  --danger: #be123c;
+  --on-danger: #ffffff;
+
+  --shadow-pop: 0 0 0 1px rgb(0 0 0 / 0.08), 0 8px 28px rgb(0 0 0 / 0.12);
+  --shadow-dialog: 0 0 0 1px rgb(0 0 0 / 0.06), 0 24px 72px rgb(0 0 0 / 0.22);
+
+  --r-control: 8px;
+  --r-card: 12px;
+  --r-panel: 16px;
+  --r-dialog: 16px;
+
+  /* One family in the app: Newsreader is for the website only. */
+  --font-newsreader: var(--font-instrument-sans);
+}
+
+/* Dark theme, and the editors, which are dark for everyone (data-lights="off"). */
+:root[data-theme="dark"]:has([data-ui="app"]),
+:root:has([data-ui="app"][data-lights="off"]) {
+  color-scheme: dark;
+
+  --brand: #f2f2f1;
+  --brand-hover: #d6d6d4;
+  --brand-soft: #262626;
+  --brand-ink: #f2f2f1;
+  --on-brand: #121212;
+
+  --canvas: #121212;
+  --surface: #1c1c1c;
+  --ground: #0b0b0b;
+  --sunken: #262626;
+  --line: #262626;
+  --line-strong: #3a3a3a;
+  --control: #6f6f6d;
+  --text: #f2f2f1;
+  --muted: #a8a8a6;
+  --faint: #949492;
+
+  --signal: #ff6b47;
+  --signal-text: #ff8d70;
+  --signal-soft: #2c1812;
+  --rec: #ff6b47;
+  --stage: #000000;
+  --success: #4cc38a;
+  --danger: #fb7185;
+  --on-danger: #121212;
+
+  --shadow-pop: 0 0 0 1px rgb(255 255 255 / 0.1), 0 8px 28px rgb(0 0 0 / 0.6);
+  --shadow-dialog: 0 0 0 1px rgb(255 255 255 / 0.1), 0 24px 72px rgb(0 0 0 / 0.7);
+}
+
 @theme inline {
   --color-brand: var(--brand);
   --color-brand-hover: var(--brand-hover);
@@ -83,14 +174,34 @@
   --color-success: var(--success);
   --color-danger: var(--danger);
 
+  /* App only (data-ui="app") */
+  --color-ground: var(--ground);
+  --color-control: var(--control);
+  --color-signal: var(--signal);
+  --color-signal-text: var(--signal-text);
+  --color-signal-soft: var(--signal-soft);
+  --color-on-danger: var(--on-danger);
+
+  /* App type: 12 caption, 13 small, 14 body (text-sm), 16 heading, 20 title, 28 display */
+  --text-small: 13px;
+  --text-small--line-height: 18px;
+  --text-heading: 16px;
+  --text-heading--line-height: 22px;
+  --text-title: 20px;
+  --text-title--line-height: 26px;
+  --text-display: 28px;
+  --text-display--line-height: 34px;
+
   --font-sans: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-newsreader), ui-serif, Georgia, serif;
 
-  --radius-control: 10px; /* buttons, inputs, pills' inner parts */
-  --radius-card: 16px; /* cards, menus */
-  --radius-panel: 24px; /* large panels, video frames */
+  --radius-control: var(--r-control); /* buttons, inputs, pills' inner parts */
+  --radius-card: var(--r-card); /* cards, menus */
+  --radius-panel: var(--r-panel); /* large panels, video frames */
+  --radius-dialog: var(--r-dialog);
 
   --shadow-pop: var(--shadow-pop);
+  --shadow-dialog: var(--shadow-dialog);
 }
 
 html {
@@ -105,6 +216,11 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+:root:has([data-ui="app"]) body {
+  font-size: 14px;
+  line-height: 20px;
+}
+
 ::selection {
   background: var(--brand);
   color: var(--on-brand);
@@ -114,6 +230,10 @@ body {
   outline: 2px solid var(--brand);
   outline-offset: 3px;
   border-radius: 6px;
+}
+:root:has([data-ui="app"]) :focus-visible {
+  outline-offset: 2px;
+  border-radius: revert-layer;
 }
 
 .tabular {
@@ -321,14 +441,19 @@ body {
 
 /* Headings use Newsreader. Unlayered on purpose so it wins over weight and tracking
    utilities on headings: a serif reads best at medium weight with gentle tracking. */
-h1,
-h2,
-h3,
-h4 {
+:where(:root:not(:has([data-ui="app"]))) :is(h1, h2, h3, h4) {
   font-family: var(--font-display);
   font-weight: 500;
   letter-spacing: -0.015em;
   font-optical-sizing: auto;
+}
+
+/* In the app a heading is just bold text: its size comes from the class on it. */
+@layer base {
+  :where(:root:has([data-ui="app"])) :is(h1, h2, h3, h4) {
+    font-weight: 600;
+    letter-spacing: -0.005em;
+  }
 }
 
 /* Primary button finish: a soft light along the top edge and a little depth below,
@@ -353,6 +478,52 @@ h4 {
   }
 }
 
+/* No finish in the app: its buttons are flat. */
+@layer components {
+  :root:has([data-ui="app"]) .btn-primary {
+    background-image: none;
+    box-shadow: none;
+  }
+}
+
+/* The settings window opens the way dialogs do. */
+@keyframes settings-in {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+}
+.settings-in {
+  animation: settings-in 0.16s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-in {
+    animation: none;
+  }
+}
+
+/* The check mark in a ticked box, in the color that reads on it. */
+.tick:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9.2 7.4 12.5 13.8 5.8'/%3E%3C/svg%3E");
+  background-position: center;
+  background-size: 16px;
+}
+[data-theme="dark"] .tick:checked,
+:root:has([data-ui="app"][data-lights="off"]) .tick:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='%23121212' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9.2 7.4 12.5 13.8 5.8'/%3E%3C/svg%3E");
+}
+
+/* The light. The one place orange appears in the app: the record button, unread, live, now. */
+@utility light {
+  flex: none;
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--signal);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--signal) 26%, transparent);
+}
+
 /* The navbar is fixed to the top, so in-page links (/#pricing, /#how) stop below it. */
 html {
   scroll-padding-top: 100px;
@@ -371,7 +542,7 @@ html {
   100% { background: transparent; }
 }
 .comment-flash {
-  border-radius: 14px;
+  border-radius: 8px;
   animation: comment-flash 2.6s ease-out;
   box-shadow: 0 0 0 8px color-mix(in srgb, #f35733 0%, transparent);
 }
@@ -379,32 +550,17 @@ html {
   .comment-flash { animation: none; background: color-mix(in srgb, #f35733 10%, transparent); }
 }
 
-/* Onboarding: a new recording slides into the Cloudflare list (components/onboarding.tsx). */
-@keyframes onboard-row-in {
-  from {
-    opacity: 0;
-    transform: translateY(-6px) scale(0.98);
-  }
+/* Setup: a recording on its way from Showthrough to your Cloudflare (components/onboarding.tsx). */
+@keyframes travel {
+  from { left: 0; opacity: 0; }
+  15%, 85% { opacity: 1; }
+  to { left: calc(100% - 8px); opacity: 0; }
 }
-.onboard-row-in {
-  animation: onboard-row-in 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+.travel {
+  left: 50%;
 }
-
-/* Onboarding welcome: each line rises in, sharpening (components/onboarding.tsx). */
-@keyframes welcome-line-in {
-  from {
-    opacity: 0;
-    transform: translateY(70%);
-    filter: blur(4px);
-  }
-}
-.welcome-line-in {
-  animation: welcome-line-in 0.55s cubic-bezier(0.22, 1, 0.36, 1);
-}
-@media (prefers-reduced-motion: reduce) {
-  .welcome-line-in {
-    animation: none;
-  }
+@media (prefers-reduced-motion: no-preference) {
+  .travel { animation: travel 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
 }
 
 /* A tab that plays by itself (the Mac landing page): its fill grows from the left for as long as its part lasts. */

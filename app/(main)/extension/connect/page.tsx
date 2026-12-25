@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { FocusHead, FocusPage } from "@/components/app/focus";
+import { btn } from "@/components/app/ui";
 import { ExtensionHandoff } from "@/components/extension-handoff";
-import { Logo } from "@/components/header";
-import { buttonClass } from "@/components/ui";
 import { MEDIA_URL } from "@/lib/config";
 import { getMemberships, getTeamContext, getTeamName, listMembers, memberKey, teamLabel } from "@/lib/team";
 import { getWorkspace } from "@/lib/db";
@@ -39,54 +39,47 @@ export default async function ExtensionConnectPage({ searchParams }: { searchPar
   const teams = (await Promise.all(ownerIds.map((id) => getWorkspace(id)))).flatMap((ws) => (ws ? [ws.space] : []));
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="mx-auto w-full max-w-6xl px-5 py-5 sm:px-8">
-        <Logo />
-      </header>
-      <main className="flex flex-1 items-center justify-center px-5 pb-24">
-        <div className="w-full max-w-[480px] rounded-panel border border-line bg-surface p-8 shadow-pop sm:p-10">
-          {workspace && keyError ? (
-            <div>
-              <h1 className="text-[28px] font-bold tracking-[-0.02em]">Your team&rsquo;s video backend needs an update</h1>
-              <p className="mt-2 text-muted">Ask your admin to press Update in their dashboard, then come back here.</p>
-              <Link href="/dashboard" className={buttonClass("primary", "md", "mt-8")}>
-                Go to dashboard
-              </Link>
-            </div>
-          ) : workspace ? (
-            <ExtensionHandoff
-              afterJoin={afterJoin}
-              onboarding={onboarding}
-              config={{
-                version: 1,
-                email: user.email,
-                userId: user.id,
-                space: workspace.space,
-                uploadUrl: workspace.worker_url,
-                uploadKey,
-                // Which team this connection records into, for the extension's "Save to" picker.
-                ownerId: team.ownerId,
-                teamName: team.role === "member" ? teamLabel(team.owner, await getTeamName(team.ownerId).catch(() => null)) : (await listMembers(user.id)).length ? "Your team" : "Personal",
-                mediaBase: `${MEDIA_URL}/${workspace.space}`,
-                playerBase: shareBase(workspace, origin),
-                teams,
-              }}
-            />
-          ) : (
-            <div>
-              <h1 className="text-[28px] font-bold tracking-[-0.02em]">Connect Cloudflare first</h1>
-              <p className="mt-2 text-muted">
-                {team.role === "member"
-                  ? "Your team's admin hasn't connected Cloudflare yet. Once they do, come back here to connect your extension."
-                  : "The extension needs to know where to save your videos. Connect Cloudflare from your dashboard (just one click, we handle the rest), then come back."}
-              </p>
-              <Link href="/dashboard" className={buttonClass("primary", "md", "mt-8")}>
-                Go to dashboard
-              </Link>
-            </div>
-          )}
-        </div>
-      </main>
-    </div>
+    <FocusPage foot={false}>
+      {workspace && keyError ? (
+        <>
+          <FocusHead icon="refresh-cw" title="Your team’s storage needs an update">
+            Ask your admin to press Update in their library, then come back here.
+          </FocusHead>
+          <Link href="/dashboard" className={btn("primary", "lg", "mt-7 w-full")}>
+            Go to the library
+          </Link>
+        </>
+      ) : workspace ? (
+        <ExtensionHandoff
+          afterJoin={afterJoin}
+          onboarding={onboarding}
+          config={{
+            version: 1,
+            email: user.email,
+            userId: user.id,
+            space: workspace.space,
+            uploadUrl: workspace.worker_url,
+            uploadKey,
+            // Which team this connection records into, for the extension's "Save to" picker.
+            ownerId: team.ownerId,
+            teamName: team.role === "member" ? teamLabel(team.owner, await getTeamName(team.ownerId).catch(() => null)) : (await listMembers(user.id)).length ? "Your team" : "Personal",
+            mediaBase: `${MEDIA_URL}/${workspace.space}`,
+            playerBase: shareBase(workspace, origin),
+            teams,
+          }}
+        />
+      ) : (
+        <>
+          <FocusHead icon="cloud" title="Connect Cloudflare first">
+            {team.role === "member"
+              ? "Your team’s admin hasn’t connected it yet. Once they do, come back here."
+              : "The extension needs to know where to save your videos. Connect it from your library, then come back."}
+          </FocusHead>
+          <Link href="/dashboard" className={btn("primary", "lg", "mt-7 w-full")}>
+            Go to your library
+          </Link>
+        </>
+      )}
+    </FocusPage>
   );
 }

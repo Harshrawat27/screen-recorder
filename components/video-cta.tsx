@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { buttonClass } from "@/components/ui";
-import { VideoVisibility } from "@/components/video-visibility";
+import { Icon } from "@/components/app/icon";
+import { btn, iconBtn, input } from "@/components/app/ui";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { useVideoDownload } from "@/components/video-download";
 import Link from "next/link";
 import { type Cta, CTA_LABEL_MAX, CTA_MAX, cleanButtons, ctaHost } from "@/lib/cta";
 import { openUpgrade } from "@/components/upgrade";
@@ -11,74 +13,28 @@ import { EmailDialog } from "@/components/email-dialog";
 import { EmbedDialog } from "@/components/embed-dialog";
 import { prepareEmailPreview } from "@/lib/email-preview";
 
-// The call-to-action buttons under a shared video, and the owner's tools for the video (shown
-// in the share page's top bar). Each button shows, in small type, the site it opens. The owner
-// adds, changes and removes them right on the page.
-
-const inputClass =
-  "h-11 w-full min-w-0 rounded-xl border border-line bg-canvas px-3.5 text-[15px] text-text outline-none! transition-colors placeholder:text-faint focus:border-text";
-
-const ArrowIcon = () => (
-  <svg viewBox="0 0 16 16" fill="none" aria-hidden className="size-3.5 shrink-0">
-    <path d="M5 11l6-6M6 5h5v5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-);
+// The call-to-action buttons under a shared video, which the owner adds and changes right on the
+// page, and the owner's tools for the video (in the share page's top bar).
 
 type Row = Cta & { key: number };
 let nextKey = 0;
 const row = (b: Cta = { label: "", url: "" }): Row => ({ ...b, key: nextKey++ });
 
-/** The owner's "Edit" button on the share page. The editor is paid: on the free plan it offers the upgrade. */
-function EditButton({ space, id, locked }: { space: string; id: string; locked: boolean }) {
-  const icon = (
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden className="size-4">
-      <circle cx="6" cy="7" r="2.5" stroke="currentColor" strokeWidth="1.7" />
-      <circle cx="6" cy="17" r="2.5" stroke="currentColor" strokeWidth="1.7" />
-      <path d="M8.2 8.4 19 17M8.2 15.6 19 7" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-    </svg>
-  );
-  if (locked)
-    return (
-      <button type="button" onClick={() => openUpgrade("editor")} className={buttonClass("secondary", "sm")}>
-        {icon}
-        Edit
-      </button>
-    );
-  return (
-    <Link href={`/editor/${space}/${id}`} className={buttonClass("secondary", "sm")}>
-      {icon}
-      Edit
-    </Link>
-  );
-}
-
-/** The owner's "Download image" button for a screenshot. On the free plan it offers the upgrade. */
-function ImageDownloadButton({ image, locked }: { image: string; locked: boolean }) {
-  const [busy, setBusy] = useState(false);
-  async function download() {
-    if (locked) return openUpgrade("screenshotDownload");
-    setBusy(true);
-    try {
-      const res = await fetch(image, { cache: "no-store" });
-      if (!res.ok) throw new Error(String(res.status));
-      const url = URL.createObjectURL(await res.blob());
-      const name = document.title.replace(/\s*\|\s*Showthrough\s*$/, "").replace(/[\\/:*?"<>|]+/g, " ").trim() || "Screenshot";
-      const a = Object.assign(document.createElement("a"), { href: url, download: `${name}.png` });
-      document.body.append(a);
-      a.click();
-      a.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    } catch {
-      window.open(image, "_blank", "noopener");
-    } finally {
-      setBusy(false);
-    }
+/** Saves a screenshot under its title. */
+async function saveImage(image: string) {
+  try {
+    const res = await fetch(image, { cache: "no-store" });
+    if (!res.ok) throw new Error(String(res.status));
+    const url = URL.createObjectURL(await res.blob());
+    const name = document.title.replace(/\s*\|\s*Showthrough\s*$/, "").replace(/[\\/:*?"<>|]+/g, " ").trim() || "Screenshot";
+    const a = Object.assign(document.createElement("a"), { href: url, download: `${name}.png` });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  } catch {
+    window.open(image, "_blank", "noopener");
   }
-  return (
-    <button type="button" onClick={download} disabled={busy} className={buttonClass("secondary", "sm")}>
-      {busy ? "Downloading…" : "Download image"}
-    </button>
-  );
 }
 
 export type CtaState = { buttons: Cta[]; isOwner: boolean; enabled: boolean; loaded: boolean };
@@ -104,72 +60,145 @@ export function useCta(space: string, id: string) {
 }
 export type CtaHandle = ReturnType<typeof useCta>;
 
-/** The buttons viewers see under the video. Each shows, in small type, the site it opens. */
-export function CtaButtons({ cta }: { cta: CtaHandle }) {
-  if (!cta.buttons.length) return null;
+/** "cal.com and docs.example.com" */
+function sites(buttons: Cta[]) {
+  const hosts = [...new Set(buttons.map((b) => ctaHost(b.url)))];
+  if (hosts.length > 3) return `${hosts.slice(0, 2).join(", ")} and ${hosts.length - 2} more sites`;
+  return hosts.length > 1 ? `${hosts.slice(0, -1).join(", ")} and ${hosts.at(-1)}` : hosts[0];
+}
+
+/** The buttons under the video, with the sites they open. The owner adds and changes them here. */
+export function CtaButtons({ cta, owner }: { cta: CtaHandle; owner: boolean }) {
+  const [editing, setEditing] = useState(false);
+  const { buttons } = cta;
+  const canEdit = owner && cta.loaded && cta.isOwner;
+  // Buttons under videos are on the paid plan: on free, pressing it offers the upgrade.
+  const edit = () => (cta.enabled ? setEditing(true) : openUpgrade("cta"));
+  if (!buttons.length && !canEdit) return null;
   return (
-    <div className="mt-4 flex flex-wrap items-center gap-2">
-      {cta.buttons.map((b, i) => (
-        <a
-          key={`${b.url}-${i}`}
-          href={b.url}
-          target="_blank"
-          rel="noopener noreferrer nofollow ugc"
-          title={b.url}
-          className={buttonClass(i === 0 ? "primary" : "secondary", "md", "h-auto min-h-11 max-w-full py-1.5")}
-        >
-          <span className="flex min-w-0 flex-col items-start leading-tight">
-            <span className="truncate">{b.label}</span>
-            <span className="truncate text-[11.5px] font-normal opacity-60">{ctaHost(b.url)}</span>
-          </span>
-          <ArrowIcon />
+    <div className="mt-5 flex flex-wrap items-center gap-2">
+      {buttons.map((b, i) => (
+        <a key={`${b.url}-${i}`} href={b.url} target="_blank" rel="noopener noreferrer nofollow ugc" title={b.url} className={btn(i === 0 ? "primary" : "secondary", "md", "max-w-full max-sm:h-11 max-sm:w-full")}>
+          <span className="truncate">{b.label}</span>
+          <Icon name="arrow-up-right" />
         </a>
       ))}
+      {buttons.length > 0 && <span className="px-1.5 text-small text-faint">Opens {sites(buttons)}</span>}
+      {canEdit &&
+        (buttons.length ? (
+          <button type="button" onClick={edit} className={btn("quiet", "sm", "ml-auto")}>
+            Edit buttons
+          </button>
+        ) : (
+          <button type="button" onClick={edit} className={btn("new")}>
+            <Icon name="plus" className="-ml-0.5" />
+            Add a button
+          </button>
+        ))}
+      {editing && <CtaEditor cta={cta} onClose={() => setEditing(false)} />}
     </div>
   );
 }
 
-/**
- * The owner's tools for this video, shown in the page's top bar: the buttons under it,
- * Edit (or Download image for a screenshot), Embed and (on a team) who can see it.
- */
-export function CtaOwnerTools({
-  cta,
+/** What whoever recorded it can do, in the share page's top bar: Edit (or Download), and a menu. */
+export function OwnerTools({
   space,
   id,
+  src,
   title,
-  image = null,
-  downloadLocked = false,
-  editLocked = false,
-  fresh = false,
+  ready,
+  image,
+  downloadLocked,
+  editLocked,
+  fresh,
+  later,
 }: {
-  cta: CtaHandle;
   space: string;
   id: string;
-  title?: string | null;
-  /** A screenshot: "Download image" instead of "Edit", and no embed. */
-  image?: string | null;
-  downloadLocked?: boolean;
-  editLocked?: boolean;
+  /** The playlist, for downloading it as one MP4. */
+  src: string;
+  title: string | null;
+  /** False while its last seconds are still uploading. */
+  ready: boolean;
+  /** A screenshot: its picture. */
+  image: string | null;
+  downloadLocked: boolean;
+  editLocked: boolean;
   /** Just recorded: get the email preview ready in the background. */
-  fresh?: boolean;
+  fresh: boolean;
+  later: { saved: boolean; toggle: () => void } | null;
 }) {
-  const [open, setOpen] = useState(false);
   const [embed, setEmbed] = useState(false);
   const [email, setEmail] = useState(false);
-  const [rows, setRows] = useState<Row[]>([]);
+  const download = useVideoDownload();
+  const prepare = fresh && !image;
+  useEffect(() => (prepare ? prepareEmailPreview(space, id) : undefined), [prepare, space, id]);
+  const main = btn("secondary", "md", "max-sm:w-9 max-sm:px-0!");
+  return (
+    <>
+      {image ? (
+        // Downloading a screenshot is on the paid plan: on free it offers the upgrade.
+        <button type="button" onClick={() => (downloadLocked ? openUpgrade("screenshotDownload") : void saveImage(image))} aria-label="Download" className={main}>
+          <Icon name="download" />
+          <span className="hidden sm:inline">Download</span>
+        </button>
+      ) : editLocked ? (
+        <button type="button" onClick={() => openUpgrade("editor")} aria-label="Edit" className={main}>
+          <Icon name="scissors" />
+          <span className="hidden sm:inline">Edit</span>
+        </button>
+      ) : (
+        <Link href={`/editor/${space}/${id}`} aria-label="Edit" className={main}>
+          <Icon name="scissors" />
+          <span className="hidden sm:inline">Edit</span>
+        </Link>
+      )}
+      {(!image || later) && (
+        <DropdownMenu>
+          <DropdownMenuTrigger aria-label="More" title="More" className={iconBtn()}>
+            <Icon name="ellipsis" size={18} />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" sideOffset={6} className="w-52">
+            {!image && (
+              <>
+                <DropdownMenuItem disabled={!ready} onClick={() => download(src, title ?? "")}>
+                  <Icon name="download" />
+                  Download MP4
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setEmbed(true)}>
+                  <Icon name="code" />
+                  Embed
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setEmail(true)}>
+                  <Icon name="mail" />
+                  Copy for email
+                </DropdownMenuItem>
+              </>
+            )}
+            {later && (
+              <DropdownMenuItem onClick={later.toggle}>
+                <Icon name="bookmark" className={later.saved ? "fill-current" : ""} />
+                {later.saved ? "Saved for later" : "Save for later"}
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+      {!image && (
+        <>
+          <EmbedDialog space={space} id={id} title={title} open={embed} onOpenChange={setEmbed} />
+          <EmailDialog space={space} id={id} open={email} onOpenChange={setEmail} />
+        </>
+      )}
+    </>
+  );
+}
+
+/** Adds, changes and removes the buttons. */
+function CtaEditor({ cta, onClose }: { cta: CtaHandle; onClose: () => void }) {
+  const [rows, setRows] = useState<Row[]>(() => (cta.buttons.length ? cta.buttons.map((b) => row(b)) : [row()]));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const prepare = fresh && cta.isOwner && !image;
-  useEffect(() => (prepare ? prepareEmailPreview(space, id) : undefined), [prepare, space, id]);
-  if (!cta.isOwner) return null;
-  const { buttons } = cta;
-
-  function edit() {
-    setRows(buttons.length ? buttons.map((b) => row(b)) : [row()]);
-    setError("");
-    setOpen(true);
-  }
 
   const update = (key: number, patch: Partial<Cta>) => setRows((list) => list.map((r) => (r.key === key ? { ...r, ...patch } : r)));
 
@@ -186,7 +215,7 @@ export function CtaOwnerTools({
       const data = (await res.json().catch(() => ({}))) as { buttons?: Cta[]; error?: string };
       if (!res.ok) throw new Error(data.error || "Something went wrong. Try again.");
       cta.setButtons(data.buttons ?? []);
-      setOpen(false);
+      onClose();
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -195,61 +224,18 @@ export function CtaOwnerTools({
   }
 
   return (
-    <>
-      {/* Buttons under videos are on the paid plan: on free, pressing it offers the upgrade. */}
-      <button type="button" onClick={cta.enabled ? edit : () => openUpgrade("cta")} className={buttonClass("secondary", "sm")}>
-        {buttons.length ? (
-          "Edit buttons"
-        ) : (
-          <>
-            <span aria-hidden className="text-base leading-none">+</span> Add a button
-          </>
-        )}
-      </button>
-      {image ? <ImageDownloadButton image={image} locked={downloadLocked} /> : <EditButton space={space} id={id} locked={editLocked} />}
-      {!image && (
-        <>
-          <button type="button" onClick={() => setEmbed(true)} className={buttonClass("secondary", "sm")}>
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden className="size-4">
-              <path d="M8.5 7 3.5 12l5 5M15.5 7l5 5-5 5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            Embed
-          </button>
-          <EmbedDialog space={space} id={id} title={title} open={embed} onOpenChange={setEmbed} />
-          <button type="button" onClick={() => setEmail(true)} className={buttonClass("secondary", "sm")}>
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden className="size-4">
-              <rect x="3.5" y="5.5" width="17" height="13" rx="2.5" stroke="currentColor" strokeWidth="1.8" />
-              <path d="m4.5 7.5 7.5 6 7.5-6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            Copy for email
-          </button>
-          <EmailDialog space={space} id={id} open={email} onOpenChange={setEmail} />
-        </>
-      )}
-      <VideoVisibility space={space} id={id} />
-
-      <Dialog open={open} onOpenChange={(next) => !next && !busy && setOpen(false)}>
-        <DialogContent className="max-w-lg">
+      <Dialog open onOpenChange={(next) => !next && !busy && onClose()}>
+        <DialogContent>
           <form onSubmit={save}>
             <DialogHeader>
-              <DialogTitle>Buttons under your video</DialogTitle>
-              <DialogDescription>Book a call, try your product, read the doc. Viewers see each button and the site it opens.</DialogDescription>
+              <DialogTitle>Buttons under the video</DialogTitle>
+              <DialogDescription>Book a call, open your doc, try your product. People see the site each one opens.</DialogDescription>
             </DialogHeader>
 
-            <div className="mt-5 max-h-[50vh] space-y-3 overflow-y-auto pr-1">
+            <div className="-mx-1 mt-5 max-h-[50vh] space-y-3 overflow-y-auto px-1">
               {rows.map((r, i) => (
-                <div key={r.key} className="rounded-card border border-line p-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-semibold">Button {i + 1}</span>
-                    <button
-                      type="button"
-                      onClick={() => setRows((list) => list.filter((x) => x.key !== r.key))}
-                      className="text-sm text-muted hover:text-text"
-                    >
-                      Remove
-                    </button>
-                  </div>
-                  <div className="mt-2 grid gap-2 sm:grid-cols-[2fr_3fr]">
+                <div key={r.key} className="flex items-start gap-2 rounded-card border border-line p-3">
+                  <div className="flex min-w-0 flex-1 flex-col gap-2">
                     <input
                       autoFocus={i === rows.length - 1}
                       value={r.label}
@@ -257,7 +243,7 @@ export function CtaOwnerTools({
                       onChange={(e) => update(r.key, { label: e.target.value })}
                       placeholder="Book a call"
                       aria-label={`Button ${i + 1} label`}
-                      className={inputClass}
+                      className={input()}
                     />
                     <input
                       value={r.url}
@@ -267,35 +253,37 @@ export function CtaOwnerTools({
                       inputMode="url"
                       autoCapitalize="off"
                       spellCheck={false}
-                      className={inputClass}
+                      className={input()}
                     />
                   </div>
+                  <button type="button" onClick={() => setRows((list) => list.filter((x) => x.key !== r.key))} aria-label={`Remove button ${i + 1}`} className={iconBtn()}>
+                    <Icon name="trash-2" />
+                  </button>
                 </div>
               ))}
-              {rows.length === 0 && <p className="text-sm text-muted">No buttons. Save to remove them from the video.</p>}
             </div>
 
             {rows.length < CTA_MAX && (
-              <button type="button" onClick={() => setRows((list) => [...list, row()])} className={buttonClass("secondary", "sm", "mt-3")}>
-                <span aria-hidden className="text-base leading-none">+</span> Add another button
+              <button type="button" onClick={() => setRows((list) => [...list, row()])} className={btn("new", "md", "mt-3 w-full")}>
+                <Icon name="plus" />
+                {rows.length ? "Add another" : "Add a button"}
               </button>
             )}
             {error && (
-              <p role="alert" className="mt-3 text-sm text-danger">
+              <p role="alert" className="mt-3 text-small text-danger">
                 {error}
               </p>
             )}
             <DialogFooter>
-              <DialogClose className={buttonClass("ghost", "md")} disabled={busy}>
+              <DialogClose className={btn("quiet")} disabled={busy}>
                 Cancel
               </DialogClose>
-              <button type="submit" disabled={busy} className={buttonClass("primary", "md")}>
+              <button type="submit" disabled={busy} className={btn("primary")}>
                 {busy ? "Saving…" : "Save"}
               </button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
-    </>
   );
 }

@@ -80,7 +80,7 @@ export default async function SharedVideoPage({ params, searchParams }: PageProp
   const onDomain = Boolean(domain && (await spaceForDomain(domain).catch(() => null)) === space);
 
   return (
-    <div className="min-h-screen">
+    <div data-ui="app" className="min-h-dvh">
       {!shot && <FrameToEmbed space={space} id={id} />}
       <VideoSocial
         space={space}

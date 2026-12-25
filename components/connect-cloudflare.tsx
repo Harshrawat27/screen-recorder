@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { CLOUDFLARE_AUTHORIZE_URL, CLOUDFLARE_CLIENT_ID, CLOUDFLARE_SCOPES, cloudflareRedirectUri } from "@/lib/config";
-import { buttonClass } from "@/components/ui";
+import { btn } from "@/components/app/ui";
 
 export const OAUTH_STORAGE_KEY = "showthrough:cf-oauth";
 
@@ -31,7 +31,7 @@ export async function startCloudflareConnect() {
   window.location.assign(url.toString());
 }
 
-export function ConnectCloudflareButton({ label = "Connect Cloudflare", variant = "primary" as "primary" | "secondary" }) {
+export function ConnectCloudflareButton({ label = "Connect Cloudflare", size = "md" as "sm" | "md" | "lg" }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
@@ -48,11 +48,11 @@ export function ConnectCloudflareButton({ label = "Connect Cloudflare", variant 
 
   return (
     <div>
-      <button type="button" onClick={onClick} disabled={pending} className={buttonClass(variant, "md")}>
+      <button type="button" onClick={onClick} disabled={pending} className={btn("primary", size)}>
         {pending ? "Opening Cloudflare…" : label}
       </button>
       {error && (
-        <p role="alert" className="mt-2 text-sm text-danger">
+        <p role="alert" className="mt-2 text-small text-danger">
           {error}
         </p>
       )}

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { buttonClass } from "@/components/ui";
+import { Icon } from "@/components/app/icon";
+import { btn } from "@/components/app/ui";
 import { type TeamPerson, type Visibility, VisibilityDialog } from "@/components/visibility-dialog";
 
 type State = {
@@ -12,7 +13,7 @@ type State = {
   team: { ownerId: string; people: TeamPerson[] };
 };
 
-/** "Who can see this" under a team video, for the admin and whoever recorded it. */
+/** Who can find a team video in the library, in the share page's top bar, for the admin and whoever recorded it. */
 export function VideoVisibility({ space, id }: { space: string; id: string }) {
   const [state, setState] = useState<State | null>(null);
   const [open, setOpen] = useState(false);
@@ -32,13 +33,9 @@ export function VideoVisibility({ space, id }: { space: string; id: string }) {
   if (!state) return null;
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={buttonClass("secondary", "sm")}>
-        <svg viewBox="0 0 24 24" fill="none" aria-hidden className="size-4">
-          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-          <circle cx="9" cy="7" r="4" stroke="currentColor" strokeWidth="1.8" />
-          <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-        </svg>
-        Who can see this · {state.visibility === "chosen" ? "Chosen people" : "Team"}
+      <button type="button" onClick={() => setOpen(true)} title="Who can find it" className={btn("quiet", "md", "min-w-0 shrink! px-2.5! text-muted hover:text-text")}>
+        <Icon name={state.visibility === "chosen" ? "lock" : "users"} />
+        <span className="hidden truncate md:inline">{state.visibility === "chosen" ? "Only people you chose can find it" : "Everyone on the team can find it"}</span>
       </button>
       {open && (
         <VisibilityDialog

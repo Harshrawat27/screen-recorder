@@ -3,14 +3,14 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { buttonClass } from "@/components/ui";
+import { Row, btn, input } from "@/components/app/ui";
 
-// "Disconnect Cloudflare" on the profile page. It asks the person to type "disconnect" first,
+// "Disconnect" in Settings, Storage. It asks the person to type "disconnect" first,
 // because their library and share links stop working here until they connect again.
 
 const WORD = "disconnect";
 
-export function DisconnectCloudflare({ accountName, email, space }: { accountName: string | null; email: string; space: string }) {
+export function DisconnectCloudflare({ email, space }: { email: string; space: string }) {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
@@ -37,14 +37,12 @@ export function DisconnectCloudflare({ accountName, email, space }: { accountNam
   }
 
   return (
-    <section className="mt-8 max-w-xl rounded-panel border border-line bg-surface p-6 sm:p-8">
-      <h2 className="text-xl">Cloudflare connection</h2>
-      <p className="mt-1.5 text-muted">
-        Your videos are saved to {accountName ? <span className="font-semibold text-text">{accountName}</span> : "your Cloudflare account"}.
-      </p>
-      <button type="button" onClick={() => setOpen(true)} className={buttonClass("danger", "md", "mt-5")}>
-        Disconnect Cloudflare
-      </button>
+    <>
+      <Row title="Disconnect" note="Nothing is deleted. Recording stops until you connect again.">
+        <button type="button" onClick={() => setOpen(true)} className={btn("danger-quiet")}>
+          Disconnect
+        </button>
+      </Row>
 
       <Dialog
         open={open}
@@ -60,50 +58,33 @@ export function DisconnectCloudflare({ accountName, email, space }: { accountNam
           <form onSubmit={disconnect}>
             <DialogHeader>
               <DialogTitle>Disconnect Cloudflare?</DialogTitle>
-              <DialogDescription>Nothing is deleted. Your videos stay in your own Cloudflare.</DialogDescription>
+              <DialogDescription>
+                Nothing is deleted: your videos stay in your account. But your library here is empty, share links don&rsquo;t open and the
+                extension stops recording. Connect the same account later and everything comes back, links included.
+              </DialogDescription>
             </DialogHeader>
-            <ul className="mt-5 space-y-2 text-[15px] leading-relaxed">
-              <li className="flex gap-2.5">
-                <span aria-hidden className="mt-[9px] size-1.5 shrink-0 rounded-full bg-faint" />
-                Your library here will be empty and share links won&rsquo;t open until you connect again.
-              </li>
-              <li className="flex gap-2.5">
-                <span aria-hidden className="mt-[9px] size-1.5 shrink-0 rounded-full bg-faint" />
-                The extension stops recording. Connect it again from your library afterwards.
-              </li>
-              <li className="flex gap-2.5">
-                <span aria-hidden className="mt-[9px] size-1.5 shrink-0 rounded-full bg-faint" />
-                Connect the same Cloudflare account later and everything comes back, links included.
-              </li>
-            </ul>
-            <label className="mt-6 block text-sm text-muted">
-              Type <span className="font-semibold text-text">{WORD}</span> to confirm
-              <input
-                autoFocus
-                value={typed}
-                onChange={(e) => setTyped(e.target.value)}
-                autoComplete="off"
-                autoCapitalize="off"
-                spellCheck={false}
-                className="mt-2 h-11 w-full rounded-xl border border-line bg-canvas px-3.5 text-[15px] text-text outline-none! transition-colors placeholder:text-faint focus:border-text"
-              />
+            <label className="mt-5 block">
+              <span className="mb-1.5 block">
+                Type <b className="font-semibold">{WORD}</b> to confirm
+              </span>
+              <input autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoCapitalize="off" spellCheck={false} className={input()} />
             </label>
             {error && (
-              <p role="alert" className="mt-2 text-sm text-danger">
+              <p role="alert" className="mt-2 text-small text-danger">
                 {error}
               </p>
             )}
             <DialogFooter>
-              <DialogClose className={buttonClass("ghost", "md")} disabled={busy}>
+              <DialogClose className={btn("quiet")} disabled={busy}>
                 Cancel
               </DialogClose>
-              <button type="submit" disabled={!ready || busy} className={buttonClass("danger", "md", "disabled:opacity-40")}>
+              <button type="submit" disabled={!ready || busy} className={btn("danger")}>
                 {busy ? "Disconnecting…" : "Disconnect"}
               </button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
-    </section>
+    </>
   );
 }

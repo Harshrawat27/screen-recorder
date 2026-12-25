@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { buttonClass } from "@/components/ui";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Icon } from "@/components/app/icon";
+import { Field, btn, input } from "@/components/app/ui";
 import { embedCode, embedUrl } from "@/lib/embed";
 
 // "Embed": the code to put this video on any website (Notion, Webflow, WordPress, a help centre).
@@ -28,34 +29,28 @@ export function EmbedDialog({
   };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-[560px]!">
         <DialogHeader>
-          <DialogTitle>Embed this video</DialogTitle>
-          <DialogDescription>Paste the code into any website. It plays right there, like a normal video player.</DialogDescription>
+          <DialogTitle>Embed</DialogTitle>
+          <DialogDescription>Plays right on your page, like any video player. In Notion and Medium, pasting the link is enough.</DialogDescription>
         </DialogHeader>
-        <div className="mt-5 overflow-hidden rounded-xl border border-line bg-black">
+        <div className="mt-5 overflow-hidden rounded-card bg-stage">
           <iframe src={embedUrl(space, id).replace(/^https?:\/\/[^/]+/, "")} title="Preview" className="block aspect-video w-full border-0" allow="fullscreen" />
         </div>
-        <textarea
-          readOnly
-          value={code}
-          rows={4}
-          onFocus={(e) => e.currentTarget.select()}
-          aria-label="Embed code"
-          className="mt-4 w-full resize-none rounded-xl border border-line bg-sunken px-3 py-2.5 font-mono text-[12px] leading-relaxed text-muted outline-none"
-        />
-        <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" onClick={() => copy("code")} className={buttonClass("primary", "md")}>
-            {copied === "code" ? "Copied" : "Copy embed code"}
-          </button>
-          <button type="button" onClick={() => copy("link")} className={buttonClass("secondary", "md")}>
+        <div className="mt-4">
+          <Field label="Code">
+            <textarea readOnly value={code} rows={3} onFocus={(e) => e.currentTarget.select()} className={input("h-auto! resize-none py-2.5 font-mono text-small!")} />
+          </Field>
+        </div>
+        <DialogFooter>
+          <button type="button" onClick={() => copy("link")} className={btn("secondary")}>
             {copied === "link" ? "Copied" : "Copy link"}
           </button>
-        </div>
-        <p className="mt-4 text-[13px] leading-relaxed text-faint">
-          In Notion, Medium and similar tools, pasting the video&rsquo;s link is enough: it turns into the player on its own. On the free plan,
-          a small Showthrough tag shows in the corner.
-        </p>
+          <button type="button" onClick={() => copy("code")} className={btn("primary")}>
+            <Icon name={copied === "code" ? "check" : "copy"} />
+            {copied === "code" ? "Copied" : "Copy code"}
+          </button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Logo } from "@/components/header";
+import { FocusHead, FocusPage } from "@/components/app/focus";
+import { btn } from "@/components/app/ui";
 import { MacHandoff } from "@/components/mac-handoff";
-import { buttonClass } from "@/components/ui";
 import { createHandoff, macAccounts } from "@/lib/mac-handoff";
 import { requestOrigin } from "@/lib/origin";
 import { getSession } from "@/lib/session";
@@ -24,26 +24,22 @@ export default async function MacConnectPage({ searchParams }: { searchParams: P
   let content;
   if (!safeState) {
     content = (
-      <div>
-        <h1 className="text-[28px] font-bold tracking-[-0.02em]">Start from the app</h1>
-        <p className="mt-2 text-muted">Open Showthrough on your Mac and press Connect. It brings you back here.</p>
-      </div>
+      <FocusHead icon="laptop" title="Start from the app">
+        Open Showthrough on your Mac and press Connect. It brings you back here.
+      </FocusHead>
     );
   } else if (!accounts.length) {
     content = (
-      <div>
-        <h1 className="text-[28px] font-bold tracking-[-0.02em]">
-          {needsUpdate.length ? "Your team's video backend needs an update" : "Connect Cloudflare first"}
-        </h1>
-        <p className="mt-2 text-muted">
+      <>
+        <FocusHead icon={needsUpdate.length ? "refresh-cw" : "cloud"} title={needsUpdate.length ? "Your team’s storage needs an update" : "Connect Cloudflare first"}>
           {needsUpdate.length
-            ? "Ask your admin to press Update in their dashboard, then press Connect in the app again."
-            : "The app needs to know where to save your videos. Connect Cloudflare from your dashboard (one click), then press Connect in the app again. You can still save recordings on your Mac without connecting."}
-        </p>
-        <Link href="/dashboard" className={buttonClass("primary", "md", "mt-8")}>
-          Go to dashboard
+            ? "Ask your admin to press Update in their library, then press Connect in the app again."
+            : "The app needs to know where to save your videos. Connect Cloudflare from your library, then press Connect in the app again. Saving on your Mac works without it."}
+        </FocusHead>
+        <Link href="/dashboard" className={btn("primary", "lg", "mt-7 w-full")}>
+          Go to your library
         </Link>
-      </div>
+      </>
     );
   } else {
     const code = await createHandoff(user.id, accounts);
@@ -51,14 +47,5 @@ export default async function MacConnectPage({ searchParams }: { searchParams: P
     content = <MacHandoff href={href} places={accounts.map((a) => a.teamName)} />;
   }
 
-  return (
-    <div className="flex min-h-screen flex-col">
-      <header className="mx-auto w-full max-w-6xl px-5 py-5 sm:px-8">
-        <Logo />
-      </header>
-      <main className="flex flex-1 items-center justify-center px-5 pb-24">
-        <div className="w-full max-w-[480px] rounded-panel border border-line bg-surface p-8 shadow-pop sm:p-10">{content}</div>
-      </main>
-    </div>
-  );
+  return <FocusPage foot={false}>{content}</FocusPage>;
 }

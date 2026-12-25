@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { CheckIcon, buttonClass } from "@/components/ui";
+import { Icon } from "@/components/app/icon";
+import { btn, radio } from "@/components/app/ui";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { INDIVIDUAL_PRICE, MACS, TEAM_PRICE, UPGRADE_PRICE } from "@/lib/pricing";
 
 // The upgrade popup. On the free plan, paid features keep their buttons; using one opens this
@@ -16,7 +17,8 @@ type Feature = "comments" | "folders" | "team" | "notifications" | "cta" | "hide
 
 const EVENT = "showthrough:upgrade";
 
-export function openUpgrade(feature?: Feature) {
+/** "upgrade": an Individual buyer adding team members. "upgrade-appsumo": the same, bought on AppSumo. */
+export function openUpgrade(feature?: Feature | "upgrade" | "upgrade-appsumo") {
   window.dispatchEvent(new CustomEvent(EVENT, { detail: feature ?? null }));
 }
 
@@ -26,26 +28,26 @@ const PERKS: { key: Feature; title: string; body: string }[] = [
   // AI captions, titles and summaries: paused while they're polished (lib/plan.ts AI_PAUSED).
   // { key: "ai", title: "AI captions, titles and summaries", body: "Written while you record, ready the moment you stop." },
   { key: "notifications", title: "Live notifications", body: "Know the moment someone watches, comments or reacts." },
-  { key: "team", title: "Your whole team", body: `With the Team plan ($${TEAM_PRICE}): invite people into one shared library. No per-seat pricing.` },
+  { key: "team", title: "Your whole team, on the Team plan", body: "Invite people into one shared library. No per-seat pricing." },
   { key: "folders", title: "Folders", body: "Keep clients and projects apart." },
   { key: "upload", title: "Upload your own videos", body: "Add MP4s you already have and share them like your recordings." },
   { key: "editor", title: "Edit your videos", body: "Trim the start and end, cut out mistakes and pick the cover." },
   { key: "screenshotDownload", title: "Download your screenshots", body: "Save the marked-up image to your computer as a PNG." },
   { key: "cta", title: "Buttons under your videos", body: "Book a call, open your doc, try your product." },
-  { key: "hideBadge", title: "Your share pages, without our name", body: "Turn off “Recorded with Showthrough”." },
+  { key: "hideBadge", title: "Share pages without our name", body: "Turn off “Recorded with Showthrough”." },
 ];
 
 const HEADLINE: Record<Feature, string> = {
-  comments: "Comments and reactions come with the paid plan",
-  notifications: "Live notifications come with the paid plan",
-  team: "Teams come with the paid plan",
-  folders: "Folders come with the paid plan",
-  cta: "Buttons under videos come with the paid plan",
-  hideBadge: "Hiding our name comes with the paid plan",
-  upload: "Uploading videos comes with the paid plan",
-  screenshotDownload: "Downloading screenshots comes with the paid plan",
-  editor: "Editing videos comes with the paid plan",
-  ai: "AI captions and summaries come with the paid plan",
+  comments: "Comments and reactions come with a paid plan",
+  notifications: "Live notifications come with a paid plan",
+  team: "Teams come with a paid plan",
+  folders: "Folders come with a paid plan",
+  cta: "Buttons under videos come with a paid plan",
+  hideBadge: "Hiding our name comes with a paid plan",
+  upload: "Uploading videos comes with a paid plan",
+  screenshotDownload: "Downloading screenshots comes with a paid plan",
+  editor: "Editing videos comes with a paid plan",
+  ai: "AI captions and summaries come with a paid plan",
 };
 
 export function UpgradeHost() {
@@ -55,6 +57,7 @@ export function UpgradeHost() {
   const [upgrade, setUpgrade] = useState(false);
   // An AppSumo Individual buyer: their upgrade to Team is on AppSumo.
   const [sumo, setSumo] = useState(false);
+  const [plan, setPlan] = useState<"individual" | "team">("individual");
 
   useEffect(() => {
     const show = (event: Event) => {
@@ -63,6 +66,7 @@ export function UpgradeHost() {
       setSumo(raw === "upgrade-appsumo");
       setUpgrade(detail === "upgrade");
       setFeature(detail === "upgrade" ? "team" : (detail ?? null));
+      setPlan(detail === "team" ? "team" : "individual");
       setOpen(true);
     };
     window.addEventListener(EVENT, show);
@@ -92,70 +96,37 @@ export function UpgradeHost() {
   }, []);
 
   const first = feature ? PERKS.find((p) => p.key === feature) : null;
-  const perks = first ? [first, ...PERKS.filter((p) => p !== first)] : PERKS;
-
-  if (upgrade && sumo) {
+  // Individual to Team.
+  if (upgrade) {
+    const macs = sumo ? `${MACS.mac_appsumo} Mac licenses` : `${MACS.upgrade} more Mac licenses`;
     return (
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent>
           <DialogHeader>
-            <p className="inline-flex w-fit items-center gap-1.5 rounded-full bg-text px-2.5 py-0.5 text-xs font-semibold text-canvas">
-              <span className="size-1.5 rounded-full bg-[#F35733]" />
-              Team plan
-            </p>
-            <DialogTitle className="mt-3">Upgrade to Team on AppSumo</DialogTitle>
+            <DialogTitle>Invite your team</DialogTitle>
             <DialogDescription>
-              Your AppSumo Individual plan is for one person. Upgrade to the Team plan from your AppSumo account, and it unlocks here
-              on its own.
+              Your Individual plan is for one person.{sumo && " Upgrade from your AppSumo account, and it unlocks here on its own."}
             </DialogDescription>
           </DialogHeader>
-          <ul className="mt-5 space-y-3.5">
-            {["Unlimited team members in one shared library", "Share links on your own domain", `${MACS.mac_appsumo} Mac licenses`].map((text) => (
-              <li key={text} className="flex items-start gap-3">
-                <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-text text-canvas">
-                  <CheckIcon className="size-3" />
-                </span>
-                <span className="text-[15px] leading-snug">{text}</span>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-6 flex flex-wrap gap-2">
-            <a href="https://appsumo.com/account/products/" target="_blank" rel="noreferrer" className={buttonClass("primary", "md", "px-6")}>
-              Open AppSumo
-            </a>
-          </div>
-        </DialogContent>
-      </Dialog>
-    );
-  }
-
-  if (upgrade) {
-    return (
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <p className="inline-flex w-fit items-center gap-1.5 rounded-full bg-text px-2.5 py-0.5 text-xs font-semibold text-canvas">
-              <span className="size-1.5 rounded-full bg-[#F35733]" />
-              Team plan
+          <Perks list={["Unlimited people, one shared library", "Share links on your own domain", macs]} />
+          {!sumo && (
+            <p className="mt-5">
+              <b className="tabular text-display font-semibold tracking-[-0.02em]">${UPGRADE_PRICE}</b> <span className="text-muted">once, for life</span>
             </p>
-            <DialogTitle className="mt-3">Add your team for ${UPGRADE_PRICE}</DialogTitle>
-            <DialogDescription>Your Individual plan is for one person. Move to Team once, and keep it for life.</DialogDescription>
-          </DialogHeader>
-          <ul className="mt-5 space-y-3.5">
-            {["Unlimited team members in one shared library", "Share links on your own domain", `${MACS.upgrade} more Mac licenses, ${MACS.team} in all`, "Every future update"].map((text) => (
-              <li key={text} className="flex items-start gap-3">
-                <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-text text-canvas">
-                  <CheckIcon className="size-3" />
-                </span>
-                <span className="text-[15px] leading-snug">{text}</span>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-6 flex flex-wrap gap-2">
-            <a href="/buy?plan=upgrade" className={buttonClass("primary", "md", "px-6")}>
-              Upgrade for ${UPGRADE_PRICE}
-            </a>
-          </div>
+          )}
+          <DialogFooter>
+            <DialogClose className={btn("quiet")}>Cancel</DialogClose>
+            {sumo ? (
+              <a href="https://appsumo.com/account/products/" target="_blank" rel="noreferrer" className={btn("primary")}>
+                Open AppSumo
+                <Icon name="arrow-up-right" size={14} />
+              </a>
+            ) : (
+              <a href="/buy?plan=upgrade" className={btn("primary")}>
+                Upgrade to Team
+              </a>
+            )}
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     );
@@ -163,38 +134,56 @@ export function UpgradeHost() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <p className="inline-flex w-fit items-center gap-1.5 rounded-full bg-text px-2.5 py-0.5 text-xs font-semibold text-canvas">
-            <span className="size-1.5 rounded-full bg-[#F35733]" />
-            Paid plan
-          </p>
-          <DialogTitle className="mt-3">{feature ? HEADLINE[feature] : "Upgrade to get this"}</DialogTitle>
-          <DialogDescription>Pay once and keep it for life. No subscription: ${INDIVIDUAL_PRICE} for you, or ${TEAM_PRICE} for your whole team.</DialogDescription>
-        </DialogHeader>
-        <ul className="mt-5 space-y-3.5">
-          {perks.map((p) => (
-            <li key={p.key} className="flex items-start gap-3">
-              <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-text text-canvas">
-                <CheckIcon className="size-3" />
-              </span>
-              <span className="text-[15px] leading-snug">
-                <span className="font-semibold">{p.title}.</span> <span className="text-muted">{p.body}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-5 text-sm text-muted">Everything you have now stays free: unlimited recording, share links, search, download.</p>
-        <div className="mt-6 flex flex-wrap gap-2">
-          {/* /buy signs in if needed, then goes straight to checkout. */}
-          <a href={feature === "team" ? "/buy?plan=team" : "/buy"} className={buttonClass("primary", "md", "px-6")}>
-            {feature === "team" ? `Get Team for $${TEAM_PRICE}` : `Upgrade for $${INDIVIDUAL_PRICE}`}
-          </a>
-          <Link href="/pricing" onClick={() => setOpen(false)} className={buttonClass("secondary", "md", "px-6")}>
-            See pricing
-          </Link>
+      <DialogContent flush className="max-w-[720px]!">
+        <div className="overflow-y-auto overscroll-contain sm:flex">
+          <div className="min-w-0 flex-1 p-6 sm:p-7">
+            <DialogTitle className="pr-10 text-title! sm:pr-0">{feature ? HEADLINE[feature] : "This comes with a paid plan"}</DialogTitle>
+            <DialogDescription className="mt-1.5">{first?.body ?? "Pay once and keep it for life."}</DialogDescription>
+            <Perks list={PERKS.filter((p) => p !== first).map((p) => p.title)} />
+            <p className="mt-5 text-pretty text-small text-muted">What you have now stays free: unlimited recording, share links, search and downloads.</p>
+          </div>
+          <div className="flex flex-col gap-3 bg-ground p-6 sm:w-[296px] sm:shrink-0 sm:pt-16">
+            <div role="radiogroup" aria-label="Plan" className="flex flex-col gap-3">
+              {(
+                [
+                  ["individual", "Individual", "For one person", INDIVIDUAL_PRICE],
+                  ["team", "Team", "Unlimited people", TEAM_PRICE],
+                ] as const
+              ).map(([id, name, note, price]) => (
+                <label key={id} className={`flex cursor-pointer gap-3 rounded-card border bg-surface p-3.5 ${plan === id ? "border-text ring-1 ring-inset ring-text" : "border-line-strong"}`}>
+                  <input type="radio" name="plan" checked={plan === id} onChange={() => setPlan(id)} className={`${radio} mt-px`} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-medium">{name}</span>
+                    <span className="block text-small text-muted">{note}</span>
+                  </span>
+                  <span className="tabular text-heading font-semibold">${price}</span>
+                </label>
+              ))}
+            </div>
+            <p className="text-small text-muted">One payment. Every future update included.</p>
+            <div className="mt-auto pt-3">
+              {/* /buy signs in if needed, then goes straight to checkout. */}
+              <a href={`/buy?plan=${plan}`} className={btn("primary", "md", "w-full")}>
+                Get {plan === "team" ? "Team" : "Individual"}
+              </a>
+              <Link href="/pricing" onClick={() => setOpen(false)} className="mt-3 block text-center text-small text-muted underline-offset-2 hover:text-text hover:underline">
+                Compare plans
+              </Link>
+            </div>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
   );
 }
+
+const Perks = ({ list }: { list: string[] }) => (
+  <ul className="mt-5 flex flex-col gap-2.5">
+    {list.map((perk) => (
+      <li key={perk} className="flex gap-2.5">
+        <Icon name="check" className="mt-0.5 text-muted" />
+        {perk}
+      </li>
+    ))}
+  </ul>
+);

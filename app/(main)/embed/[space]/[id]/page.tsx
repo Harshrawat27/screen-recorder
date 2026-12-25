@@ -8,10 +8,10 @@ import { SHOT_FILE, isScreenshot } from "@/lib/screenshots";
 import { videoFileNames } from "@/lib/video-files-names";
 
 // The page inside an embed (<iframe>) on another website: just the player. Built once and kept for
-// five minutes, so a busy embed costs almost nothing to serve. Framing is allowed for this path
+// a minute, so a busy embed costs almost nothing to serve. Framing is allowed for this path
 // only (next.config.ts).
 
-export const revalidate = 300;
+export const revalidate = 60;
 // No pages are built ahead of time; each is built the first time it's opened, then cached.
 export async function generateStaticParams() {
   return [];
@@ -26,7 +26,8 @@ type Meta = { title?: string | null; thumbnail?: string | null; kind?: string | 
 
 async function readMeta(base: string): Promise<Meta | null> {
   try {
-    const res = await fetch(`${base}/meta.json`, { cache: "no-store", signal: AbortSignal.timeout(2500) });
+    // Not "no-store": Next.js refuses that on a page it keeps, and answers with an error instead.
+    const res = await fetch(`${base}/meta.json`, { next: { revalidate: 60 }, signal: AbortSignal.timeout(2500) });
     return res.ok ? ((await res.json()) as Meta) : null;
   } catch {
     return null;
@@ -48,14 +49,14 @@ export default async function EmbedPage({ params }: Params) {
   const meta = await readMeta(base);
   if (isScreenshot(meta)) {
     return (
-      <main className="grid h-dvh place-items-center overflow-hidden bg-black">
+      <main data-ui="app" data-lights="off" className="grid h-dvh place-items-center overflow-hidden bg-black">
         {/* eslint-disable-next-line @next/next/no-img-element -- served from the sender's own Cloudflare */}
         <img src={`${base}/${SHOT_FILE}`} alt={meta?.title || "Screenshot"} className="max-h-full max-w-full object-contain" />
       </main>
     );
   }
   return (
-    <main className="h-dvh overflow-hidden bg-black">
+    <main data-ui="app" data-lights="off" className="h-dvh overflow-hidden bg-black">
       <EmbedPlayer space={space} id={id} src={`${base}/${videoFileNames(meta?.thumbnail).master}`} poster={`${base}/${videoFileNames(meta?.thumbnail).thumb}`} badge={await showsBadge(ws.owner_id)} />
     </main>
   );

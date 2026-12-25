@@ -1,150 +1,178 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { buttonClass } from "@/components/ui";
+import { useEffect, useState } from "react";
+import { useSignOut } from "@/components/account-menu";
+import { Icon } from "@/components/app/icon";
+import { SavedText } from "@/components/app/saved-text";
+import { Field, Row, btn, input, segment, segments } from "@/components/app/ui";
+import { setTheme, useTheme } from "@/components/theme-toggle";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { authClient } from "@/lib/auth-client";
 
-// Profile → Account: the name people see (invites, comments, the team) and the email used to
-// sign in. A new email is confirmed with a 6-digit code sent to it (lib/auth.ts); everything on
-// the account (purchase, team, videos) stays as it is.
+// Settings, Profile: the name people see (invites, comments, the team), the email used to sign
+// in, the theme and signing out. A new email is confirmed with a 6-digit code sent to it
+// (lib/auth.ts); everything on the account (purchase, team, videos) stays as it is.
 
-const fieldClass =
-  "h-11 w-full min-w-0 rounded-xl border border-line bg-canvas px-3.5 text-[15px] text-text outline-none! transition-colors placeholder:text-faint focus:border-text";
-
-export function AccountSettings({ name: initialName, email: initialEmail, canChangeEmail = false }: { name: string; email: string; canChangeEmail?: boolean }) {
+export function AccountRows({ name, email, canChangeEmail = false }: { name: string; email: string; canChangeEmail?: boolean }) {
   const router = useRouter();
-  const [name, setName] = useState(initialName);
-  const [savedName, setSavedName] = useState(initialName);
-  const [email, setEmail] = useState(initialEmail);
-  const [newEmail, setNewEmail] = useState("");
-  const [code, setCode] = useState("");
-  const [step, setStep] = useState<"idle" | "email" | "code">("idle");
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
+  return (
+    <>
+      <Row title="Name" note="On your videos and comments.">
+        <SavedText
+          label="Your name"
+          value={name}
+          max={80}
+          required
+          save={async (next) => {
+            const { error } = await authClient.updateUser({ name: next });
+            if (error) throw new Error("Couldn’t save your name. Try again.");
+            router.refresh();
+            return next;
+          }}
+        />
+      </Row>
+      <EmailRow email={email} canChange={canChangeEmail} />
+    </>
+  );
+}
 
-  async function saveName() {
-    const next = name.replace(/\s+/g, " ").trim().slice(0, 80);
-    if (!next || next === savedName) return;
-    setBusy(true);
-    setMessage(null);
-    const { error } = await authClient.updateUser({ name: next });
-    setBusy(false);
-    if (error) return setMessage({ text: "Couldn’t save your name. Try again.", error: true });
-    setSavedName(next);
-    setName(next);
-    setMessage({ text: "Name saved." });
-    router.refresh();
-  }
+function EmailRow({ email: first, canChange }: { email: string; canChange: boolean }) {
+  const router = useRouter();
+  const [email, setEmail] = useState(first);
+  const [open, setOpen] = useState(false);
+  const [next, setNext] = useState("");
+  const [code, setCode] = useState("");
+  const [step, setStep] = useState<"email" | "code">("email");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
 
   async function sendCode() {
+    if (!next.trim() || busy) return;
     setBusy(true);
-    setMessage(null);
-    const { error } = await authClient.emailOtp.requestEmailChange({ newEmail: newEmail.trim() });
+    setError("");
+    const { error } = await authClient.emailOtp.requestEmailChange({ newEmail: next.trim() });
     setBusy(false);
-    if (error) return setMessage({ text: error.message || "Couldn’t send a code to that email.", error: true });
+    if (error) return setError(error.message || "Couldn’t send a code to that email.");
     setStep("code");
   }
 
   async function confirm(value = code) {
-    if (value.length !== 6) return;
+    if (value.length !== 6 || busy) return;
     setBusy(true);
-    setMessage(null);
-    const { error } = await authClient.emailOtp.changeEmail({ newEmail: newEmail.trim(), otp: value });
+    setError("");
+    const { error } = await authClient.emailOtp.changeEmail({ newEmail: next.trim(), otp: value });
     setBusy(false);
-    if (error) return setMessage({ text: error.message || "That code didn’t work. Check it, or send a new one.", error: true });
-    setEmail(newEmail.trim().toLowerCase());
-    setStep("idle");
-    setNewEmail("");
-    setCode("");
-    setMessage({ text: "Email changed. Sign in with it from now on (Google still works too)." });
+    if (error) return setError(error.message || "That code didn’t work. Check it, or send a new one.");
+    setEmail(next.trim().toLowerCase());
+    setOpen(false);
     router.refresh();
   }
 
   return (
-    <section className="mt-10 max-w-2xl rounded-panel border border-line bg-surface p-6 sm:p-8">
-      <h2 className="text-xl">Account</h2>
-
-      <label className="mt-5 block">
-        <span className="mb-1.5 block text-sm font-semibold">Name</span>
-        <span className="flex flex-col gap-2 sm:flex-row">
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} aria-label="Name" className={fieldClass} />
-          <button type="button" onClick={saveName} disabled={busy || !name.trim() || name.trim() === savedName} className={buttonClass("secondary", "md", "shrink-0")}>
-            Save
-          </button>
-        </span>
-      </label>
-
-      <div className="mt-6">
-        <p className="mb-1.5 text-sm font-semibold">Email</p>
-        {step === "idle" && (
-          <div className="flex items-center justify-between gap-3">
-            <span className="min-w-0 truncate text-[15px]">{email}</span>
-            {canChangeEmail && (
-              <button type="button" onClick={() => { setStep("email"); setMessage(null); }} className={buttonClass("secondary", "md", "shrink-0")}>
-                Change email
-              </button>
-            )}
-          </div>
-        )}
-        {step === "email" && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (newEmail.trim()) void sendCode();
-            }}
-            className="flex flex-col gap-2 sm:flex-row"
-          >
-            <input type="email" autoFocus value={newEmail} onChange={(e) => setNewEmail(e.target.value)} placeholder="you@company.com" aria-label="New email" className={fieldClass} />
-            <button type="submit" disabled={busy || !newEmail.trim()} className={buttonClass("primary", "md", "shrink-0")}>
-              {busy ? "Sending…" : "Send code"}
-            </button>
-            <button type="button" onClick={() => setStep("idle")} className={buttonClass("ghost", "md", "shrink-0")}>
-              Cancel
-            </button>
-          </form>
-        )}
-        {step === "code" && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void confirm();
-            }}
-          >
-            <p className="mb-2 text-sm text-muted">
-              Enter the 6-digit code we sent to <span className="font-semibold text-text">{newEmail.trim()}</span>.
-            </p>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <input
-                autoFocus
-                value={code}
-                onChange={(e) => {
-                  const value = e.target.value.replace(/\D/g, "").slice(0, 6);
-                  setCode(value);
-                  if (value.length === 6) void confirm(value);
-                }}
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                placeholder="123456"
-                aria-label="Code"
-                className={`${fieldClass} font-mono tracking-[0.3em]`}
-              />
-              <button type="submit" disabled={busy || code.length !== 6} className={buttonClass("primary", "md", "shrink-0")}>
-                {busy ? "Confirming…" : "Confirm"}
-              </button>
-              <button type="button" onClick={() => { setStep("idle"); setCode(""); }} className={buttonClass("ghost", "md", "shrink-0")}>
-                Cancel
-              </button>
-            </div>
-          </form>
-        )}
-      </div>
-
-      {message && (
-        <p role={message.error ? "alert" : "status"} className={`mt-4 text-sm ${message.error ? "text-danger" : "text-muted"}`}>
-          {message.text}
-        </p>
+    <Row title="Email" note="Used to sign in. Google keeps working too.">
+      <span className="min-w-0 truncate text-muted">{email}</span>
+      {canChange && (
+        <button type="button" onClick={() => setOpen(true)} className={btn("secondary")}>
+          Change
+        </button>
       )}
-    </section>
+      <Dialog
+        open={open}
+        onOpenChange={(o) => !busy && setOpen(o)}
+        onOpenChangeComplete={(isOpen) => {
+          if (isOpen) return;
+          setNext("");
+          setCode("");
+          setStep("email");
+          setError("");
+        }}
+      >
+        <DialogContent>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void (step === "email" ? sendCode() : confirm());
+            }}
+          >
+            <DialogHeader>
+              <DialogTitle>{step === "email" ? "Change your email" : "Check your new email"}</DialogTitle>
+              <DialogDescription>{step === "email" ? "We’ll send a code to the new address." : `We sent a 6-digit code to ${next.trim()}.`}</DialogDescription>
+            </DialogHeader>
+            <div className="mt-5">
+              {step === "email" ? (
+                <Field label="New email" error={error}>
+                  <input type="email" autoFocus value={next} onChange={(e) => setNext(e.target.value)} placeholder="you@company.com" className={input()} />
+                </Field>
+              ) : (
+                <Field label="Code" error={error}>
+                  <input
+                    autoFocus
+                    value={code}
+                    onChange={(e) => {
+                      const value = e.target.value.replace(/\D/g, "").slice(0, 6);
+                      setCode(value);
+                      if (value.length === 6) void confirm(value);
+                    }}
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    placeholder="123456"
+                    className={input("tabular tracking-[0.3em]")}
+                  />
+                </Field>
+              )}
+            </div>
+            <DialogFooter>
+              <DialogClose className={btn("quiet")} disabled={busy}>
+                Cancel
+              </DialogClose>
+              <button type="submit" disabled={busy || (step === "email" ? !next.trim() : code.length !== 6)} className={btn("primary")}>
+                {step === "email" ? (busy ? "Sending…" : "Send code") : busy ? "Confirming…" : "Change email"}
+              </button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </Row>
+  );
+}
+
+export function ThemeChoice() {
+  const theme = useTheme();
+  const [system, setSystem] = useState(false);
+  useEffect(() => {
+    try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- only the browser knows it
+      setSystem(!localStorage.getItem("theme") && !/(?:^|; )theme=(light|dark)/.test(document.cookie));
+    } catch {}
+  }, []);
+  const now = system ? "system" : theme;
+  return (
+    <div role="group" aria-label="Theme" className={segments}>
+      {(["light", "dark", "system"] as const).map((t) => (
+        <button
+          key={t}
+          type="button"
+          aria-pressed={now === t}
+          onClick={() => {
+            setSystem(t === "system");
+            setTheme(t);
+          }}
+          className={segment(now === t)}
+        >
+          {t !== "system" && <Icon name={t === "light" ? "sun" : "moon"} size={14} />}
+          {t === "light" ? "Light" : t === "dark" ? "Dark" : "System"}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function SignOutButton() {
+  const { busy, signOut } = useSignOut();
+  return (
+    <button type="button" onClick={signOut} disabled={busy} className={btn("secondary")}>
+      {busy ? "Signing out…" : "Sign out"}
+    </button>
   );
 }

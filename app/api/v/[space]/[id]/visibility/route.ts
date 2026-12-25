@@ -40,7 +40,7 @@ export async function GET(_request: Request, { params }: Params) {
     recordedBy: video.recordedBy ?? null,
     visibility: video.visibility ?? "team",
     sharedWith: video.sharedWith ?? [],
-    team: { ownerId: ws.owner_id, people: people.map(({ id, name, email }) => ({ id, name, email })) },
+    team: { ownerId: ws.owner_id, people: people.map(({ id, name, email, image }) => ({ id, name, email, image })) },
   });
 }
 

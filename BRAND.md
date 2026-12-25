@@ -84,6 +84,32 @@ The mark is a white "record" dot with a soft white halo, centred on the orange (
 - In the UI: `LogoMark` (flat shapes, crisp at any size).
 - Browser tab and home-screen icons: `app/icon.svg` (detailed: shaded tile, faint grain, highlight and soft shadow on the dot), with `app/favicon.ico` and `app/apple-icon.png` rendered from it.
 
-## Dashboard direction
+## The app
 
-Follow the same tokens: `canvas` page, `surface` sidebar and cards, `line` dividers, video thumbnails on `stage` at 16px radius, a single primary (ink) **New video** button top-right, orange only for active nav item indicator, recording states and progress. Light and dark from day one.
+Everything people use after the website: the dashboard, settings, share pages, both editors, sign in and setup. It is quieter than the website on purpose, because people look at it all day and the videos should be the loudest thing on the screen.
+
+**How it switches on.** Put `data-ui="app"` on the page's outermost element. `:root:has([data-ui="app"])` in `app/globals.css` then gives the whole document (popups too) the app's colors, corners and type. Add `data-lights="off"` for the editors, which are dark for everyone. The website's own values don't change.
+
+**Rules**
+
+- **Orange is a light, not a color.** Only for: recording, live, unread, "this needs you", and now (the playhead, the player's position). `Light` draws it. Never on buttons, links or decoration.
+- **Ink does the work.** The main button is black (white in dark). One per screen: what most people came to do.
+- **A dashed edge means "add something here"**: New folder, Invite, Add a cut. `btn("new")`.
+- **The picture first.** A video is its picture, its name and one quiet line. No box around it.
+- **People are circles, organizations are rounded squares.** `Face` and `OrgMark`.
+- **Say less.** A setting is a name and at most one short line. No paragraphs that explain the screen. Numbers use `tabular`.
+- **The same thing has the same name and the same icon everywhere.** Icons are Lucide, one line weight, in `components/app/icon.tsx`.
+
+**Color.** `canvas` is the page, `surface` floats above it (popups, menus, fields), `ground` is the sidebar and quiet strips, `sunken` is hover and selected. Lines: `line` between things, `line-strong` around buttons, `control` around fields. Text: `text`, `muted`, `faint` (still readable on every one of these).
+
+**Type.** Instrument Sans only; Newsreader stays on the website. `text-display` 28/34 for sign in and setup, `text-title` 20/26 for a video's name, `text-heading` 16/22 for sections, 14/20 for everything else, `text-small` 13/18 for second lines. Weights 400, 500 and 600.
+
+**Shape.** 8px buttons and fields, 12px cards and pictures, 16px popups. Buttons are 36px tall, 28 in rows, 44 when they are the only thing on the page. 4px grid.
+
+**Where things are**
+
+- `components/app/ui.tsx`: `btn`, `iconBtn`, `input`, `radio`, `checkbox`, `Row`, `Rows`, `Section`, `Badge`, `Meter`, `Notice`, `Empty`, `Field`, `tab`, `segment`. Use these before styling anything by hand.
+- `components/app/focus.tsx`: pages with one thing to do (sign in, join, connect).
+- `components/app/editor.tsx`: the rail, panels, sliders and timeline both editors share.
+- `components/app/player-controls.tsx`: the player on share pages and in embeds.
+- Settings are a popup over the page you were on (`app/(main)/dashboard/@settings`), opened from your name at the bottom of the sidebar. The sidebar never changes. On phones it fills the screen.

@@ -6,6 +6,7 @@
 
 import * as React from "react";
 import { Command as CommandPrimitive } from "cmdk";
+import { Icon } from "@/components/app/icon";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 const join = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(" ");
@@ -32,7 +33,8 @@ function CommandDialog({
     <Dialog {...props}>
       <DialogContent
         showCloseButton={showCloseButton}
-        className={join("top-[14vh]! max-w-xl! translate-y-0! overflow-hidden p-0! sm:p-0!", className)}
+        flush
+        className={join("top-[14vh]! max-w-[560px]! translate-y-0!", className)}
       >
         <DialogHeader className="sr-only">
           <DialogTitle>{title}</DialogTitle>
@@ -46,14 +48,11 @@ function CommandDialog({
 
 function CommandInput({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.Input>) {
   return (
-    <div data-slot="command-input-wrapper" className="flex h-14 items-center gap-3 border-b border-line px-4">
-      <svg viewBox="0 0 20 20" fill="none" aria-hidden className="size-[18px] shrink-0 text-muted">
-        <circle cx="9" cy="9" r="5.5" stroke="currentColor" strokeWidth="1.7" />
-        <path d="M13.2 13.2L17 17" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-      </svg>
+    <div data-slot="command-input-wrapper" className="flex h-14 shrink-0 items-center gap-3 border-b border-line px-4">
+      <Icon name="search" size={18} className="text-muted" />
       <CommandPrimitive.Input
         data-slot="command-input"
-        className={join("h-full w-full bg-transparent text-[15px] outline-none! placeholder:text-faint disabled:opacity-50", className)}
+        className={join("h-full w-full bg-transparent text-sm outline-none! placeholder:text-faint disabled:opacity-50", className)}
         {...props}
       />
     </div>
@@ -79,7 +78,7 @@ function CommandGroup({ className, ...props }: React.ComponentProps<typeof Comma
     <CommandPrimitive.Group
       data-slot="command-group"
       className={join(
-        "overflow-hidden text-text [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pb-1.5 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-faint",
+        "overflow-hidden text-text [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pb-1.5 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:text-small [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-faint",
         className,
       )}
       {...props}
@@ -96,7 +95,7 @@ function CommandItem({ className, ...props }: React.ComponentProps<typeof Comman
     <CommandPrimitive.Item
       data-slot="command-item"
       className={join(
-        "relative flex cursor-default select-none items-center gap-3 rounded-xl px-2.5 py-2 text-[14px] outline-none data-[disabled=true]:pointer-events-none data-[selected=true]:bg-sunken data-[disabled=true]:opacity-50",
+        "relative flex min-h-9 cursor-pointer select-none items-center gap-3 rounded-control px-2 py-1.5 text-sm outline-none data-[disabled=true]:pointer-events-none data-[selected=true]:bg-sunken data-[disabled=true]:opacity-50",
         className,
       )}
       {...props}
@@ -105,7 +104,7 @@ function CommandItem({ className, ...props }: React.ComponentProps<typeof Comman
 }
 
 function CommandShortcut({ className, ...props }: React.ComponentProps<"span">) {
-  return <span data-slot="command-shortcut" className={join("ml-auto text-xs tracking-widest text-faint", className)} {...props} />;
+  return <span data-slot="command-shortcut" className={join("ml-auto text-small text-faint", className)} {...props} />;
 }
 
 export { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator, CommandShortcut };

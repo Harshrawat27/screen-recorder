@@ -12,6 +12,17 @@ export const FREE = {
 };
 export const PRICE = { storagePerGbMonth: 0.015, classAPerMillion: 4.5, classBPerMillion: 0.36 };
 
+export function size(bytes: number) {
+  if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(1)} GB`;
+  if (bytes >= 1e6) return `${Math.round(bytes / 1e6)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1e3))} KB`;
+}
+
+export const money = (n: number) => (n < 0.01 ? "less than $0.01" : `$${n.toFixed(2)}`);
+
+/** What Cloudflare charges a month for storage above the free plan. */
+export const storageCost = (bytes: number) => (Math.max(0, bytes - FREE.storageBytes) / 1e9) * PRICE.storagePerGbMonth;
+
 export type Usage = {
   storage: {
     bytes: number;

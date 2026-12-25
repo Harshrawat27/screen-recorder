@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { buttonClass } from "@/components/ui";
+import { Face, btn, checkbox, radio } from "@/components/app/ui";
 import {
   Dialog,
   DialogClose,
@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dialog";
 
 /** Someone in the team, for "Who can see this". */
-export type TeamPerson = { id: string; name: string; email: string };
+export type TeamPerson = { id: string; name: string; email: string; image?: string | null };
 export type Visibility = "team" | "chosen";
 
 /**
@@ -69,22 +69,12 @@ export function VisibilityDialog({
     }
   }
 
-  const option = (value: 'team' | 'chosen', title: string, body: string) => (
-    <label
-      className={`flex cursor-pointer gap-3 rounded-card border p-3.5 transition-colors ${
-        visibility === value ? 'border-text bg-sunken' : 'border-line hover:bg-sunken/60'
-      }`}
-    >
-      <input
-        type='radio'
-        name='visibility'
-        checked={visibility === value}
-        onChange={() => setVisibility(value)}
-        className='mt-1 accent-[var(--color-text)]'
-      />
+  const option = (value: Visibility, name: string, note: string) => (
+    <label className={`flex cursor-pointer gap-3 rounded-card border p-3.5 ${visibility === value ? "border-text ring-1 ring-inset ring-text" : "border-line-strong"}`}>
+      <input type="radio" name="visibility" checked={visibility === value} onChange={() => setVisibility(value)} className={`${radio} mt-px`} />
       <span>
-        <span className='block font-semibold'>{title}</span>
-        <span className='block text-sm text-muted'>{body}</span>
+        <span className="block font-medium">{name}</span>
+        <span className="block text-small text-muted">{note}</span>
       </span>
     </label>
   );
@@ -96,22 +86,23 @@ export function VisibilityDialog({
           <DialogHeader>
             <DialogTitle>Who can see this</DialogTitle>
             <DialogDescription>
-              Who can find &ldquo;{title}&rdquo; in their dashboard. Anyone
-              you send the link to can still watch it.
+              Who finds &ldquo;{title}&rdquo; in their library. Anyone with the link can still watch.
             </DialogDescription>
           </DialogHeader>
           <div className='mt-5 space-y-2'>
-            {option('team', 'Everyone on the team', 'Teammates can find it in your library.')}
+            {option('team', 'Everyone on the team', 'Teammates find it under Team.')}
             {option('chosen', 'Only people I choose', 'Your admin and the people you pick.')}
           </div>
           {visibility === 'chosen' && (
-            <div className='mt-3 max-h-56 space-y-1 overflow-y-auto rounded-card border border-line p-2'>
+            <div className='mt-3 max-h-56 divide-y divide-line overflow-y-auto rounded-card border border-line'>
               {people.length ? (
                 people.map((p) => (
-                  <label
-                    key={p.id}
-                    className='flex cursor-pointer items-center gap-3 rounded-control px-2 py-2 hover:bg-sunken'
-                  >
+                  <label key={p.id} className='flex min-h-[52px] cursor-pointer items-center gap-3 px-3.5 py-2 hover:bg-ground'>
+                    <Face name={p.name} image={p.image} />
+                    <span className='min-w-0 flex-1'>
+                      <span className='block truncate font-medium'>{p.name}</span>
+                      <span className='block truncate text-small text-muted'>{p.email}</span>
+                    </span>
                     <input
                       type='checkbox'
                       checked={chosen.has(p.id)}
@@ -123,31 +114,25 @@ export function VisibilityDialog({
                           return next;
                         })
                       }
-                      className='accent-[var(--color-text)]'
+                      className={checkbox}
                     />
-                    <span className='min-w-0'>
-                      <span className='block truncate text-sm font-semibold'>{p.name}</span>
-                      <span className='block truncate text-xs text-muted'>{p.email}</span>
-                    </span>
                   </label>
                 ))
               ) : (
-                <p className='px-2 py-2 text-sm text-muted'>
-                  No one else to choose yet. Only you and your admin will see it.
-                </p>
+                <p className='px-3.5 py-3 text-muted'>No one else to choose yet. Only you and your admin will see it.</p>
               )}
             </div>
           )}
           {error && (
-            <p role='alert' className='mt-3 text-sm text-danger'>
+            <p role='alert' className='mt-3 text-small text-danger'>
               {error}
             </p>
           )}
           <DialogFooter>
-            <DialogClose className={buttonClass('ghost', 'md')} disabled={busy}>
+            <DialogClose className={btn('quiet')} disabled={busy}>
               Cancel
             </DialogClose>
-            <button type='submit' disabled={busy} className={buttonClass('primary', 'md')}>
+            <button type='submit' disabled={busy} className={btn('primary')}>
               {busy ? 'Saving…' : 'Save'}
             </button>
           </DialogFooter>
