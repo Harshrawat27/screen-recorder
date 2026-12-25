@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { buttonClass } from "@/components/ui";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PartBar, Waveform } from "@/components/video-editor";
 import "./studio-editor.css";
 import { TEXT_FONTS, fontOf, loadTextFonts, textBox } from "@/lib/studio/text";
-import { type Size, type Sounds, type Step, OUTPUT, decodeSounds, exportMp4, exportToCloud, sizesFor } from "@/lib/studio/export";
+import { type Size, type Step, OUTPUT, decodeSounds, exportMp4, exportToCloud, sizesFor } from "@/lib/studio/export";
 import {
   type Corner,
   type Edits,
@@ -25,7 +25,11 @@ import {
   SPEEDS,
   type TextAnim,
   type TextLayer,
+  type CursorFixes,
+  type Input,
+  type Paths,
   TEXT_ANIMS,
+  applySpots,
   aspectRatio,
   baseLayout,
   isSplit,
@@ -42,7 +46,9 @@ import {
   readInput,
   shiftInput,
 } from "@/lib/studio/project";
-import { type Tracked, findCursorOffset, trackCursor } from "@/lib/studio/calibrate";
+import { CursorFinder } from "@/lib/studio/cursor-finder";
+import type { Heard } from "@/lib/studio/sound-job";
+import { SoundPlayer } from "@/lib/studio/sound-player";
 import { BACKGROUNDS, drawFrame, screenMapping, screenPlaceAt } from "@/lib/studio/render";
 import { WALLPAPERS, backgroundBlob, listUploads, loadBackground, removeUpload, saveUpload, wallpaperUrl } from "@/lib/studio/backgrounds";
 import type { Grant } from "@/lib/upload-video";
@@ -54,8 +60,9 @@ import type { Grant } from "@/lib/upload-video";
 
 export type StudioSource = { kind: "local"; id: string; extensionId: string | null } | { kind: "cloud"; base: string; space: string; id: string };
 
-const BUCKETS = 1600; // slices of the sound row
+const BUCKETS = 1600; // slices of the sound row, at least
 const NEW_PART = 3;
+const SHOW_MS = 80; // how often the editor follows the playhead while playing
 const STEP_TEXT: Record<Step, string> = {
   preparing: "Getting ready…",
   rendering: "Making your video…",
@@ -731,7 +738,31 @@ type TimelineProps = {
   texts: TextLayer[];
   time: number;
   undo: () => void;
+  video: React.RefObject<HTMLVideoElement | null>;
 };
+
+/**
+ * The playhead. While playing it moves by itself with every frame, so nothing else on the
+ * timeline (which can be hundreds of parts) has to be drawn again for it.
+ */
+function Playhead({ time, playing, video, start, span, width }: { time: number; playing: boolean; video: TimelineProps["video"]; start: number; span: number; width: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    let frame = 0;
+    const place = () => {
+      const t = (playing && video.current?.currentTime) || time;
+      if (ref.current) ref.current.style.transform = `translateX(${((t - start) / span) * width}px)`;
+      if (playing) frame = requestAnimationFrame(place);
+    };
+    place();
+    return () => cancelAnimationFrame(frame);
+  }, [time, playing, video, start, span, width]);
+  return (
+    <div ref={ref} className="pointer-events-none absolute -left-px bottom-0 top-3 z-40 w-0.5 bg-text will-change-transform" data-testid="playhead">
+      <span className="absolute -left-[5px] -top-1 size-3 rounded-full bg-text ring-2 ring-surface" />
+    </div>
+  );
+}
 
 function Timeline({
   addSpeed,
@@ -765,6 +796,7 @@ function Timeline({
   texts,
   time,
   undo,
+  video,
 }: TimelineProps) {
   const speedPicked = picked?.kind === "speed" ? (speeds.find((s) => s.id === picked.id) ?? null) : null;
   const trackRef = useRef<HTMLDivElement>(null);
@@ -845,7 +877,7 @@ function Timeline({
   useEffect(() => () => cancelAnimationFrame(wheelFrame.current), []);
   // While playing zoomed in, the timeline follows the playhead (set while drawing, so the move
   // shows on the same frame; it settles at once because the new window holds the playhead).
-  if (playing && view && (time > view.end - span * 0.05 || time < view.start)) {
+  if (playing && view && (time > view.end - Math.max(0.2, span * 0.05) || time < view.start)) {
     const next = windowFor(time - span * 0.1, span);
     if (!next || next.start !== view.start || next.end !== view.end) setView(next);
   }
@@ -1190,10 +1222,7 @@ function Timeline({
                 </PartBar>
               ))}
             </div>
-            {/* Playhead */}
-            <div className="pointer-events-none absolute bottom-0 top-3 z-40 w-0.5 -translate-x-1/2 bg-text" style={{ left: pct(time) }}>
-              <span className="absolute -left-[5px] -top-1 size-3 rounded-full bg-text ring-2 ring-surface" />
-            </div>
+            <Playhead time={time} playing={playing} video={video} start={shown.start} span={span} width={timelineWidth} />
           </div>
         </div>
         {/* Which part the timeline shows (when zoomed in) */}
@@ -1236,7 +1265,10 @@ export function StudioEditor({
   const [loadError, setLoadError] = useState("");
   const [recording, setRecording] = useState<StudioRecording | null>(null);
   const [edits, setEdits] = useState<Edits | null>(null);
-  const [sounds, setSounds] = useState<Sounds | null>(null);
+  // The sound (decoded as it plays), which of the two it has, and the search for the cursor.
+  const [sound, setSound] = useState<SoundPlayer | null>(null);
+  const [has, setHas] = useState<Heard>({ voice: false, sound: false });
+  const [finder, setFinder] = useState<CursorFinder | null>(null);
   const [title, setTitle] = useState(initialTitle ?? "");
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -1263,7 +1295,6 @@ export function StudioEditor({
   const screenRef = useRef<HTMLVideoElement>(null);
   const cameraRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const audioRef = useRef<{ ctx: AudioContext; nodes: AudioBufferSourceNode[] } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const nextId = useRef(1000);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -1277,6 +1308,8 @@ export function StudioEditor({
   // ---- Loading ----
   useEffect(() => {
     let cancelled = false;
+    let player: SoundPlayer | null = null;
+    let search: CursorFinder | null = null;
     const load = async () => {
       try {
         let rec: StudioRecording | null = null;
@@ -1314,10 +1347,12 @@ export function StudioEditor({
           } catch {}
         }
         setTitle((t) => t || keptTitle || rec.project.title || "Studio recording");
+        player = new SoundPlayer(rec.files.audio, rec.project.audioTracks ?? []);
+        player.has.then((h) => !cancelled && setHas(h));
+        setSound(player);
+        search = new CursorFinder(rec);
+        setFinder(search);
         setPhase("ready");
-        decodeSounds(rec.files.audio, rec.project.audioTracks ?? [])
-          .then((s) => !cancelled && setSounds(s))
-          .catch(() => !cancelled && setSounds({ voice: null, sound: null, sampleRate: 48000 }));
       } catch (err) {
         if (cancelled) return;
         if ((err as Error).message === "no_extension") setPhase("noext");
@@ -1330,6 +1365,8 @@ export function StudioEditor({
     load();
     return () => {
       cancelled = true;
+      player?.close();
+      search?.stop();
     };
   }, [source]);
 
@@ -1339,56 +1376,74 @@ export function StudioEditor({
   const input = useMemo(() => (rawInput ? shiftInput(rawInput, offset) : null), [rawInput, offset]);
   const needsOffset = Boolean(rawInput?.drawCursor && edits && edits.offset === undefined);
   useEffect(() => {
-    if (!needsOffset || !recording || !rawInput) return;
-    const abort = new AbortController();
-    findCursorOffset(recording, rawInput, abort.signal)
-      .catch(() => null)
-      .then((found) => {
-        if (abort.signal.aborted) return;
-        setEdits((e) => {
-          if (!e) return e;
-          if (!found) return { ...e, offset: null };
-          // Automatic zooms were placed from the notes: they move along.
-          const zooms = e.zooms.map((z) => (z.auto && z.targets ? { ...z, targets: z.targets.map((p) => ({ ...p, x: p.x + found.x, y: p.y + found.y })) } : z));
-          return { ...e, offset: found, zooms };
-        });
+    if (!needsOffset || !finder || !rawInput) return;
+    let cancelled = false;
+    finder.offset(rawInput).then((found) => {
+      if (cancelled) return;
+      setEdits((e) => {
+        if (!e) return e;
+        if (!found) return { ...e, offset: null };
+        // Automatic zooms were placed from the notes: they move along.
+        const zooms = e.zooms.map((z) => (z.auto && z.targets ? { ...z, targets: z.targets.map((p) => ({ ...p, x: p.x + found.x, y: p.y + found.y })) } : z));
+        return { ...e, offset: found, zooms };
       });
-    return () => abort.abort();
-  }, [needsOffset, recording, rawInput]);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [needsOffset, finder, rawInput]);
 
   // Then the cursor is followed frame by frame wherever it moved, so the bigger one never lags
-  // behind the recorded one (see trackCursor). Takes a few seconds, in the background.
-  const [tracked, setTracked] = useState<Tracked | null>(null);
+  // behind the recorded one. Long recordings take a while: it happens in the background, and
+  // playing comes first (see lib/studio/cursor-finder.ts).
+  const [fixes, setFixes] = useState<{ found: CursorFixes } | null>(null);
   const [tracking, setTracking] = useState<number | null>(null);
-  const trackingRef = useRef<Promise<Tracked | null> | null>(null);
+  const pathsRef = useRef<Paths | null>(null);
+  const drawRef = useRef<() => void>(() => {});
   const offX = offset?.x ?? 0;
   const offY = offset?.y ?? 0;
   const lagKnown = offset?.t !== undefined;
   const readyToTrack = Boolean(rawInput?.drawCursor && edits && edits.offset !== undefined);
   useEffect(() => {
-    if (!readyToTrack || !recording || !rawInput) return;
-    const abort = new AbortController();
+    if (!readyToTrack || !finder || !rawInput) return;
+    let cancelled = false;
     const lined = shiftInput(rawInput, { x: offX, y: offY });
-    const job = trackCursor(recording, lined, abort.signal, (share) => !abort.signal.aborted && setTracking(share)).catch(() => null);
-    trackingRef.current = job;
-    job.then((found) => {
-      if (abort.signal.aborted) return;
-      setTracking(null);
-      if (!found) return;
-      setTracked(found);
-      // How late the notes are: saved once, so clicks and zooms line up too.
-      if (!lagKnown && found.lag !== null) setEdits((e) => (e ? { ...e, offset: { x: offX, y: offY, t: found.lag ?? 0 } } : e));
+    const done = finder.track(lined, {
+      spots: (spots, share) => {
+        if (cancelled) return;
+        // Straight into the movement that's already worked out: nothing else has to be done again.
+        if (pathsRef.current) applySpots(pathsRef.current, spots);
+        setTracking(Math.round(share * 50) / 50);
+        if (screenRef.current?.paused) drawRef.current();
+      },
+      lag: (seconds) => {
+        // How late the notes are: saved once, so clicks and zooms line up too.
+        if (!cancelled && !lagKnown) setEdits((e) => (e ? { ...e, offset: { x: offX, y: offY, t: seconds } } : e));
+      },
     });
-    return () => abort.abort();
+    setFixes({ found: finder.fixes });
+    done.then(() => {
+      if (cancelled) return;
+      setTracking(null);
+      setFixes({ found: finder.fixes });
+    });
+    return () => {
+      cancelled = true;
+      finder.stopTracking();
+    };
     // lagKnown is left out on purpose: saving the lag mustn't start the search again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [readyToTrack, recording, rawInput, offX, offY]);
-  const fixes = tracked?.fixes ?? null;
+  }, [readyToTrack, finder, rawInput, offX, offY]);
   const duration = recording?.project.durationSec ?? 0;
   const ratio = aspectRatio(edits, recording?.project);
   const sizes = useMemo(() => sizesFor(recording?.project.height ?? null, ratio), [recording, ratio]);
   const size: Size | null = sizes.find((o) => o.label === sizeLabel)?.size ?? null;
-  const paths = useMemo(() => (input && edits ? buildPaths(input, edits, duration, fixes) : null), [input, edits, duration, fixes]);
+  // Only the zooms (and the notes) move the picture: other changes don't work this out again.
+  const zooms = edits?.zooms;
+  const paths = useMemo(() => (input && zooms ? buildPaths(input, { zooms }, duration, fixes?.found) : null), [input, zooms, duration, fixes]);
+  useEffect(() => {
+    pathsRef.current = paths;
+  }, [paths]);
   const urls = useMemo(() => {
     if (!recording) return null;
     return {
@@ -1505,6 +1560,7 @@ export function StudioEditor({
   }, [edits, input, paths, recording, watermark, cropping]);
 
   useEffect(() => {
+    drawRef.current = draw;
     draw();
   }, [draw, preview, pictureTick, petReady]);
 
@@ -1533,36 +1589,16 @@ export function StudioEditor({
   // ---- Playback ----
   // Whether playback is in a sped-up part right now (its sound is off).
   const fastRef = useRef(false);
-  const stopSound = useCallback(() => {
-    const a = audioRef.current;
-    if (!a) return;
-    for (const n of a.nodes) {
-      try {
-        n.stop();
-      } catch {}
-    }
-    a.nodes = [];
-  }, []);
-  const startSound = useCallback(
-    (at: number) => {
-      if (!sounds || !edits) return;
-      const a = (audioRef.current ??= { ctx: new AudioContext(), nodes: [] });
-      stopSound();
-      a.ctx.resume().catch(() => {});
-      for (const [name, buffer] of [
-        ["voice", sounds.voice],
-        ["sound", sounds.sound],
-      ] as const) {
-        if (!buffer || !edits.sound[name] || at >= buffer.duration) continue;
-        const node = a.ctx.createBufferSource();
-        node.buffer = buffer;
-        node.connect(a.ctx.destination);
-        node.start(0, at);
-        a.nodes.push(node);
-      }
-    },
-    [sounds, edits, stopSound],
-  );
+  // The sound starts once the picture moves: after a start, a jump or a cut (the loop below).
+  const soundDue = useRef(false);
+  const cueSound = useCallback(() => {
+    sound?.stop();
+    soundDue.current = true;
+  }, [sound]);
+  const heard = edits?.sound;
+  useEffect(() => {
+    if (heard) sound?.setHeard(heard);
+  }, [sound, heard]);
 
   // Seeking while dragging: one seek at a time, always to the latest spot, so the picture keeps
   // up with the mouse.
@@ -1572,6 +1608,7 @@ export function StudioEditor({
       if (!screen) return;
       const clamped = Math.min(Math.max(0, t), Math.max(0, duration - 0.02));
       setTime(clamped);
+      finder?.moved(clamped);
       const state = seekState.current;
       const go = (to: number) => {
         state.busy = true;
@@ -1592,18 +1629,22 @@ export function StudioEditor({
         }
       };
       if (!state.busy || state.next === null) screen.addEventListener("seeked", onSeeked);
-      if (playing) startSound(clamped);
+      if (playing) cueSound();
     },
-    [duration, playing, startSound, draw],
+    [duration, playing, cueSound, draw, finder],
   );
 
   const pause = useCallback(() => {
     screenRef.current?.pause();
     cameraRef.current?.pause();
     fastRef.current = false;
-    stopSound();
+    sound?.stop();
+    soundDue.current = false;
+    const at = screenRef.current?.currentTime ?? 0;
+    finder?.setPlaying(false, at);
+    setTime(at);
     setPlaying(false);
-  }, [stopSound]);
+  }, [sound, finder]);
 
   const play = useCallback(() => {
     const screen = screenRef.current;
@@ -1616,23 +1657,29 @@ export function StudioEditor({
       cameraRef.current.play().catch(() => {});
     }
     screen.play().catch(() => {});
-    startSound(t);
+    sound?.wake();
+    cueSound();
+    finder?.setPlaying(true, t);
     setPlaying(true);
-  }, [edits, startSound]);
+  }, [edits, sound, cueSound, finder]);
 
   // While playing: skip the cuts, stop at the end, keep the camera in step, draw every frame.
   useEffect(() => {
     if (!playing) return;
     let frame = 0;
-    const tick = () => {
+    let last = -1; // where the picture was on the frame before
+    let apart = 0; // frames in a row that the picture and the sound were apart
+    let shown = 0; // when the editor last followed the playhead
+    const tick = (now: number) => {
       const screen = screenRef.current;
       if (screen && edits) {
         const t = screen.currentTime;
+        finder?.frame(now, t);
         const cut = edits.cuts.find((c) => t >= c.start && t < c.end - 0.02);
         if (cut) {
           screen.currentTime = cut.end;
           if (cameraRef.current) cameraRef.current.currentTime = cut.end;
-          if (!fastRef.current) startSound(cut.end);
+          cueSound();
         } else if (t >= edits.trim.end || screen.ended) {
           pause();
         }
@@ -1644,46 +1691,51 @@ export function StudioEditor({
         }
         if (rate > 1 && !fastRef.current) {
           fastRef.current = true;
-          stopSound();
+          sound?.stop();
         } else if (rate === 1 && fastRef.current) {
           fastRef.current = false;
-          startSound(t);
+          cueSound();
         }
+        if (rate === 1 && soundDue.current) {
+          if (!cut && !screen.seeking && last >= 0 && t !== last) {
+            soundDue.current = false;
+            apart = 0;
+            sound?.play(t);
+          }
+        } else if (rate === 1) {
+          // Apart for a third of a second (the picture was held up): together again.
+          const at = sound?.now() ?? null;
+          apart = at !== null && Math.abs(at - t) > 0.08 ? apart + 1 : 0;
+          if (apart > 20) cueSound();
+        }
+        last = t;
         const camera = cameraRef.current;
         if (camera && Math.abs(camera.currentTime - t) > 0.12) camera.currentTime = t;
-        setTime(t);
+        // The playhead moves by itself; the rest follows a few times a second. (The box around a
+        // picked blur moves with the picture, so that one follows every frame.)
+        if (now - shown > SHOW_MS || picked?.kind === "blur") {
+          shown = now;
+          setTime(t);
+        }
         draw();
       }
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [playing, edits, draw, pause, startSound, stopSound]);
-
-  useEffect(() => () => {
-    stopSound();
-    audioRef.current?.ctx.close().catch(() => {});
-  }, [stopSound]);
+  }, [playing, edits, draw, pause, sound, cueSound, finder, picked]);
 
   // The sound row: the voice and the tab sound together.
-  const peaks = useMemo(() => {
-    if (!sounds || !duration) return null;
-    const out = new Float32Array(BUCKETS);
-    for (const b of [sounds.voice, sounds.sound]) {
-      if (!b) continue;
-      const data = b.getChannelData(0);
-      const per = (duration * b.sampleRate) / BUCKETS;
-      for (let i = 0; i < BUCKETS; i++) {
-        const from = Math.floor(i * per);
-        const to = Math.min(data.length, Math.floor((i + 1) * per));
-        let m = 0;
-        for (let j = from; j < to; j += 8) m = Math.max(m, Math.abs(data[j]));
-        out[i] = Math.max(out[i], m);
-      }
-    }
-    return out;
-  }, [sounds, duration]);
-
+  const [peaks, setPeaks] = useState<Float32Array | null>(null);
+  useEffect(() => {
+    if (!sound || !duration) return;
+    // Enough slices to stay sharp when the timeline is zoomed in (50 a second, up to 200,000).
+    const buckets = Math.round(Math.min(200_000, Math.max(BUCKETS, duration * 50)));
+    sound.levels(duration, buckets, ([both, ...rest]) => {
+      for (const row of rest) for (let i = 0; i < both.length; i++) if (row[i] > both[i]) both[i] = row[i];
+      setPeaks(both ?? null);
+    });
+  }, [sound, duration]);
 
   const addCut = () => {
     if (!edits) return;
@@ -2062,9 +2114,22 @@ export function StudioEditor({
   // ---- Saving ----
   // Not signed in: exporting needs an account. Edits are already kept in this browser.
   const [askSignIn, setAskSignIn] = useState(false);
+  /** What an export needs besides the edits: the whole sound, and the cursor found everywhere. */
+  async function settled(edits: Edits, input: Input, signal: AbortSignal) {
+    const { audio } = recording!.files;
+    const [sounds, fixes] = await Promise.race([
+      Promise.all([decodeSounds(audio, recording!.project.audioTracks ?? []), finder?.all(signal)]),
+      new Promise<never>((_, reject) => signal.addEventListener("abort", () => reject(new DOMException("cancelled", "AbortError")), { once: true })),
+    ]);
+    // How late the notes are may only be known now.
+    const late = finder?.lag ?? null;
+    if (late === null || edits.offset?.t !== undefined || !rawInput) return { edits, input, sounds, fixes };
+    const lined = { x: offX, y: offY, t: late };
+    return { edits: { ...edits, offset: lined }, input: shiftInput(rawInput, lined), sounds, fixes };
+  }
   async function download() {
     if (signInHref) return setAskSignIn(true);
-    if (!recording || !edits || !input || !sounds) return;
+    if (!recording || !edits || !input) return;
     const chosen = size ?? sizes[sizes.length - 1].size;
     pause();
     let writable: FileSystemWritableFileStream | null = null;
@@ -2085,13 +2150,10 @@ export function StudioEditor({
       if (pet && edits.pet?.show) await import("@/lib/studio/pet").then((m) => m.loadPet());
       const blob = await exportMp4({
         recording,
-        input,
-        edits,
-        sounds,
+        ...(await settled(edits, input, abort.signal)),
         watermark,
         writable,
         size: chosen,
-        fixes: (await trackingRef.current)?.fixes ?? fixes,
         signal: abort.signal,
         onProgress: (step, progress) => setJob((j) => (j ? { ...j, step, progress } : j)),
       });
@@ -2111,7 +2173,7 @@ export function StudioEditor({
 
   async function saveToCloud() {
     if (signInHref) return setAskSignIn(true);
-    if (!recording || !edits || !input || !sounds) return;
+    if (!recording || !edits || !input) return;
     const chosen = size ?? sizes[sizes.length - 1].size;
     pause();
     const abort = new AbortController();
@@ -2124,14 +2186,11 @@ export function StudioEditor({
       if (pet && edits.pet?.show) await import("@/lib/studio/pet").then((m) => m.loadPet());
       const url = await exportToCloud({
         recording,
-        input,
-        edits,
-        sounds,
+        ...(await settled(edits, input, abort.signal)),
         watermark,
         grant: data,
         title: (title || "Studio recording").slice(0, 120),
         size: chosen,
-        fixes: (await trackingRef.current)?.fixes ?? fixes,
         signal: abort.signal,
         onProgress: (step, progress) => setJob((j) => (j ? { ...j, step, progress } : j)),
       });
@@ -2214,11 +2273,11 @@ export function StudioEditor({
             ))}
           </select>
         )}
-        <button type="button" onClick={download} disabled={busy || !sounds} className={buttonClass("secondary", "sm", "disabled:opacity-40")}>
+        <button type="button" onClick={download} disabled={busy || needsOffset} className={buttonClass("secondary", "sm", "disabled:opacity-40")}>
           {ICONS.download}
           Download MP4
         </button>
-        <button type="button" onClick={saveToCloud} disabled={busy || !sounds} className={buttonClass("primary", "sm", "disabled:opacity-40")}>
+        <button type="button" onClick={saveToCloud} disabled={busy || needsOffset} className={buttonClass("primary", "sm", "disabled:opacity-40")}>
           {ICONS.cloud}
           Save to Cloudflare
         </button>
@@ -2226,14 +2285,14 @@ export function StudioEditor({
 
       <div className="flex min-h-0 flex-1">
         {/* Tool rail */}
-        <nav aria-label="Edit" className="flex w-[76px] shrink-0 flex-col items-center gap-1 border-r border-line py-3">
+        <nav aria-label="Edit" className="flex w-[76px] shrink-0 flex-col items-center gap-1 overflow-y-auto border-r border-line py-3 [scrollbar-width:none]">
           {PANELS.filter((p) => (p.key !== "cursor" || input.drawCursor) && (p.key !== "pet" || pet)).map((p) => (
             <button
               key={p.key}
               type="button"
               onClick={() => choose(p.key)}
               aria-pressed={panel === p.key}
-              className={`flex w-[60px] flex-col items-center gap-1 rounded-[12px] py-2.5 text-[11px] font-semibold transition-colors ${
+              className={`flex w-[60px] shrink-0 flex-col items-center gap-1 rounded-[12px] py-2.5 text-[11px] font-semibold transition-colors ${
                 panel === p.key ? "bg-sunken text-text ring-1 ring-line" : "text-muted hover:bg-sunken hover:text-text"
               }`}
             >
@@ -2708,8 +2767,8 @@ export function StudioEditor({
 
           {panel === "sound" && (
             <Group title="Tracks">
-              <Toggle label="Voice" on={edits.sound.voice} disabled={!sounds?.voice} onChange={(v) => change((e) => ({ ...e, sound: { ...e.sound, voice: v } }))} />
-              <Toggle label="Tab & system sound" on={edits.sound.sound} disabled={!sounds?.sound} onChange={(v) => change((e) => ({ ...e, sound: { ...e.sound, sound: v } }))} />
+              <Toggle label="Voice" on={edits.sound.voice} disabled={!has.voice} onChange={(v) => change((e) => ({ ...e, sound: { ...e.sound, voice: v } }))} />
+              <Toggle label="Tab & system sound" on={edits.sound.sound} disabled={!has.sound} onChange={(v) => change((e) => ({ ...e, sound: { ...e.sound, sound: v } }))} />
             </Group>
           )}
 
@@ -2848,6 +2907,7 @@ export function StudioEditor({
         texts={texts}
         time={time}
         undo={undo}
+        video={screenRef}
       />
 
       <Dialog open={askSignIn} onOpenChange={setAskSignIn}>

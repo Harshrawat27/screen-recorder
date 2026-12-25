@@ -9,7 +9,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { EditGrant, EditMeta, EditStep, Range, Stems } from "@/lib/edit-video";
 import { type Overlay, type OverlayType, type Rect, OVERLAY_COLORS, activeAt, boundsOf, drawOverlay, hits, moved, pixels } from "@/lib/video-overlays";
-import type { Peaks } from "@/lib/waveform";
+import { type Peaks, loadPeaks } from "@/lib/waveform";
 
 // The video editor (paid plan), on its own full-screen page (/editor/<space>/<id>).
 //
@@ -23,6 +23,7 @@ import type { Peaks } from "@/lib/waveform";
 const NEW_PART = 3; // seconds a new cut, mute or overlay covers
 const MIN_PART = 0.2; // the shortest part, in seconds
 const BUCKETS = 1200; // slices of the sound rows
+const QUIET = new Float32Array(BUCKETS); // a sound row before its levels are there
 
 const ROW_LABELS: Record<string, string> = { mixed: "Sound", voice: "Voice", sound: "Tab & system sound" };
 const MUTE_LABELS: Record<string, string> = { all: "Mute all sound", voice: "Mute voice", sound: "Mute tab sound" };
@@ -141,40 +142,77 @@ const icons = {
   ),
 };
 
-/** One sound row: the loudest moment of each slice, drawn as bars from the middle. */
+/**
+ * One sound row: the loudest moment of each slice, drawn as bars from the middle. When the levels
+ * get better (they're read while you edit) the bars grow to their new height instead of jumping.
+ */
 export function Waveform({ peaks, from: viewFrom = 0, to: viewTo = 1 }: { peaks: Float32Array; from?: number; to?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  // What's on the canvas now: the bars' heights (0 to 1), and what they were drawn from.
+  const drawn = useRef<{ bars: Float32Array; peaks: Float32Array } | null>(null);
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
-    const draw = () => {
+    let frame = 0;
+    const measure = () => {
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
+      const step = Math.max(1, Math.floor(dpr)) + (dpr > 1 ? 1 : 0);
+      let max = 0.02;
+      for (const v of peaks) if (v > max) max = v;
+      // Only the part of the video the timeline shows (zoomed in: a slice of it).
+      const first = viewFrom * peaks.length;
+      const span = (viewTo - viewFrom) * peaks.length;
+      return Float32Array.from({ length: Math.ceil(w / step) }, (_, k) => {
+        const from = Math.floor(first + ((k * step) / w) * span);
+        const to = Math.max(from + 1, Math.floor(first + ((k * step + Math.max(1, Math.floor(dpr))) / w) * span));
+        let v = 0;
+        for (let i = from; i < to && i < peaks.length; i++) v = Math.max(v, peaks[i]);
+        return Math.sqrt(v / max);
+      });
+    };
+    const paint = (bars: Float32Array) => {
+      drawn.current = { bars, peaks };
       const dpr = window.devicePixelRatio || 1;
       const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
       const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
       canvas.width = w;
       canvas.height = h;
       const g = canvas.getContext("2d")!;
-      g.clearRect(0, 0, w, h);
       g.fillStyle = getComputedStyle(canvas).color;
-      let max = 0.02;
-      for (const v of peaks) if (v > max) max = v;
       const bar = Math.max(1, Math.floor(dpr));
-      // Only the part of the video the timeline shows (zoomed in: a slice of it).
-      const first = viewFrom * peaks.length;
-      const span = (viewTo - viewFrom) * peaks.length;
-      for (let x = 0; x < w; x += bar + (dpr > 1 ? 1 : 0)) {
-        const from = Math.floor(first + (x / w) * span);
-        const to = Math.max(from + 1, Math.floor(first + ((x + bar) / w) * span));
-        let v = 0;
-        for (let i = from; i < to && i < peaks.length; i++) v = Math.max(v, peaks[i]);
-        const height = Math.max(1, Math.sqrt(v / max) * h * 0.9);
-        g.fillRect(x, (h - height) / 2, bar, height);
-      }
+      const step = bar + (dpr > 1 ? 1 : 0);
+      bars.forEach((v, k) => {
+        const height = Math.max(1, v * h * 0.9);
+        g.fillRect(k * step, (h - height) / 2, bar, height);
+      });
     };
-    draw();
-    const observer = new ResizeObserver(draw);
+    const target = measure();
+    const old = drawn.current;
+    if (old && old.peaks !== peaks && old.bars.length === target.length && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const start = performance.now();
+      const grow = (now: number) => {
+        const k = Math.min(1, Math.max(0, (now - start) / 350));
+        const e = 1 - (1 - k) ** 3;
+        paint(target.map((v, i) => old.bars[i] + (v - old.bars[i]) * e));
+        if (k < 1) frame = requestAnimationFrame(grow);
+      };
+      frame = requestAnimationFrame(grow);
+    } else paint(target);
+    let width = canvas.clientWidth;
+    let height = canvas.clientHeight;
+    const observer = new ResizeObserver(() => {
+      if (canvas.clientWidth === width && canvas.clientHeight === height) return;
+      width = canvas.clientWidth;
+      height = canvas.clientHeight;
+      cancelAnimationFrame(frame);
+      paint(measure());
+    });
     observer.observe(canvas);
-    return () => observer.disconnect();
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
   }, [peaks, viewFrom, viewTo]);
   return <canvas ref={ref} className="pointer-events-none absolute inset-0 size-full text-text/45" aria-hidden />;
 }
@@ -314,27 +352,29 @@ export function VideoEditor({
   const [frame, setFrame] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const soundRows = useMemo(() => (stems ? stems.tracks : ["mixed"]), [stems]);
-  const [sound, setSound] = useState<Peaks[]>(() => soundRows.map((name) => ({ name, peaks: new Float32Array(0), done: false })));
+  const [sound, setSound] = useState<Peaks[]>(() => soundRows.map((name) => ({ name, peaks: QUIET })));
 
   // ---- Sound levels for the rows --------------------------------------------------------------
+  // Editing never waits for these: the rows start as a flat line, and take their shape once the
+  // video itself is there.
   useEffect(() => {
     const controller = new AbortController();
-    (async () => {
-      const { loadPeaks } = await import("@/lib/waveform");
-      await loadPeaks({
-        url: stems ? `${fileBase}/${stems.file}` : src,
-        all: Boolean(stems),
-        names: soundRows,
-        duration: savedDuration,
-        // Enough slices to stay sharp when the timeline is zoomed in (100 a second, up to 200,000).
-        buckets: Math.round(Math.min(200_000, Math.max(BUCKETS, savedDuration * 100))),
-        signal: controller.signal,
-        onUpdate: (rows) => !controller.signal.aborted && setSound(rows),
-      });
-    })().catch((err) => {
-      console.warn("Could not read the sound levels", err);
-      setSound((rows) => rows.map((r) => ({ ...r, done: true })));
+    const video = videoRef.current;
+    const pictureThere = new Promise<void>((resolve) => {
+      if (!video || video.readyState >= 2) return resolve();
+      video.addEventListener("loadeddata", () => resolve(), { once: true, signal: controller.signal });
+      setTimeout(resolve, 4000);
     });
+    loadPeaks({
+      source: { url: stems ? `${fileBase}/${stems.file}` : src },
+      all: Boolean(stems),
+      duration: savedDuration,
+      // Enough slices to stay sharp when the timeline is zoomed in (100 a second, up to 200,000).
+      buckets: Math.round(Math.min(200_000, Math.max(BUCKETS, savedDuration * 100))),
+      signal: controller.signal,
+      after: pictureThere,
+      onUpdate: (rows) => setSound(rows.map((peaks, i) => ({ name: soundRows[i] ?? `Sound ${i + 1}`, peaks }))),
+    }).catch((err) => console.warn("Could not read the sound levels", err));
     return () => controller.abort();
   }, [stems, fileBase, src, savedDuration, soundRows]);
 
@@ -1280,10 +1320,9 @@ export function VideoEditor({
               {/* Sound rows, with mutes */}
               {sound.map((row) => (
                 <div key={row.name} className="relative h-11 border-t border-line" data-row={row.name} data-testid={`sound-${row.name}`}>
-                  {row.peaks.length > 0 && <Waveform peaks={row.peaks} from={view.start / duration} to={view.end / duration} />}
+                  <Waveform peaks={row.peaks} from={view.start / duration} to={view.end / duration} />
                   <span className="pointer-events-none absolute left-5 top-1 z-10 rounded bg-sunken/80 px-1 text-[11px] font-semibold text-muted">
                     {ROW_LABELS[row.name] ?? "Sound"}
-                    {!row.done && <span className="font-normal"> · reading…</span>}
                   </span>
                   {edit.mutes
                     .filter((m) => m.track === "all" || m.track === row.name)

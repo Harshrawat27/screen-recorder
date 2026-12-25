@@ -8,7 +8,8 @@
 
 type Stored = { status: number; statusText: string; body: ArrayBuffer | null };
 
-export function wholeFileFetch(keep = 8): typeof fetch {
+/** `priority`: "low" lets everything else the page is loading go first. */
+export function wholeFileFetch(keep = 8, priority: RequestPriority = "auto"): typeof fetch {
   const files = new Map<string, Promise<Stored>>();
   const order: string[] = [];
 
@@ -22,7 +23,7 @@ export function wholeFileFetch(keep = 8): typeof fetch {
 
     let stored = files.get(url);
     if (!stored) {
-      stored = fetch(url, { ...init, headers, signal: undefined }).then(async (res) => ({
+      stored = fetch(url, { ...init, headers, signal: undefined, priority }).then(async (res) => ({
         status: res.status,
         statusText: res.statusText,
         body: res.ok ? await res.arrayBuffer() : null,

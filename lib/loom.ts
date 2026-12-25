@@ -84,6 +84,7 @@ const DETAILS = `query GetVideoSSR($videoId: ID!, $password: String) {
       download_enabled
       name
       video_properties { duration }
+      playable_duration
     }
   }
 }`;
@@ -233,7 +234,8 @@ export async function inspectLoom(id: string): Promise<LoomVideo> {
     ...base,
     title: clip(str(details?.name) || str(info.title), 120) || base.title,
     description: clip(str(details?.description), 2000) || null,
-    durationSec: seconds((details?.video_properties as { duration?: unknown } | null | undefined)?.duration) ?? seconds(info.duration),
+    // What plays: a video trimmed on Loom is shorter than what was recorded.
+    durationSec: seconds(details?.playable_duration) ?? seconds((details?.video_properties as { duration?: unknown } | null | undefined)?.duration) ?? seconds(info.duration),
     createdAt: Number.isFinite(created) && created <= Date.now() ? created : null,
   };
   if (details?.download_enabled === false) return { ...video, error: PROBLEMS.downloads };

@@ -554,7 +554,7 @@ function follow(current: number, velocity: number, target: number, speed: number
 /** The cursor as found in the picture, frame by frame (60 a second), where it was moving. */
 export type CursorFixes = Map<number, { x: number; y: number; s: number }>;
 
-export function buildPaths(input: Input, edits: Edits, duration: number, fixes?: CursorFixes | null): Paths {
+export function buildPaths(input: Input, edits: Pick<Edits, "zooms">, duration: number, fixes?: CursorFixes | null): Paths {
   const frames = Math.max(1, Math.ceil(duration * FPS) + 1);
   const cursorX = new Float32Array(frames);
   const cursorY = new Float32Array(frames);
@@ -587,6 +587,11 @@ export function buildPaths(input: Input, edits: Edits, duration: number, fixes?:
   let wasOn = false;
   let vpx = 0;
   let vpy = 0;
+  // The zoom that's on, and its latest click or key (and latest key) so far. They're in order of
+  // time, so this only ever moves on: someone who types all the time has thousands in one zoom.
+  let current: Zoom | null = null;
+  let seen = -1;
+  let key = -1;
   for (let f = 0; f < frames; f++) {
     const t = f * dt;
     // Where the cursor was drawn on the page at t: at the last note (exactly, so the bigger copy
@@ -631,7 +636,12 @@ export function buildPaths(input: Input, edits: Edits, duration: number, fixes?:
     let wantX = 0.5;
     let wantY = 0.5;
     if (on) {
-      const typing = on.targets?.filter((p) => p.k === "k" && p.t <= t + 0.2 && p.t >= t - 1.2).pop();
+      if (on !== current) {
+        current = on;
+        seen = key = -1;
+      }
+      while (on.targets && seen + 1 < on.targets.length && on.targets[seen + 1].t <= t + 0.2) if (on.targets[++seen].k === "k") key = seen;
+      const typing = on.targets && key >= 0 && on.targets[key].t >= t - 1.2 ? on.targets[key] : null;
       const zoomNow = Math.max(1, z);
       if (typing) {
         // Most of the zoomed view is a dead zone: the caret moving inside it doesn't move the view.
@@ -648,8 +658,7 @@ export function buildPaths(input: Input, edits: Edits, duration: number, fixes?:
         wantX = keep(Math.min(1 - 0.5 / on.level, Math.max(0.5 / on.level, pxWant)), fx);
         wantY = keep(Math.min(1 - 0.5 / on.level, Math.max(0.5 / on.level, pyWant)), fy);
       } else if (on.targets?.length) {
-        let target = on.targets[0];
-        for (const p of on.targets) if (p.t <= t + 0.2) target = p;
+        const target = on.targets[Math.max(0, seen)];
         wantX = target.x;
         wantY = target.y;
       } else {
@@ -691,6 +700,17 @@ export function buildPaths(input: Input, edits: Edits, duration: number, fixes?:
     centerY[f] = Math.min(1 - half, Math.max(half, py));
   }
   return { frames, cursorX, cursorY, cursorShow, cursorShape, zoom, centerX, centerY };
+}
+
+/** Puts spots where the cursor was just found into movement that's already worked out. */
+export function applySpots(paths: Paths, { frames, x, y, s }: { frames: Int32Array; x: Float32Array; y: Float32Array; s: Uint8Array }) {
+  for (let i = 0; i < frames.length; i++) {
+    const f = frames[i];
+    if (f >= paths.frames) continue;
+    paths.cursorX[f] = x[i];
+    paths.cursorY[f] = y[i];
+    paths.cursorShape[f] = s[i];
+  }
 }
 
 export function pathAt(paths: Paths, t: number) {
