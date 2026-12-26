@@ -34,7 +34,7 @@
 //   GET    /api/access/<id>                 who can watch it (version 10, needs UPLOAD_KEY)
 //   POST   /api/access/<id>/try             someone types the password: counts the try (version 10, needs UPLOAD_KEY)
 //   POST   /api/access/<id>/right           it was right: forgets their tries (version 10, needs UPLOAD_KEY)
-//   POST   /api/access/<id>/copy            an edited copy gets the same lock (version 10, needs UPLOAD_KEY)
+//   POST   /api/access/<id>/copy            an edited video keeps the lock (version 10, needs UPLOAD_KEY)
 //   POST   /api/members                     register a team member's upload key (needs UPLOAD_KEY)
 //   DELETE /api/members/<userId>            revoke it (needs UPLOAD_KEY)
 //   GET    /api/notifications?user=…        someone's latest notifications and unread count (needs UPLOAD_KEY)
@@ -764,14 +764,17 @@ async function renameRecording(env, id, title) {
 
 /** Removes a recording's files, its row, and its comments, reactions and views. */
 async function deleteRecording(env, id) {
-  let cursor;
   do {
-    const page = await env.VIDEOS.list({ prefix: `videos/${id}/`, cursor, limit: 1000 });
-    const keys = page.objects.map((o) => o.key);
-    if (keys.length) await env.VIDEOS.delete(keys);
-    cursor = page.truncated ? page.cursor : undefined;
-  } while (cursor);
-  await forgetRecording(env, id);
+    let cursor;
+    do {
+      const page = await env.VIDEOS.list({ prefix: `videos/${id}/`, cursor, limit: 1000 });
+      const keys = page.objects.map((o) => o.key);
+      if (keys.length) await env.VIDEOS.delete(keys);
+      cursor = page.truncated ? page.cursor : undefined;
+    } while (cursor);
+    await forgetRecording(env, id);
+    // "Replace" in the editor finished just now: that goes too. Without its row it would be public.
+  } while (await env.VIDEOS.head(`videos/${id}/meta.json`));
 }
 
 async function forgetRecording(env, id) {
@@ -779,6 +782,7 @@ async function forgetRecording(env, id) {
   const statements = ["videos", "comments", "reactions", "notifications"].map((table) =>
     env.DB.prepare(`delete from ${table} where ${table === "videos" ? "id" : "video_id"} = ?`).bind(id),
   );
+  statements.unshift(keepRules(env, id));
   statements.push(env.DB.prepare("delete from views where video_id = ?").bind(id));
   statements.push(env.DB.prepare("delete from password_tries where video_id = ?").bind(id));
   if (hasFts) statements.push(env.DB.prepare("delete from videos_fts where id = ?").bind(id));
@@ -1038,30 +1042,61 @@ async function handleAccess(request, env, path) {
     await env.DB.prepare("delete from password_tries where video_id = ? and visitor = ?").bind(id, clean(input.visitor, 100)).run();
     return json({ ok: true });
   }
-  // "Save as new" in the editor: the copy is locked like the video it came from, from the moment
-  // it has a row (takeLock).
+  // Someone is saving an edit of it, as a new video or (to = id) in its place. Noted before anything
+  // is uploaded, so the result is locked the same way (takeLock).
   if (action === "copy") {
     if (!VIDEO_ID.test(String(input.to || ""))) return json({ error: "bad_request" }, 400);
-    await env.DB.prepare("insert or replace into settings (key, value) values (?, ?)").bind(`lock:${input.to}`, id).run();
-    return json({ ok: true });
+    await ensureIndexed(env);
+    const now = Date.now();
+    const [, noted] = await env.DB.batch([
+      // Saves that never finished.
+      env.DB.prepare(`delete from settings where ${COPY_NOTES} and json_extract(value, '$.at') < ?`).bind(now - COPY_NOTE_MS),
+      // Only if it's still there, in one statement: nobody can say how a deleted video was locked.
+      env.DB.prepare("insert or replace into settings (key, value) select ?, json_object('from', id, 'at', ?) from videos where id = ?").bind(`copy:${input.to}`, now, id),
+    ]);
+    return noted.meta?.changes ? json({ ok: true }) : json({ error: "gone" }, 410);
   }
   return json({ error: "not_found" }, 404);
 }
 
-/** A copy made in the editor takes over the lock of the video it was made from. */
+// settings "copy:<new id>" -> { from, at, rules? }: an edit being saved, and the video it's made from.
+const COPY_NOTES = "key >= 'copy:' and key < 'copy;'";
+const COPY_NOTE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Run together with deleting a video: edits of it that are still being saved keep its lock. */
+function keepRules(env, id) {
+  return env.DB.prepare(
+    `update settings set value = json_set(value, '$.rules', json((
+       select json_object('access', access, 'access_list', access_list, 'access_password', access_password, 'access_version', access_version) from videos where id = ?)))
+     where ${COPY_NOTES} and json_extract(value, '$.from') = ? and json_extract(value, '$.rules') is null`,
+  ).bind(id, id);
+}
+
+/** A video saved from the editor takes over the lock of the one it was made from. */
 async function takeLock(env, id) {
-  const from = await env.DB.prepare("select value from settings where key = ?").bind(`lock:${id}`).first();
-  if (!from) return;
-  const source = await env.DB.prepare("select access, access_list, access_password from videos where id = ?").bind(from.value).first();
+  const key = `copy:${id}`;
+  // Read in one statement, so it can't be deleted in between.
+  const row = await env.DB.prepare(
+    `select s.value as note, v.access, v.access_list, v.access_password, v.access_version
+     from settings s left join videos v on v.id = json_extract(s.value, '$.from') where s.key = ?`,
+  )
+    .bind(key)
+    .first();
+  if (!row) return;
+  const { from, rules } = JSON.parse(row.note);
+  // rules: it was deleted in the meantime. A replaced video that wasn't still has its own lock.
+  const source = rules ?? (from === id ? null : row);
   if (source && (source.access === "team" || source.access === "people" || source.access_password)) {
-    await env.VIDEOS.put(lockKey(id), "", { customMetadata: { version: "1" } });
+    // One higher: passes for the deleted video don't open the one that took its place.
+    const version = (source.access_version ?? 0) + 1;
+    await env.VIDEOS.put(lockKey(id), "", { customMetadata: { version: String(version) } });
     await env.DB.prepare(
-      "update videos set access = ?, access_list = ?, access_password = ?, access_version = 1, visibility = ? where id = ? and access is null",
+      "update videos set access = ?, access_list = ?, access_password = ?, access_version = ?, visibility = ? where id = ? and access is null",
     )
-      .bind(source.access, source.access_list, source.access_password, source.access === "people" ? "chosen" : "team", id)
+      .bind(source.access, source.access_list, source.access_password, version, source.access === "people" ? "chosen" : "team", id)
       .run();
   }
-  await env.DB.prepare("delete from settings where key = ?").bind(`lock:${id}`).run();
+  await env.DB.prepare("delete from settings where key = ?").bind(key).run();
   locks.delete(id);
 }
 

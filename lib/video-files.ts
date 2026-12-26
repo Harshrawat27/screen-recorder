@@ -64,15 +64,22 @@ export async function setWatch(ws: Workspace, id: string, rules: { access: Watch
   return (await res.json()) as { access: WatchChoice; list: string[]; hasPassword: boolean; version: number };
 }
 
-/** A new video made from this one gets the same lock, the moment its first files arrive (version 10). */
-export async function copyWatch(ws: Workspace, id: string, to: string) {
+/**
+ * Before an edit of this video is uploaded, as a new video or (`to` = `id`) in its place: it's locked
+ * the same way, even if this one is deleted meanwhile (version 10). False if it's already deleted.
+ */
+export async function copyWatch(ws: Workspace, id: string, to: string): Promise<boolean> {
   const res = await fetch(`${ws.worker_url}/api/access/${id}/copy`, {
     method: "POST",
     headers: { ...auth(ws), "content-type": "application/json" },
     body: JSON.stringify({ to }),
     signal: AbortSignal.timeout(8000),
   });
-  if (!res.ok) throw new Error(`Could not copy who can watch (${res.status})`);
+  if (res.status === 410) return false;
+  // 404: an older version, which has no locks. The Worker says so itself: right after an update, what
+  // we remember about it can be a minute old.
+  if (!res.ok && res.status !== 404) throw new Error(`Could not copy who can watch (${res.status})`);
+  return true;
 }
 
 /** Moves a recording into a folder (version 3 Workers), or back to the library with null. */

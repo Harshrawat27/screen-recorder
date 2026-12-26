@@ -8,8 +8,6 @@ import { requestOrigin } from "@/lib/origin";
 import { getSession } from "@/lib/session";
 import { getTeamContext, memberKey } from "@/lib/team";
 import { copyWatch } from "@/lib/video-files";
-import { isLocked } from "@/lib/watch";
-import { currentWatchRules } from "@/lib/watch-access";
 
 // Saving a Studio recording to Cloudflare (any plan; the free plan's video carries "Created using
 // Showthrough"). The Studio editor makes the video in the browser and sends it straight to the
@@ -68,12 +66,15 @@ export async function POST(request: Request) {
   }
 
   const id = randomBytes(16).toString("hex");
-  // Before any of it is uploaded.
+  // The lock first, also if someone deletes the original while the copy is being uploaded.
   if (from) {
-    const copied = await currentWatchRules(ws.space, from.id)
-      .then((watch) => (isLocked(watch) ? copyWatch(ws, from.id, id) : undefined))
-      .then(() => true, (err) => (console.error("Could not lock a Studio copy", err), false));
-    if (!copied) return NextResponse.json({ error: "Your Cloudflare didn’t answer. Try again in a moment." }, { status: 502 });
+    try {
+      if (!(await copyWatch(ws, from.id, id)))
+        return NextResponse.json({ error: "The original video was deleted, so a copy can’t be saved. Download an MP4 instead." }, { status: 404 });
+    } catch (err) {
+      console.error("Could not lock a Studio copy", err);
+      return NextResponse.json({ error: "Your Cloudflare didn’t answer. Try again in a moment." }, { status: 502 });
+    }
   }
   return NextResponse.json(
     {
