@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import { Section } from "@/components/app/ui";
 import { BadgeSetting } from "@/components/badge-setting";
 import { DomainSetting } from "@/components/domain-setting";
-import { MEDIA_URL } from "@/lib/config";
 import { DOMAIN_TARGET, getDomain } from "@/lib/custom-domain";
 import { libraryOf } from "@/lib/dashboard-data";
 import { getHideBadge, lockOf, ownerAccess } from "@/lib/plan";
@@ -11,6 +10,7 @@ import { isScreenshot } from "@/lib/screenshots";
 import { requireSession } from "@/lib/session";
 import { getTeamContext } from "@/lib/team";
 import { videoFileNames } from "@/lib/video-files-names";
+import { mediaBase } from "@/lib/watch-access";
 
 export const metadata: Metadata = { title: "Share pages", robots: { index: false } };
 
@@ -32,7 +32,7 @@ export default async function SharePagesPage() {
       <Section title="What people see">
         <BadgeSetting
           initialHidden={hidden}
-          video={ws && newest ? { title: newest.title || "Untitled recording", thumb: `${MEDIA_URL}/${ws.space}/videos/${newest.id}/${videoFileNames(newest.thumbnail).thumbSmall}` } : null}
+          video={ws && newest ? { title: newest.title || "Untitled recording", thumb: `${mediaBase(ws, newest.id, newest)}/${videoFileNames(newest.thumbnail).thumbSmall}` } : null}
         />
       </Section>
       <Section title="Your own domain" note="Links like videos.yourcompany.com/abc instead of showthrough.com.">

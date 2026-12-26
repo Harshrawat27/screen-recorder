@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { canManage } from "@/lib/team-access";
-import { getTeamContext, teamsEnabled } from "@/lib/team";
+import { getTeamContext } from "@/lib/team";
 import { FOLDER_ID, foldersEnabled } from "@/lib/folders";
 import { clearSearchCache } from "@/lib/search";
 import { getSession } from "@/lib/session";
-import { TITLE_MAX, VIDEO_ID, deleteVideo, getVideo, moveVideo, renameVideo, setVisibility } from "@/lib/video-files";
+import { TITLE_MAX, VIDEO_ID, deleteVideo, getVideo, moveVideo, renameVideo } from "@/lib/video-files";
 import { ownerFeatures } from "@/lib/plan";
 import { planRequired } from "@/lib/plan-response";
 
@@ -37,22 +37,7 @@ async function ownWorkspace(params: Params["params"]) {
 export async function PATCH(request: Request, { params }: Params) {
   const found = await ownWorkspace(params);
   if ("error" in found) return found.error;
-  const input = (await request.json().catch(() => ({}))) as { title?: unknown; folderId?: unknown; visibility?: unknown; sharedWith?: unknown };
-
-  // Who can find it in the team's dashboard.
-  if ("visibility" in input) {
-    if (!(await ownerFeatures(found.ownerId)).team) return planRequired();
-    if (!teamsEnabled(found.ws)) return NextResponse.json({ error: "update_needed" }, { status: 409 });
-    const visibility = input.visibility === "chosen" ? "chosen" : "team";
-    const sharedWith = Array.isArray(input.sharedWith) ? input.sharedWith.filter((v): v is string => typeof v === "string").slice(0, 200) : [];
-    try {
-      const status = await setVisibility(found.ws, found.id, visibility, sharedWith);
-      return status === 200 ? NextResponse.json({ visibility, sharedWith }) : NextResponse.json({ error: "not_found" }, { status: 404 });
-    } catch (err) {
-      console.error("Visibility change failed", err);
-      return NextResponse.json({ error: "failed" }, { status: 502 });
-    }
-  }
+  const input = (await request.json().catch(() => ({}))) as { title?: unknown; folderId?: unknown };
 
   // Move to a folder, or back to the library with folderId: null.
   if ("folderId" in input) {

@@ -5,14 +5,9 @@ import { FocusHead, FocusPage, Problem } from "@/components/app/focus";
 import { EmailSignIn, GoogleSignInButton, OrDivider } from "@/components/auth-buttons";
 import { getSession } from "@/lib/session";
 import { emailConfigured } from "@/lib/email";
+import { safeNext } from "@/lib/safe-next";
 
 export const metadata: Metadata = { title: "Sign in", robots: { index: false } };
-
-// Only same-site paths, so a crafted link can't send people somewhere else after sign-in.
-function safeNext(value: string | string[] | undefined) {
-  const next = Array.isArray(value) ? value[0] : value;
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
-}
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const params = await searchParams;

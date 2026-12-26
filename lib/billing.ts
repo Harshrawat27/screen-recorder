@@ -5,6 +5,7 @@ import { track } from "@/lib/analytics";
 import { pool } from "@/lib/db";
 import { WORKER_VERSION } from "@/lib/cloudflare";
 import { MAC_CLAIMS, MAC_ONLY_TIERS, NO_TEAM_TIERS, type SalePlan, type Tier, type TierId, tierOf, tiers } from "@/lib/pricing";
+import { withoutContinue } from "@/lib/safe-next";
 import { purchasesChanged } from "@/lib/memo";
 
 // Payments with Dodo. A purchase row means the account has paid; that is what unlocks the
@@ -173,6 +174,8 @@ export async function createCheckout(
   origin: string,
   code?: string | null,
   plan: SalePlan = "individual",
+  /** Where they were (a path on this site, already checked): back there afterwards, paid or not. */
+  back?: string,
 ): Promise<{ url: string; tier: Tier } | null> {
   const tier = tierOf(plan);
   const productId = productIds[tier.id];
@@ -185,9 +188,10 @@ export async function createCheckout(
         product_cart: [{ product_id: productId, quantity: 1 }],
         ...(user ? { customer: { email: user.email, name: user.name || user.email } } : {}),
         // An upgrade is for someone already set up: back to their team page. Everyone else: onboarding.
-        return_url:
-          plan === "mac" ? `${origin}/mac/thanks` : plan === "upgrade" ? `${origin}/dashboard/team?checkout=done` : `${origin}/onboarding?checkout=done`,
-        cancel_url: plan === "mac" ? `${origin}/mac` : `${origin}/pricing`,
+        return_url: back
+          ? `${origin}/buy/done?back=${encodeURIComponent(back)}`
+          : plan === "mac" ? `${origin}/mac/thanks` : plan === "upgrade" ? `${origin}/dashboard/team?checkout=done` : `${origin}/onboarding?checkout=done`,
+        cancel_url: back ? `${origin}${withoutContinue(back)}` : plan === "mac" ? `${origin}/mac` : `${origin}/pricing`,
         metadata: { ...(user ? { user_id: user.id } : {}), tier: tier.id },
         ...(codes.length ? { discount_codes: codes } : {}),
       }),

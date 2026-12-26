@@ -1,22 +1,22 @@
 import { cookies } from "next/headers";
 import { NextResponse, after } from "next/server";
-import { type Workspace, getWorkspaceBySpace } from "@/lib/db";
-import { getMembership, getTeamContext, personCached } from "@/lib/team";
+import type { Workspace } from "@/lib/db";
+import { getMembership, getPerson, getTeamContext, personCached } from "@/lib/team";
 import { managesVideo } from "@/lib/video-files";
 import { addPersonal, personalEnabled } from "@/lib/personal";
 import { getSession } from "@/lib/session";
 import { ownerFeatures } from "@/lib/plan";
 import { planRequired } from "@/lib/plan-response";
+import { type Watch, couldWatch, watchAccess } from "@/lib/watch-access";
 
 // Comments, reactions and views for a shared video. They're stored in the video owner's own
 // Cloudflare (D1, through their Worker). This route is the only way in: it checks who is
 // signed in, then calls the owner's Worker with the key we hold for it. Viewers never get
-// that key, and the Worker never has to trust a stranger.
+// that key, and the Worker never has to trust a stranger. For a locked video it only answers people
+// who may watch it.
 
 export const dynamic = "force-dynamic";
 
-const SPACE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
-const ID = /^[a-z0-9]{8,64}$/;
 const EMOJIS = ["👍", "❤️", "😂", "🎉", "😮", "🔥"];
 const VIEW_WINDOW_SECONDS = 30 * 60; // the same browser counts once per half hour
 
@@ -54,9 +54,19 @@ async function workerCall<T>(ws: Workspace, path: string, init?: { method?: stri
 
 async function resolve(params: Params["params"]) {
   const { space, id } = await params;
-  if (!SPACE.test(space) || !ID.test(id)) return null;
-  const ws = await getWorkspaceBySpace(space);
-  return ws ? { ws, id } : null;
+  const access = await watchAccess(space, id);
+  return access.ok ? { ws: access.ws, id, watch: access.watch, locked: access.locked } : { refused: access.reason === "not_found" ? ("not_found" as const) : ("locked" as const) };
+}
+
+/**
+ * A reply on a locked video: whoever it answers hears about it only if they may still watch, and the
+ * words stay on the video's page.
+ */
+async function replyRules(ws: Workspace, id: string, watch: Watch, parentId: string) {
+  const { data } = await workerCall<WorkerSocial>(ws, id);
+  const author = data?.comments.find((c) => c.id === parentId)?.userId;
+  const person = author ? await getPerson(author).catch(() => null) : null;
+  return { hideReply: true, tellParent: Boolean(person && (await couldWatch(ws, watch, person))) };
 }
 
 const viewer = (user: { id: string; name: string; image?: string | null }) => ({ id: user.id, name: user.name, image: user.image ?? null });
@@ -120,7 +130,7 @@ function shape(data: WorkerSocial, meId: string | null, isOwner: boolean) {
 
 export async function GET(_request: Request, { params }: Params) {
   const found = await resolve(params);
-  if (!found) return NextResponse.json({ enabled: false, reason: "not_found" });
+  if ("refused" in found) return NextResponse.json({ enabled: false, reason: found.refused });
   const { ws, id } = found;
   const session = await getSession();
   // The admin, or (on a team) whoever recorded this video.
@@ -148,8 +158,8 @@ export async function GET(_request: Request, { params }: Params) {
 
 export async function POST(request: Request, { params }: Params) {
   const found = await resolve(params);
-  if (!found) return NextResponse.json({ error: "not_found" }, { status: 404 });
-  const { ws, id } = found;
+  if ("refused" in found) return NextResponse.json({ error: found.refused }, { status: found.refused === "locked" ? 403 : 404 });
+  const { ws, id, watch } = found;
   if (ws.worker_version < 2) return NextResponse.json({ error: "not_enabled" }, { status: 409 });
   // Free plan: no comments, reactions, view counts or notifications on the sender's videos.
   // (Recent still works for the viewer, below: that's the viewer's own plan.)
@@ -212,7 +222,14 @@ export async function POST(request: Request, { params }: Params) {
     if (parentId && ws.worker_version < REPLIES_VERSION) return NextResponse.json({ error: "update" }, { status: 409 });
     const res = await workerCall<{ comment: WorkerComment }>(ws, `${id}/comments`, {
       method: "POST",
-      body: { body, atSec: parentId ? null : typeof input.atSec === "number" ? input.atSec : null, parentId, user: me, ownerId: ws.owner_id },
+      body: {
+        body,
+        atSec: parentId ? null : typeof input.atSec === "number" ? input.atSec : null,
+        parentId,
+        user: me,
+        ownerId: ws.owner_id,
+        ...(parentId && found.locked ? await replyRules(ws, id, watch, parentId) : {}),
+      },
     });
     if (res.status === 404) return NextResponse.json({ error: "no_parent" }, { status: 404 });
     if (!res.ok || !res.data) return NextResponse.json({ error: "failed" }, { status: 502 });

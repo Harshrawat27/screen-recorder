@@ -98,7 +98,7 @@ async function Places({ user, team, ready, hasTeam }: { user: { id: string; name
   const others = people.filter((p) => p.id !== user.id).map(({ id, name, image }) => ({ id, name, image }));
   return (
     <SidebarNav
-      videos={ws && library ? videosBy(library.videos, ws, user.id, user.id).length : 0}
+      videos={ws && library ? videosBy(library.videos, ws, user.id, { id: user.id, email: null }).length : 0}
       people={[user, ...others]}
       canInvite={team.role === "owner"}
       limited={!ready}

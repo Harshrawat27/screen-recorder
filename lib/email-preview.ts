@@ -1,7 +1,8 @@
 // "Copy for email": a short moving preview of a video, for pasting into an email. Email apps can't
 // play videos and don't unfurl links, but they all show pictures. So a few seconds become a small
 // GIF with a play button, saved next to the video in the owner's own Cloudflare, and what's
-// copied is that picture linked to the video. Made in the browser, once per video.
+// copied is that picture linked to the video. Made in the browser, once per video. A video that not
+// everyone may watch gets only its link: no picture, no title.
 
 import { MEDIA_URL } from "@/lib/config";
 import { encodeGif, type GifFrame } from "@/lib/gif";
@@ -21,7 +22,7 @@ const SIZES = [
 /** How wide it shows in the email. */
 export const SHOWN_WIDTH = 480;
 
-export type EmailPreview = { gif: string; link: string; title: string };
+export type EmailPreview = { /** Null for a locked video. */ gif: string | null; link: string; title: string };
 
 type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
@@ -94,6 +95,9 @@ export function emailPreview(space: string, id: string): Promise<EmailPreview> {
   return job;
 }
 
+/** Who can watch it changed: ask again next time. */
+export const forgetEmailPreview = (space: string, id: string) => void started.delete(`${space}/${id}`);
+
 /**
  * Right after recording: waits for the upload to finish, then makes the preview quietly, so it's
  * ready before anyone presses the button. Returns a function that stops the waiting.
@@ -105,6 +109,7 @@ export function prepareEmailPreview(space: string, id: string): () => void {
     // meta.json is the last file of a recording: once it's there, the whole video is.
     const res = await fetch(`${MEDIA_URL}/${space}/videos/${id}/meta.json`, { cache: "no-store" }).catch(() => null);
     if (timer < 0) return;
+    if (res?.status === 403) return; // locked already: there's no picture to make
     if (res?.ok) emailPreview(space, id).catch(() => {});
     else if (++tries < 100) timer = window.setTimeout(check, 3000);
   };
@@ -122,8 +127,9 @@ async function load(space: string, id: string): Promise<EmailPreview> {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ space }),
   });
-  const grant = (await res.json().catch(() => ({}))) as { id: string; uploadUrl: string; uploadKey: string; shareUrl: string; error?: string };
+  const grant = (await res.json().catch(() => ({}))) as { id: string; uploadUrl: string; uploadKey: string; shareUrl: string; locked?: boolean; error?: string };
   if (!res.ok) throw new Error(grant.error || "Something went wrong. Try again.");
+  if (grant.locked) return { gif: null, link: grant.shareUrl, title: "" };
 
   const metaRes = await fetch(`${base}/meta.json`, { cache: "no-store" });
   if (!metaRes.ok) throw new Error("This video is still uploading. Try again in a moment.");
@@ -132,7 +138,7 @@ async function load(space: string, id: string): Promise<EmailPreview> {
   const file = previewGifName(names.tag);
   const preview = { gif: `${base}/${file}`, link: grant.shareUrl, title: meta.title || "Watch the video" };
 
-  const saved = await fetch(preview.gif, { method: "HEAD" }).catch(() => null);
+  const saved = await fetch(preview.gif, { method: "HEAD", cache: "no-store" }).catch(() => null);
   if (saved?.ok) return preview;
   const gif = await makeGif(`${base}/${names.master}`, meta.durationSec || 5);
   await new Uploader(grant, new AbortController().signal).put(file, gif, "image/gif", IMMUTABLE);
@@ -143,6 +149,7 @@ const escape = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": 
 
 /** Puts the linked picture on the clipboard; apps that only take text get the link. */
 export async function copyForEmail({ gif, link, title }: EmailPreview) {
+  if (!gif) return navigator.clipboard.writeText(link);
   const href = escape(link);
   const html = `<div><a href="${href}"><img src="${escape(gif)}" width="${SHOWN_WIDTH}" alt="${escape(title)}" style="max-width:100%;height:auto;border:0"></a></div><div><a href="${href}">${escape(title)}</a></div>`;
   await navigator.clipboard.write([

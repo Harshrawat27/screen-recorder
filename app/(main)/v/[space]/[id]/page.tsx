@@ -1,18 +1,22 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { VideoSocial } from "@/components/video-social";
 import { FrameToEmbed } from "@/components/frame-to-embed";
+import { WatchGate } from "@/components/watch-gate";
 import { MEDIA_URL } from "@/lib/config";
 import { site } from "@/lib/site";
-import { getWorkspaceBySpace } from "@/lib/db";
 import { spaceForDomain } from "@/lib/custom-domain";
 import { emailConfigured } from "@/lib/email";
-import { ownerFeatures, showsBadge } from "@/lib/plan";
+import { ReadyProvider } from "@/components/app/ready";
+import { ownerAccess, ownerFeatures, showsBadge } from "@/lib/plan";
+import { standingOf } from "@/lib/standing";
+import { firstName, getPerson } from "@/lib/team";
 import { getSession } from "@/lib/session";
 import { managesVideo } from "@/lib/video-files";
 import { SHOT_FILE, isScreenshot } from "@/lib/screenshots";
 import { videoFileNames } from "@/lib/video-files-names";
+import { watchAccess } from "@/lib/watch-access";
 
 const SPACE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const ID = /^[a-z0-9]{8,64}$/;
@@ -29,11 +33,29 @@ async function readMeta(base: string): Promise<Meta | null> {
   }
 }
 
-// Link previews (Slack, WhatsApp, X, iMessage): the recording's title and thumbnail.
+// Link previews (Slack, WhatsApp, X, iMessage): the recording's title and thumbnail. For a locked
+// video they say "Private video" with a lock, also for someone who may watch: only the tab has its title.
 export async function generateMetadata({ params }: PageProps<"/v/[space]/[id]">): Promise<Metadata> {
   const { space, id } = await params;
   const robots = { index: false, follow: false };
   if (!SPACE.test(space) || !ID.test(id)) return { title: "Video", robots };
+  const access = await watchAccess(space, id, "manager");
+  const oembed = `${site.url}/api/oembed?url=${encodeURIComponent(`${site.url}/v/${space}/${id}`)}`;
+  // Pasting the link into Notion, Medium and the like embeds the player (app/api/oembed).
+  const alternates = { types: { "application/json+oembed": oembed } };
+  if (access.ok ? access.locked : access.reason !== "not_found") {
+    const title = "Private video";
+    const description = "Shared with Showthrough. Only some people can watch it.";
+    const images = [{ url: `${site.url}/private-video.png`, width: 1280, height: 720 }];
+    return {
+      title: (access.ok && (await readMeta(access.base))?.title) || title,
+      description,
+      robots,
+      alternates,
+      openGraph: { title, description, type: "website", siteName: "Showthrough", images },
+      twitter: { card: "summary_large_image", title, description, images },
+    };
+  }
   const base = `${MEDIA_URL}/${space}/videos/${id}`;
   const meta = await readMeta(base);
   const shot = isScreenshot(meta);
@@ -43,13 +65,11 @@ export async function generateMetadata({ params }: PageProps<"/v/[space]/[id]">)
   const description = shot
     ? "A screenshot shared with Showthrough. Opens in your browser, no account needed."
     : "A screen recording shared with Showthrough. Opens in your browser, no account needed.";
-  // Pasting the link into Notion, Medium and the like embeds the player (app/api/oembed).
-  const oembed = `${site.url}/api/oembed?url=${encodeURIComponent(`${site.url}/v/${space}/${id}`)}`;
   return {
     title,
     description,
     robots,
-    alternates: { types: { "application/json+oembed": oembed } },
+    alternates,
     openGraph: { title, description, type: shot ? "website" : "video.other", siteName: "Showthrough", images: image ? [{ url: image, width: 1280, height: 720 }] : undefined },
     twitter: { card: image ? "summary_large_image" : "summary", title, description, images: image ? [image] : undefined },
   };
@@ -62,10 +82,27 @@ export default async function SharedVideoPage({ params, searchParams }: PageProp
   // Opened by the extension the moment recording finished: the last seconds may still be uploading.
   const finishing = (await searchParams).finishing !== undefined;
   if (!SPACE.test(space) || !ID.test(id)) notFound();
-  const base = `${MEDIA_URL}/${space}/videos/${id}`;
+  // Opened on the sender's own domain (through ../domain-proxy). Signing in only works on
+  // showthrough.com, so the sign-in button opens this video there.
+  const domain = (await headers()).get("x-showthrough-domain");
+  const onDomain = Boolean(domain && (await spaceForDomain(domain).catch(() => null)) === space);
+  // Whether this person may watch it. Nothing below runs, or is sent, for anyone else.
+  const access = await watchAccess(space, id, "manager");
+  if (!access.ok && access.reason !== "not_found") {
+    // A password works on their domain too; being signed in doesn't.
+    if (onDomain && (access.reason === "sign_in" || access.reason === "not_shared")) redirect(`${site.url}/v/${space}/${id}`);
+    return (
+      <>
+        <FrameToEmbed space={space} id={id} />
+        <WatchGate space={space} id={id} reason={access.reason} team={access.watch?.access === "team"} email={access.email} emailSignIn={emailConfigured()} />
+      </>
+    );
+  }
+  const ws = access.ws;
+  const base = access.ok ? access.base : `${MEDIA_URL}/${space}/videos/${id}`;
   // Read on the server so the page arrives with its title and its final layout: comments need
   // version 2 of the owner's Worker.
-  const [meta, ws] = await Promise.all([readMeta(base), getWorkspaceBySpace(space).catch(() => null)]);
+  const meta = await readMeta(base);
   // What the sender's plan includes: comments (paid), and whether "Recorded with" shows.
   const [features, badge] = ws ? await Promise.all([ownerFeatures(ws.owner_id), showsBadge(ws.owner_id)]) : [null, true];
   // On the free plan only the sender sees the comments panel (locked: using it offers the upgrade).
@@ -74,35 +111,36 @@ export default async function SharedVideoPage({ params, searchParams }: PageProp
   const viewer = ws ? (await getSession())?.user.id : undefined;
   const owner = Boolean(ws && viewer && (await managesVideo(ws, id, viewer)));
   const ownerOnFree = Boolean(ws && features && !features.comments && owner);
-  // Opened on the sender's own domain (through ../domain-proxy). Signing in only works on
-  // showthrough.com, so the sign-in button opens this video there.
-  const domain = (await headers()).get("x-showthrough-domain");
-  const onDomain = Boolean(domain && (await spaceForDomain(domain).catch(() => null)) === space);
-
+  const video = (
+    <VideoSocial
+      space={space}
+      id={id}
+      src={`${base}/${files.master}`}
+      metaUrl={`${base}/meta.json`}
+      poster={`${base}/${files.thumb}`}
+      finishing={finishing}
+      durationSec={typeof meta?.durationSec === "number" ? meta.durationSec : null}
+      title={meta?.title || null}
+      description={typeof meta?.description === "string" ? meta.description : null}
+      createdAt={typeof meta?.createdAt === "number" ? meta.createdAt : null}
+      commentsOn={Boolean(ws && ws.worker_version >= 2 && (features?.comments || ownerOnFree))}
+      badge={badge}
+      image={shot ? `${base}/${SHOT_FILE}` : null}
+      downloadLocked={!features?.screenshotDownload}
+      editLocked={!features?.editor}
+      aiOn={Boolean(ws && ws.worker_version >= 8 && features?.ai)}
+      owner={owner}
+      watch={owner && access.ok ? { access: access.watch.access, hasPassword: access.watch.hasPassword } : undefined}
+      signInUrl={onDomain ? `${site.url}/v/${space}/${id}` : null}
+      emailSignIn={emailConfigured()}
+    />
+  );
+  // Whoever manages it may press something that needs an update or an upgrade first.
+  const admin = ws && owner && viewer !== ws.owner_id ? await getPerson(ws.owner_id) : null;
   return (
     <div data-ui="app" className="min-h-dvh">
       {!shot && <FrameToEmbed space={space} id={id} />}
-      <VideoSocial
-        space={space}
-        id={id}
-        src={`${base}/${files.master}`}
-        metaUrl={`${base}/meta.json`}
-        poster={`${base}/${files.thumb}`}
-        finishing={finishing}
-        durationSec={typeof meta?.durationSec === "number" ? meta.durationSec : null}
-        title={meta?.title || null}
-        description={typeof meta?.description === "string" ? meta.description : null}
-        createdAt={typeof meta?.createdAt === "number" ? meta.createdAt : null}
-        commentsOn={Boolean(ws && ws.worker_version >= 2 && (features?.comments || ownerOnFree))}
-        badge={badge}
-        image={shot ? `${base}/${SHOT_FILE}` : null}
-        downloadLocked={!features?.screenshotDownload}
-        editLocked={!features?.editor}
-        aiOn={Boolean(ws && ws.worker_version >= 8 && features?.ai)}
-        owner={owner}
-        signInUrl={onDomain ? `${site.url}/v/${space}/${id}` : null}
-        emailSignIn={emailConfigured()}
-      />
+      {ws && owner ? <ReadyProvider standing={standingOf(ws, await ownerAccess(ws.owner_id), admin && firstName(admin))}>{video}</ReadyProvider> : video}
     </div>
   );
 }

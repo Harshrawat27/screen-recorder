@@ -10,13 +10,16 @@ function base64url(bytes: Uint8Array) {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-/** Starts Cloudflare's "Allow" screen using PKCE (no client secret anywhere). */
-export async function startCloudflareConnect() {
+/**
+ * Starts Cloudflare's "Allow" screen using PKCE (no client secret anywhere). `back`: the page to
+ * return to once it's done, instead of setup (components/app/ready.tsx).
+ */
+export async function startCloudflareConnect(back?: string) {
   if (!CLOUDFLARE_CLIENT_ID) throw new Error("Cloudflare connection isn’t configured yet (missing client ID).");
   const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
   const challenge = base64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
   const state = base64url(crypto.getRandomValues(new Uint8Array(16)));
-  sessionStorage.setItem(OAUTH_STORAGE_KEY, JSON.stringify({ state, verifier }));
+  sessionStorage.setItem(OAUTH_STORAGE_KEY, JSON.stringify({ state, verifier, back }));
 
   const url = new URL(CLOUDFLARE_AUTHORIZE_URL);
   url.search = new URLSearchParams({

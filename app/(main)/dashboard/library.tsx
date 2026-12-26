@@ -14,6 +14,7 @@ import { toLibraryVideos, videosBy } from "@/lib/library";
 import { getPersonal, personalEnabled } from "@/lib/personal";
 import { ownerFeatures } from "@/lib/plan";
 import { requireSession } from "@/lib/session";
+import { getViewer } from "@/lib/watch-access";
 import { site } from "@/lib/site";
 import { firstName, getTeamContext, teamPeople, teamsEnabled } from "@/lib/team";
 
@@ -64,14 +65,14 @@ export async function Library({ params = {} }: { params?: Record<string, string 
   const team = await getTeamContext(user);
   const member = team.role === "member";
   const workspace = team.workspace;
-  const features = await ownerFeatures(team.ownerId);
+  const [features, viewer] = await Promise.all([ownerFeatures(team.ownerId), getViewer()]);
   const [library, folders, later, people] = await Promise.all([
     workspace ? libraryOf(workspace) : { videos: [], reachable: true },
     foldersOf(workspace),
     personalEnabled(workspace) ? getPersonal(workspace, user.id, "watch_later") : null,
     features.team && teamsEnabled(workspace) ? teamPeople(team.ownerId) : [],
   ]);
-  const videos = workspace ? videosBy(library.videos, workspace, user.id, user.id) : [];
+  const videos = workspace ? videosBy(library.videos, workspace, user.id, viewer) : [];
 
   const connected = Boolean(workspace);
   // Connected here, but the Worker no longer accepts our key: needs connecting again.
@@ -186,7 +187,7 @@ export async function Library({ params = {} }: { params?: Record<string, string 
             foldersLocked={!features.folders}
             space={workspace.space}
             watchLater={later?.filter((i) => i.space === workspace.space).map((i) => i.videoId)}
-            videos={toLibraryVideos(videos, workspace, user.id, features.comments, features.screenshotDownload, features.editor)}
+            videos={toLibraryVideos(videos, workspace, viewer, features.comments, features.screenshotDownload, features.editor)}
             team={people.length > 1 ? { people: people.map(({ id, name, email, image }) => ({ id, name, email, image })), ownerId: team.ownerId } : null}
             empty={library.reachable ? <NoVideosYet /> : null}
           />

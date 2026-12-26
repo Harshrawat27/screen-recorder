@@ -4,10 +4,13 @@ import { editAccess } from "@/lib/edit-access";
 import { requestOrigin } from "@/lib/origin";
 import { getSession } from "@/lib/session";
 import { memberKey } from "@/lib/team";
+import { isLocked } from "@/lib/watch";
+import { currentWatchRules } from "@/lib/watch-access";
 
 // "Copy for email" (any plan; lib/email-preview.ts). The browser makes the moving preview and saves
 // it next to the video in the team's own Worker. This route checks that the person may change this
-// video, then says where to upload and which link to use.
+// video, then says where to upload and which link to use. A locked video gets only its link: a picture in
+// an email would show it to anyone the email is forwarded to.
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +25,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return NextResponse.json({ error }, { status: access.status });
   }
   const { ws, role } = access;
+  const shareUrl = shareLink(ws, id, await requestOrigin());
+  const watch = await currentWatchRules(ws.space, id).catch(() => null);
+  if (!watch) return NextResponse.json({ error: "Your Cloudflare didn’t answer. Try again in a moment." }, { status: 502 });
+  if (isLocked(watch)) return NextResponse.json({ locked: true, shareUrl }, { headers: { "cache-control": "no-store" } });
   let uploadKey = ws.upload_key;
   if (role === "member") {
     try {
@@ -32,7 +39,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     }
   }
   return NextResponse.json(
-    { id, uploadUrl: ws.worker_url, uploadKey, shareUrl: shareLink(ws, id, await requestOrigin()) },
+    { id, uploadUrl: ws.worker_url, uploadKey, shareUrl },
     { headers: { "cache-control": "no-store" } },
   );
 }

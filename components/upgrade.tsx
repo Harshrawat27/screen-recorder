@@ -13,13 +13,25 @@ import { INDIVIDUAL_PRICE, MACS, TEAM_PRICE, UPGRADE_PRICE } from "@/lib/pricing
 //   any API answering 402 with { plan: true } (lib/plan-response.ts), caught below
 // <UpgradeHost /> is mounted once, in the root layout.
 
-type Feature = "comments" | "folders" | "team" | "notifications" | "cta" | "hideBadge" | "upload" | "screenshotDownload" | "editor" | "ai";
+type Feature = "comments" | "folders" | "team" | "notifications" | "cta" | "hideBadge" | "upload" | "screenshotDownload" | "editor" | "whoCanWatch" | "customDomain" | "loomImport" | "ai";
 
 const EVENT = "showthrough:upgrade";
 
+type Detail = {
+  feature: Feature | null;
+  /** An Individual buyer: the upgrade to Team, not the plans. */
+  upgrade?: boolean;
+  /** That buyer bought on AppSumo, so the upgrade is there. */
+  appsumo?: boolean;
+  /** The address to return to after paying, to go on with what they pressed (components/app/ready.tsx). */
+  back?: string;
+};
+const show = (detail: Detail) => window.dispatchEvent(new CustomEvent(EVENT, { detail }));
+
 /** "upgrade": an Individual buyer adding team members. "upgrade-appsumo": the same, bought on AppSumo. */
-export function openUpgrade(feature?: Feature | "upgrade" | "upgrade-appsumo") {
-  window.dispatchEvent(new CustomEvent(EVENT, { detail: feature ?? null }));
+export function openUpgrade(feature?: Feature | "upgrade" | "upgrade-appsumo", options: Omit<Detail, "feature"> = {}) {
+  if (feature === "upgrade" || feature === "upgrade-appsumo") show({ ...options, feature: "team", upgrade: true, appsumo: feature === "upgrade-appsumo" });
+  else show({ ...options, feature: feature ?? null });
 }
 
 // What the paid plan adds, in the order people care about. Kept in step with lib/plan.ts.
@@ -29,6 +41,7 @@ const PERKS: { key: Feature; title: string; body: string }[] = [
   // { key: "ai", title: "AI captions, titles and summaries", body: "Written while you record, ready the moment you stop." },
   { key: "notifications", title: "Live notifications", body: "Know the moment someone watches, comments or reacts." },
   { key: "team", title: "Your whole team, on the Team plan", body: "Invite people into one shared library. No per-seat pricing." },
+  { key: "whoCanWatch", title: "Choose who can watch, on the Team plan", body: "A password on any link, only your team, or people you add." },
   { key: "folders", title: "Folders", body: "Keep clients and projects apart." },
   { key: "upload", title: "Upload your own videos", body: "Add MP4s you already have and share them like your recordings." },
   { key: "editor", title: "Edit your videos", body: "Trim the start and end, cut out mistakes and pick the cover." },
@@ -41,12 +54,15 @@ const HEADLINE: Record<Feature, string> = {
   comments: "Comments and reactions come with a paid plan",
   notifications: "Live notifications come with a paid plan",
   team: "Teams come with a paid plan",
+  whoCanWatch: "Choose who can watch",
   folders: "Folders come with a paid plan",
   cta: "Buttons under videos come with a paid plan",
   hideBadge: "Hiding our name comes with a paid plan",
   upload: "Uploading videos comes with a paid plan",
   screenshotDownload: "Downloading screenshots comes with a paid plan",
   editor: "Editing videos comes with a paid plan",
+  customDomain: "Your own domain comes with the Team plan",
+  loomImport: "Importing from Loom comes with a paid plan",
   ai: "AI captions and summaries come with a paid plan",
 };
 
@@ -58,18 +74,20 @@ export function UpgradeHost() {
   // An AppSumo Individual buyer: their upgrade to Team is on AppSumo.
   const [sumo, setSumo] = useState(false);
   const [plan, setPlan] = useState<"individual" | "team">("individual");
+  const [back, setBack] = useState("");
+  const buy = (wanted: "individual" | "team" | "upgrade") => `/buy?plan=${wanted}${back ? `&back=${encodeURIComponent(back)}` : ""}`;
 
   useEffect(() => {
-    const show = (event: Event) => {
-      const raw = (event as CustomEvent).detail as Feature | "upgrade" | "upgrade-appsumo" | null;
-      const detail = raw === "upgrade-appsumo" ? "upgrade" : raw;
-      setSumo(raw === "upgrade-appsumo");
-      setUpgrade(detail === "upgrade");
-      setFeature(detail === "upgrade" ? "team" : (detail ?? null));
-      setPlan(detail === "team" ? "team" : "individual");
+    const onShow = (event: Event) => {
+      const { feature, upgrade = false, appsumo = false, back = "" } = (event as CustomEvent<Detail>).detail;
+      setSumo(upgrade && appsumo);
+      setUpgrade(upgrade);
+      setFeature(feature);
+      setBack(back);
+      setPlan(feature === "team" || feature === "customDomain" ? "team" : "individual");
       setOpen(true);
     };
-    window.addEventListener(EVENT, show);
+    window.addEventListener(EVENT, onShow);
 
     // Any request to our own API that's refused for the plan opens the popup too, so every
     // paid button on the site leads here without each one having to know.
@@ -81,21 +99,45 @@ export function UpgradeHost() {
           .clone()
           .json()
           .then(
-            (data: { plan?: boolean; upgrade?: boolean; appsumo?: boolean }) =>
-              data?.plan &&
-              window.dispatchEvent(new CustomEvent(EVENT, { detail: data.upgrade ? (data.appsumo ? "upgrade-appsumo" : "upgrade") : null })),
+            (data: { plan?: boolean; upgrade?: boolean; appsumo?: boolean; feature?: Feature }) =>
+              data?.plan && show({ feature: data.feature ?? (data.upgrade ? "team" : null), upgrade: data.upgrade, appsumo: data.appsumo }),
           )
           .catch(() => {});
       }
       return res;
     };
     return () => {
-      window.removeEventListener(EVENT, show);
+      window.removeEventListener(EVENT, onShow);
       window.fetch = original;
     };
   }, []);
 
   const first = feature ? PERKS.find((p) => p.key === feature) : null;
+  // Only on the Team plan: that plan, not a choice of two. Individual buyers pay the difference.
+  if (feature === "whoCanWatch") {
+    return (
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Choose who can watch</DialogTitle>
+            <DialogDescription>Comes with the Team plan.{sumo && " Upgrade from your AppSumo account, and it unlocks here on its own."}</DialogDescription>
+          </DialogHeader>
+          <Perks list={["A password on any link", "Only your team, or people you add", "Unlimited people, one shared library", "Share links on your own domain"]} />
+          {!sumo && <Price amount={upgrade ? UPGRADE_PRICE : TEAM_PRICE} />}
+          <DialogFooter>
+            <DialogClose className={btn("quiet")}>Cancel</DialogClose>
+            {sumo ? (
+              <OpenAppSumo />
+            ) : (
+              <a href={buy(upgrade ? "upgrade" : "team")} className={btn("primary")}>
+                {upgrade ? "Upgrade to Team" : "Get Team"}
+              </a>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  }
   // Individual to Team.
   if (upgrade) {
     const macs = sumo ? `${MACS.mac_appsumo} Mac licenses` : `${MACS.upgrade} more Mac licenses`;
@@ -109,20 +151,13 @@ export function UpgradeHost() {
             </DialogDescription>
           </DialogHeader>
           <Perks list={["Unlimited people, one shared library", "Share links on your own domain", macs]} />
-          {!sumo && (
-            <p className="mt-5">
-              <b className="tabular text-display font-semibold tracking-[-0.02em]">${UPGRADE_PRICE}</b> <span className="text-muted">once, for life</span>
-            </p>
-          )}
+          {!sumo && <Price amount={UPGRADE_PRICE} />}
           <DialogFooter>
             <DialogClose className={btn("quiet")}>Cancel</DialogClose>
             {sumo ? (
-              <a href="https://appsumo.com/account/products/" target="_blank" rel="noreferrer" className={btn("primary")}>
-                Open AppSumo
-                <Icon name="arrow-up-right" size={14} />
-              </a>
+              <OpenAppSumo />
             ) : (
-              <a href="/buy?plan=upgrade" className={btn("primary")}>
+              <a href={buy("upgrade")} className={btn("primary")}>
                 Upgrade to Team
               </a>
             )}
@@ -163,7 +198,7 @@ export function UpgradeHost() {
             <p className="text-small text-muted">One payment. Every future update included.</p>
             <div className="mt-auto pt-3">
               {/* /buy signs in if needed, then goes straight to checkout. */}
-              <a href={`/buy?plan=${plan}`} className={btn("primary", "md", "w-full")}>
+              <a href={buy(plan)} className={btn("primary", "md", "w-full")}>
                 Get {plan === "team" ? "Team" : "Individual"}
               </a>
               <Link href="/pricing" onClick={() => setOpen(false)} className="mt-3 block text-center text-small text-muted underline-offset-2 hover:text-text hover:underline">
@@ -176,6 +211,19 @@ export function UpgradeHost() {
     </Dialog>
   );
 }
+
+const Price = ({ amount }: { amount: number }) => (
+  <p className="mt-5">
+    <b className="tabular text-display font-semibold tracking-[-0.02em]">${amount}</b> <span className="text-muted">once, for life</span>
+  </p>
+);
+
+const OpenAppSumo = () => (
+  <a href="https://appsumo.com/account/products/" target="_blank" rel="noreferrer" className={btn("primary")}>
+    Open AppSumo
+    <Icon name="arrow-up-right" size={14} />
+  </a>
+);
 
 const Perks = ({ list }: { list: string[] }) => (
   <ul className="mt-5 flex flex-col gap-2.5">

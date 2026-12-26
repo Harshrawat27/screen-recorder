@@ -26,8 +26,15 @@
 //   POST   /api/social/<id>/reactions       add a reaction (needs UPLOAD_KEY)
 //   POST   /api/social/<id>/views           count a view (needs UPLOAD_KEY)
 //   GET    /videos/<id>/<file>              public: stream a file (what share links play)
+//   GET    /videos/<id>/<pass>/<file>       the same for a locked video, with a pass (version 10)
+//   GET    /lock/<id>                       public: { locked }, asked by media.showthrough.com (version 10)
 //   GET    /api/videos/<id>                 one recording, with who recorded it (needs UPLOAD_KEY)
 //   PATCH  /api/videos/<id>                 also { visibility, sharedWith } (needs UPLOAD_KEY)
+//   PATCH  /api/videos/<id>                 also { access, list, password }: who can watch (version 10, needs UPLOAD_KEY)
+//   GET    /api/access/<id>                 who can watch it (version 10, needs UPLOAD_KEY)
+//   POST   /api/access/<id>/try             someone types the password: counts the try (version 10, needs UPLOAD_KEY)
+//   POST   /api/access/<id>/right           it was right: forgets their tries (version 10, needs UPLOAD_KEY)
+//   POST   /api/access/<id>/copy            an edited copy gets the same lock (version 10, needs UPLOAD_KEY)
 //   POST   /api/members                     register a team member's upload key (needs UPLOAD_KEY)
 //   DELETE /api/members/<userId>            revoke it (needs UPLOAD_KEY)
 //   GET    /api/notifications?user=…        someone's latest notifications and unread count (needs UPLOAD_KEY)
@@ -60,12 +67,22 @@
 // library and search read D1; share pages keep reading meta.json. Recordings made before
 // version 3 are copied into D1 the first time they're needed.
 //
+// From version 10 a video can be locked: a password, only the team, or only people on a list. The
+// choice, the list and a slow salted hash of the password are kept in D1. Every file of a locked
+// video (the video, its pictures, meta.json, captions, ai.json, cta.json) is refused without a
+// pass: "p.<version>.<expires>.<signature>", signed with UPLOAD_KEY by the Showthrough website after
+// it has checked who is asking. The pass sits in the path, before the file name, so the playlists'
+// relative addresses carry it to every segment. Taking someone's access away raises the video's
+// version, which ends the passes given out before.
+//
 // The bucket and database stay private; everything goes through this Worker. The social
 // endpoints are only called by the Showthrough website, which checks who is signed in and
 // passes their name along. Viewers never talk to these endpoints directly.
 
-const VERSION = 9;
+const VERSION = 10;
 const VIDEO_ID = /^[a-z0-9]{8,64}$/;
+// A locked video's file, with its pass (see "Who can watch" below).
+const PASS_FILE = /^videos\/([a-z0-9]{8,64})\/(p\.\d{1,9}\.\d{10,16}\.[A-Za-z0-9_-]{43})\/([A-Za-z0-9._-]{1,100})$/;
 const EMOJIS = ["👍", "❤️", "😂", "🎉", "😮", "🔥"];
 const FILE = /^videos\/[a-z0-9]{8,64}\/[A-Za-z0-9._-]{1,100}$/;
 
@@ -178,6 +195,9 @@ const SCHEMA = [
   `create table if not exists usage_daily (
      day text primary key, requests integer not null default 0, class_a integer not null default 0,
      class_b integer not null default 0)`,
+  // Version 10: wrong passwords, so guessing is slow. visitor is a hash, never an address.
+  `create table if not exists password_tries (id text primary key, video_id text not null, visitor text not null, at integer not null)`,
+  `create index if not exists password_tries_video on password_tries (video_id, at)`,
 ];
 // Full-text index over titles (trigram, so any part of a word matches). Kept separate so a
 // database without it still works: search then falls back to a plain scan.
@@ -198,6 +218,11 @@ function ensureSchema(env) {
     // Version 8: replies. A reply points at the comment it sits under (always a top-level one).
     .then(() => env.DB.prepare("alter table comments add column parent_id text").run().catch(() => {}))
     .then(() => env.DB.prepare("create index if not exists comments_parent on comments (parent_id)").run())
+    // Version 10: who can watch. access is link, team or people; empty until someone chooses.
+    .then(() => env.DB.prepare("alter table videos add column access text").run().catch(() => {}))
+    .then(() => env.DB.prepare("alter table videos add column access_list text").run().catch(() => {}))
+    .then(() => env.DB.prepare("alter table videos add column access_password text").run().catch(() => {}))
+    .then(() => env.DB.prepare("alter table videos add column access_version integer").run().catch(() => {}))
     // Version 7: "first view" notifications are only for videos recorded from now on.
     .then(() => env.DB.prepare("insert or ignore into settings (key, value) values ('notify_since', ?)").bind(String(Date.now())).run())
     .then(() =>
@@ -283,8 +308,10 @@ async function addComment(env, videoId, input) {
     console.error("Could not save notification", err);
     return null;
   });
-  if (parent && parent.user_id !== told) {
-    await notify(env, videoId, input.ownerId, { ...note, kind: "reply" }, parent.user_id).catch((err) =>
+  // On a locked video the website says whether that person may still watch it (tellParent), and
+  // the reply's words and the title stay on the video's page (hideReply).
+  if (parent && parent.user_id !== told && input.tellParent !== false) {
+    await notify(env, videoId, input.ownerId, { ...note, kind: "reply", ...(input.hideReply ? { body: null, untitled: true } : {}) }, parent.user_id).catch((err) =>
       console.error("Could not save notification", err),
     );
   }
@@ -384,7 +411,7 @@ async function notify(env, videoId, ownerId, note, to = null) {
       id,
       kind: note.kind,
       videoId,
-      videoTitle: video?.title ?? null,
+      videoTitle: note.untitled ? null : (video?.title ?? null),
       commentId: note.refId ?? null,
       actor: { name: note.actor.name, image: note.actor.image ?? null },
       body: note.body ?? null,
@@ -501,7 +528,8 @@ async function handleNotifications(request, env, path, url) {
     const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 30, 1), 100);
     const [items, unread] = await env.DB.batch([
       env.DB.prepare(
-        `select n.*, v.title from notifications n left join videos v on v.id = n.video_id
+        `select n.*, v.title, v.recorded_by, v.access, v.access_list, v.access_password is not null as has_password
+         from notifications n left join videos v on v.id = n.video_id
          where n.recipient = ? order by n.created_at desc limit ?`,
       ).bind(user, limit),
       env.DB.prepare("select count(*) as n from notifications where recipient = ? and read_at is null").bind(user),
@@ -520,6 +548,8 @@ async function handleNotifications(request, env, path, url) {
         atSec: n.at_sec,
         createdAt: n.created_at,
         read: n.read_at !== null,
+        // For the website, which leaves out what this person may no longer watch.
+        video: { recordedBy: n.recorded_by ?? null, access: accessOf(n.access), accessList: accessList(n.access_list), hasPassword: Boolean(n.has_password) },
       })),
     });
   }
@@ -602,6 +632,10 @@ function videoRow(row) {
     recordedBy: row.recorded_by ?? null,
     visibility: row.visibility === "chosen" ? "chosen" : "team",
     sharedWith: sharedList(row.shared_with),
+    access: accessOf(row.access),
+    accessList: accessList(row.access_list),
+    hasPassword: Boolean(row.access_password),
+    accessVersion: row.access_version ?? 0,
   };
 }
 
@@ -746,8 +780,11 @@ async function forgetRecording(env, id) {
     env.DB.prepare(`delete from ${table} where ${table === "videos" ? "id" : "video_id"} = ?`).bind(id),
   );
   statements.push(env.DB.prepare("delete from views where video_id = ?").bind(id));
+  statements.push(env.DB.prepare("delete from password_tries where video_id = ?").bind(id));
   if (hasFts) statements.push(env.DB.prepare("delete from videos_fts where id = ?").bind(id));
   await env.DB.batch(statements);
+  locks.delete(id);
+  await env.VIDEOS.delete(lockKey(id)).catch(() => {});
 }
 
 /** Keeps D1 in step with what the extension uploads and deletes. */
@@ -766,6 +803,7 @@ async function afterUpload(env, key, method, body, recorder = null) {
   if (method === "PUT" && file === "meta.json") {
     await ensureSchema(env);
     await env.DB.batch(saveVideoStatements(env, id, JSON.parse(new TextDecoder().decode(body))));
+    await takeLock(env, id);
     // The recording is complete: note its size once, for the Usage page.
     await measureVideo(env, id);
   } else if (method === "PUT" && file === "master.m3u8") {
@@ -774,7 +812,10 @@ async function afterUpload(env, key, method, body, recorder = null) {
     await env.DB.prepare("insert or ignore into videos (id, status, created_at, updated_at) values (?, 'uploading', ?, ?)")
       .bind(id, Date.now(), Date.now())
       .run();
+    await takeLock(env, id);
   } else if (method === "DELETE" && file === "master.m3u8") {
+    // A finished video that's locked keeps its row: without it, what's left would be public.
+    if ((await lockOf(env, id, true)).locked && (await env.VIDEOS.head(`videos/${id}/meta.json`))) return;
     // The extension cancelled the recording: its captions and pieces of speech go too.
     await forgetRecording(env, id);
     const list = await env.VIDEOS.list({ prefix: `videos/${id}/`, limit: 1000 });
@@ -803,6 +844,8 @@ async function handleVideo(request, env, id) {
       if (changed.meta && changed.meta.changes === 0) return json({ error: "not_found" }, 404);
       return json({ visibility, sharedWith: visibility === "chosen" ? shared : [] });
     }
+    // Who can watch it, and who finds it in the dashboard (version 10).
+    if ("access" in input) return saveAccess(env, id, input);
     // Move to a folder (or back to the library with null).
     if ("folderId" in input) {
       await ensureIndexed(env);
@@ -824,6 +867,202 @@ async function handleVideo(request, env, id) {
     return json({ ok: true });
   }
   return json({ error: "not_found" }, 404);
+}
+
+// ---- Who can watch (version 10) ----------------------------------------------------------
+//
+//   link     anyone with the link, with or without a password (the default)
+//   team     signed in, and in this team
+//   people   signed in with an email on the list, or at a company on it ("@acme.com")
+//
+// The website decides who is asking; this Worker only knows whether a video is locked and
+// whether a pass is real.
+
+const ACCESS = new Set(["link", "team", "people"]);
+const accessOf = (value) => (ACCESS.has(value) ? value : null);
+const LIST_MAX = 200;
+const LIST_ENTRY = /^[^\s@,;<>"]{0,64}@[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?\.[a-z0-9-]{2,63}$/;
+// What the website stores for a password: scrypt$N$r$p$salt$hash.
+const PASSWORD_HASH = /^scrypt\$\d{1,9}\$\d{1,3}\$\d{1,3}\$[A-Za-z0-9_-]{16,100}\$[A-Za-z0-9_-]{32,200}$/;
+
+function accessList(text) {
+  try {
+    const list = JSON.parse(text || "[]");
+    return Array.isArray(list) ? list.filter((entry) => typeof entry === "string").slice(0, LIST_MAX) : [];
+  } catch {
+    return [];
+  }
+}
+
+// Whether a video is locked is asked for every file, so the answer is kept a few seconds. Together
+// with media.showthrough.com's own short memory, a video locked now is closed within a minute.
+const locks = new Map(); // id -> { locked, version, at }
+const LOCK_CACHE_MS = 10_000;
+const lockKey = (id) => `locks/${id}`;
+
+/** { locked, version } for a video. `fresh` skips the remembered answer. */
+async function lockOf(env, id, fresh = false) {
+  if (!env.DB) return { locked: false, version: 0 };
+  const hit = locks.get(id);
+  if (!fresh && hit && Date.now() - hit.at < LOCK_CACHE_MS) return hit;
+  const at = Date.now();
+  let lock = { locked: false, version: 0 };
+  try {
+    const row = await env.DB.prepare("select access, access_version, access_password is not null as has_password from videos where id = ?").bind(id).first();
+    if (row) lock = { locked: row.access === "team" || row.access === "people" || Boolean(row.has_password), version: row.access_version ?? 0 };
+  } catch (err) {
+    // A database from before version 10 (its columns come with the first dashboard visit): nothing
+    // was ever locked. If D1 itself doesn't answer, the note in the bucket does, so public videos
+    // keep playing and locked ones stay closed.
+    if (!/no such (column|table)/i.test(String(err?.message ?? err))) {
+      const note = await env.VIDEOS.head(lockKey(id));
+      if (note) lock = { locked: true, version: Number(note.customMetadata?.version) || 0 };
+    }
+  }
+  if (locks.size > 5000) locks.clear();
+  locks.set(id, { ...lock, at });
+  return lock;
+}
+
+/** The version a pass was made for, or null if it isn't real or has run out. */
+async function passVersion(env, id, pass) {
+  const [, version, expires, sig] = String(pass || "").split(".");
+  if (!env.UPLOAD_KEY || !sig || !(Number(expires) > Date.now())) return null;
+  return sameText(sig, await hmac(env.UPLOAD_KEY, `watch.${id}.${version}.${expires}`)) ? Number(version) : null;
+}
+
+/** Whether a file may be sent, and whether it belongs to a locked video. */
+async function mayWatch(env, id, pass) {
+  let lock = await lockOf(env, id);
+  if (!lock.locked) return { ok: true, locked: false };
+  const version = await passVersion(env, id, pass);
+  if (version === null) return { ok: false, locked: true };
+  // A real pass from after the last change: what's remembered here is out of date.
+  if (version > lock.version) lock = await lockOf(env, id, true);
+  return { ok: !lock.locked || version === lock.version, locked: lock.locked };
+}
+
+/** Locked files stay out of shared caches, and out of the viewer's own after an hour. */
+function privateCache(cacheControl) {
+  const maxAge = Number(/max-age=(\d+)/i.exec(cacheControl || "")?.[1] ?? 60);
+  return !maxAge || /no-cache|no-store/i.test(cacheControl || "") ? "private, no-cache" : `private, max-age=${Math.min(maxAge, 3600)}`;
+}
+
+/** PATCH { access, list?, password? }. password: a new hash, null for none, left out to keep it. */
+async function saveAccess(env, id, input) {
+  if (!ACCESS.has(input.access)) return json({ error: "bad_access" }, 400);
+  if (typeof input.password === "string" && !PASSWORD_HASH.test(input.password)) return json({ error: "bad_password" }, 400);
+  await ensureIndexed(env);
+  const row = await env.DB.prepare("select * from videos where id = ?").bind(id).first();
+  if (!row) return json({ error: "not_found" }, 404);
+  const { access } = input;
+  const list =
+    access === "people" && Array.isArray(input.list)
+      ? [...new Set(input.list.map((entry) => clean(entry, 320).toLowerCase()).filter((entry) => LIST_ENTRY.test(entry)))].slice(0, LIST_MAX)
+      : [];
+  const password = access !== "link" ? null : input.password === undefined ? (row.access_password ?? null) : input.password;
+  // Someone may have lost access: passes from before stop working. Only adding people doesn't.
+  const less =
+    access !== (accessOf(row.access) ?? "link") || password !== (row.access_password ?? null) || accessList(row.access_list).some((entry) => !list.includes(entry));
+  const version = (row.access_version ?? 0) + (less ? 1 : 0);
+  const locked = access !== "link" || Boolean(password);
+  // The note for when D1 doesn't answer (lockOf): there before the lock is, gone after it.
+  if (locked) await env.VIDEOS.put(lockKey(id), "", { customMetadata: { version: String(version) } });
+  // visibility is what older versions of the website read: they hide what only some may find.
+  await env.DB.prepare(
+    "update videos set access = ?, access_list = ?, access_password = ?, access_version = ?, visibility = ?, shared_with = '[]' where id = ?",
+  )
+    .bind(access, JSON.stringify(list), password, version, access === "people" ? "chosen" : "team", id)
+    .run();
+  if (!locked) await env.VIDEOS.delete(lockKey(id)).catch(() => {});
+  locks.delete(id);
+  return json({ access, list, hasPassword: Boolean(password), version });
+}
+
+const TRY_WINDOW_MS = 60 * 60 * 1000;
+const VISITOR_WINDOW_MS = 15 * 60 * 1000;
+const TRIES_PER_VISITOR = 8; // wrong passwords in 15 minutes
+const TRIES_PER_VIDEO = 100; // wrong passwords in an hour, from everyone together
+
+async function handleAccess(request, env, path) {
+  if (!env.DB) return json({ error: "no_database" }, 501);
+  const [id, action, more] = path.slice("/api/access/".length).split("/");
+  if (!VIDEO_ID.test(id || "") || more !== undefined) return json({ error: "bad_id" }, 400);
+
+  // Read by every share page, so it doesn't wait for the schema (see lockOf).
+  if (!action && request.method === "GET") {
+    try {
+      const row = await env.DB.prepare(
+        "select recorded_by, access, access_list, access_version, access_password is not null as has_password from videos where id = ?",
+      )
+        .bind(id)
+        .first();
+      return json({
+        access: accessOf(row?.access),
+        list: accessList(row?.access_list),
+        hasPassword: Boolean(row?.has_password),
+        version: row?.access_version ?? 0,
+        recordedBy: row?.recorded_by ?? null,
+      });
+    } catch {
+      const lock = await lockOf(env, id, true);
+      // Locked, but D1 doesn't answer: nobody can be checked, so nobody gets in for now.
+      if (lock.locked) return json({ error: "unavailable" }, 503);
+      return json({ access: null, list: [], hasPassword: false, version: 0, recordedBy: null });
+    }
+  }
+  if (request.method !== "POST") return json({ error: "not_found" }, 404);
+  const input = await request.json().catch(() => ({}));
+  await ensureSchema(env);
+
+  // Counted before it's checked, in one statement, so many guesses at once don't get past the limit.
+  if (action === "try") {
+    const visitor = clean(input.visitor, 100);
+    if (!visitor) return json({ error: "bad_request" }, 400);
+    const row = await env.DB.prepare("select access_password, access_version from videos where id = ?").bind(id).first();
+    if (!row?.access_password) return json({ error: "no_password" }, 404);
+    const now = Date.now();
+    const [, counted] = await env.DB.batch([
+      env.DB.prepare("delete from password_tries where at < ?").bind(now - TRY_WINDOW_MS),
+      env.DB.prepare(
+        `insert into password_tries (id, video_id, visitor, at) select ?, ?, ?, ?
+         where (select count(*) from password_tries where video_id = ?) < ?
+           and (select count(*) from password_tries where video_id = ? and visitor = ? and at > ?) < ?`,
+      ).bind(crypto.randomUUID(), id, visitor, now, id, TRIES_PER_VIDEO, id, visitor, now - VISITOR_WINDOW_MS, TRIES_PER_VISITOR),
+    ]);
+    if (!counted.meta?.changes) return json({ error: "too_many" }, 429);
+    // Only the website gets the hash, over its own key. It never goes to a browser.
+    return json({ hash: row.access_password, version: row.access_version ?? 0 });
+  }
+  if (action === "right") {
+    await env.DB.prepare("delete from password_tries where video_id = ? and visitor = ?").bind(id, clean(input.visitor, 100)).run();
+    return json({ ok: true });
+  }
+  // "Save as new" in the editor: the copy is locked like the video it came from, from the moment
+  // it has a row (takeLock).
+  if (action === "copy") {
+    if (!VIDEO_ID.test(String(input.to || ""))) return json({ error: "bad_request" }, 400);
+    await env.DB.prepare("insert or replace into settings (key, value) values (?, ?)").bind(`lock:${input.to}`, id).run();
+    return json({ ok: true });
+  }
+  return json({ error: "not_found" }, 404);
+}
+
+/** A copy made in the editor takes over the lock of the video it was made from. */
+async function takeLock(env, id) {
+  const from = await env.DB.prepare("select value from settings where key = ?").bind(`lock:${id}`).first();
+  if (!from) return;
+  const source = await env.DB.prepare("select access, access_list, access_password from videos where id = ?").bind(from.value).first();
+  if (source && (source.access === "team" || source.access === "people" || source.access_password)) {
+    await env.VIDEOS.put(lockKey(id), "", { customMetadata: { version: "1" } });
+    await env.DB.prepare(
+      "update videos set access = ?, access_list = ?, access_password = ?, access_version = 1, visibility = ? where id = ? and access is null",
+    )
+      .bind(source.access, source.access_list, source.access_password, source.access === "people" ? "chosen" : "team", id)
+      .run();
+  }
+  await env.DB.prepare("delete from settings where key = ?").bind(`lock:${id}`).run();
+  locks.delete(id);
 }
 
 // ---- Folders -----------------------------------------------------------------------------
@@ -1564,6 +1803,11 @@ async function route(request, env, ctx) {
   if (method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (path === "/health") return json({ ok: true, version: VERSION, live: Boolean(env.INBOX), ai: Boolean(env.AI) });
   if (path === "/live" && method === "GET") return handleLive(request, env, url);
+  // Asked by media.showthrough.com before it answers from its cache. Older versions say 404.
+  if (path.startsWith("/lock/") && method === "GET") {
+    const id = path.slice("/lock/".length);
+    return VIDEO_ID.test(id) ? json({ locked: (await lockOf(env, id)).locked }) : json({ error: "not_found" }, 404);
+  }
 
   if (path.startsWith("/api/")) {
     if (!authorized(request, env)) {
@@ -1598,6 +1842,7 @@ async function route(request, env, ctx) {
       return handleAvatar(request, env, url, path);
     }
     if (path.startsWith("/api/videos/")) return handleVideo(request, env, path.slice("/api/videos/".length));
+    if (path.startsWith("/api/access/")) return handleAccess(request, env, path);
     if (path.startsWith("/api/social/")) return handleSocial(request, env, path);
     if (path.startsWith("/api/ai/")) return handleAi(request, env, path, url, ctx);
     if (path === "/api/notifications" || path === "/api/notifications/read") return handleNotifications(request, env, path, url);
@@ -1638,8 +1883,12 @@ async function route(request, env, ctx) {
   }
 
   if ((method === "GET" || method === "HEAD") && path.startsWith("/videos/")) {
-    const key = path.slice(1);
+    const passed = PASS_FILE.exec(path.slice(1));
+    const key = passed ? `videos/${passed[1]}/${passed[3]}` : path.slice(1);
     if (!FILE.test(key)) return json({ error: "not_found" }, 404);
+    const access = await mayWatch(env, key.split("/")[1], passed?.[2]);
+    // The same answer whether the file exists or not.
+    if (!access.ok) return json({ error: "private" }, 403);
     const object = method === "HEAD" ? await env.VIDEOS.head(key) : await env.VIDEOS.get(key);
     if (!object) {
       return new Response("Not found", { status: 404, headers: { ...CORS, "cache-control": "no-store" } });
@@ -1648,6 +1897,7 @@ async function route(request, env, ctx) {
     object.writeHttpMetadata(headers);
     headers.set("etag", object.httpEtag);
     if (!headers.has("cache-control")) headers.set("cache-control", "public, max-age=60");
+    if (access.locked) headers.set("cache-control", privateCache(headers.get("cache-control")));
     return new Response(method === "HEAD" ? null : object.body, { headers });
   }
 

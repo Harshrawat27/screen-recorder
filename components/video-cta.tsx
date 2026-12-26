@@ -106,6 +106,7 @@ export function OwnerTools({
   id,
   src,
   title,
+  locked,
   ready,
   image,
   downloadLocked,
@@ -118,6 +119,8 @@ export function OwnerTools({
   /** The playlist, for downloading it as one MP4. */
   src: string;
   title: string | null;
+  /** Not everyone with the link can watch it: its name stays out of the embed code. */
+  locked: boolean;
   /** False while its last seconds are still uploading. */
   ready: boolean;
   /** A screenshot: its picture. */
@@ -186,7 +189,7 @@ export function OwnerTools({
       )}
       {!image && (
         <>
-          <EmbedDialog space={space} id={id} title={title} open={embed} onOpenChange={setEmbed} />
+          <EmbedDialog space={space} id={id} title={locked ? null : title} open={embed} onOpenChange={setEmbed} />
           <EmailDialog space={space} id={id} open={email} onOpenChange={setEmail} />
         </>
       )}

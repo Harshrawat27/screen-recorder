@@ -38,6 +38,9 @@ export const PAID_FEATURES = {
   customDomain: { label: "Share links on your own domain", since: 0 },
   // Needs version 9 of the customer's Worker, which fetches the Loom video for the browser.
   loomImport: { label: "Importing from Loom", since: 9 },
+  // A password, only the team, or only people on a list (lib/watch.ts). When the plan ends, locked
+  // videos stay locked, and can only be opened up.
+  whoCanWatch: { label: "Choosing who can watch", since: 10 },
 } as const;
 
 export type PaidFeature = keyof typeof PAID_FEATURES;
@@ -60,9 +63,9 @@ export const AI_PAUSED = true;
 export function lockOf(access: Access, feature: PaidFeature): Lock | null {
   if (feature === "ai" && AI_PAUSED) return "plan";
   if (!access.paid) return "plan";
-  // Individual plan: no team members and no own domain. Every other purchase has both: Team,
-  // the upgrade, every plan sold before Individual existed, and all AppSumo codes.
-  if ((feature === "team" || feature === "customDomain") && access.teams === false) return "upgrade";
+  // Individual plan: no team members, no own domain, no choosing who can watch. Every other
+  // purchase has all three: Team, the upgrade, every plan sold before Individual existed, and all AppSumo codes.
+  if ((feature === "team" || feature === "customDomain" || feature === "whoCanWatch") && access.teams === false) return "upgrade";
   const since = PAID_FEATURES[feature].since;
   if (access.free || !access.purchase || since === 0) return null;
   const until = access.purchase.updates_until;

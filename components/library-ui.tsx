@@ -32,8 +32,10 @@ import {
   MoveDialog,
 } from '@/components/folder-ui';
 import { previewPart } from '@/lib/preview-part';
-import { type TeamPerson, VisibilityDialog } from '@/components/visibility-dialog';
+import { type WatchRules, isLocked, watchLabel } from '@/lib/watch';
+import { useContinue, useReady } from '@/components/app/ready';
 import { openUpgrade } from '@/components/upgrade';
+import { WatchDialog, type WatchStart, type Watched } from '@/components/watch-dialog';
 import { EmailDialog } from '@/components/email-dialog';
 import { EmbedDialog } from '@/components/embed-dialog';
 
@@ -50,8 +52,8 @@ export type LibraryVideo = {
   href: string;
   /** The share link to copy when it's on the owner's own domain (else href on this site). */
   link?: string;
-  /** The HLS playlist, for downloading as MP4. */
-  src: string;
+  /** The HLS playlist, for downloading as MP4. Null (like its picture) until its password is typed. */
+  src: string | null;
   thumb: string | null;
   length: string | null;
   /** The length in seconds, for the moving preview on hover. */
@@ -72,10 +74,14 @@ export type LibraryVideo = {
   recordedBy?: string;
   /** Whether the viewer may rename, move, delete and share it (their own, or anything for the admin). */
   canManage?: boolean;
-  /** Who can find it in the dashboard: the whole team, or only chosen members. */
-  visibility?: 'team' | 'chosen';
-  sharedWith?: string[];
-  /** A screenshot from the extension: the full picture (shot.png). Null or missing for videos. */
+  /** The viewer recorded it. */
+  mine?: boolean;
+  /** Who can watch it (lib/watch.ts). */
+  watch?: WatchRules;
+  /** Set in "Who can see this", which "Who can watch" replaced: only chosen teammates find it. */
+  chosen?: boolean;
+  /** A screenshot from the extension, and its full picture (shot.png), if the viewer may see it. */
+  screenshot?: boolean;
   image?: string | null;
   /** Downloading a screenshot is paid: on the free plan the menu item offers the upgrade. */
   downloadLocked?: boolean;
@@ -83,8 +89,8 @@ export type LibraryVideo = {
   editLocked?: boolean;
 };
 
-/** Someone in the team, for "Who can see this". */
-export type { TeamPerson } from '@/components/visibility-dialog';
+/** Someone in the team. */
+export type TeamPerson = { id: string; name: string; email: string; image?: string | null };
 
 type Tab = 'videos' | 'starred';
 
@@ -103,7 +109,8 @@ type VideoActions = {
   toggleLater: (id: string) => void;
   /** The team, when the library is a team's (version 7+); null otherwise. */
   team: { people: TeamPerson[]; ownerId: string } | null;
-  shared: (id: string, visibility: 'team' | 'chosen', sharedWith: string[]) => void;
+  /** Who can watch was saved. */
+  watched: (id: string, watch: Watched) => void;
   stars: Set<string>;
   toggleStar: (id: string) => void;
 };
@@ -116,7 +123,7 @@ const Actions = createContext<VideoActions>({
   later: null,
   toggleLater: () => {},
   team: null,
-  shared: () => {},
+  watched: () => {},
   stars: new Set(),
   toggleStar: () => {},
 });
@@ -150,12 +157,13 @@ function VideoMenu({
   trigger: string;
 }) {
   const [dialog, setDialog] = useState<
-    'rename' | 'delete' | 'move' | 'share' | 'embed' | 'email' | null
+    'rename' | 'delete' | 'move' | 'watch' | 'embed' | 'email' | null
   >(null);
   // /v/<space>/<id>, for the embed code.
   const [, , embedSpace, embedId] = video.href.split('/');
-  const { folders, foldersEnabled, foldersLocked, moved, later, toggleLater, team, stars, toggleStar } =
+  const { folders, foldersEnabled, foldersLocked, moved, later, toggleLater, watched, stars, toggleStar } =
     useContext(Actions);
+  const { ready } = useReady();
   const starred = stars.has(video.id);
   // Teammates' videos can be watched, saved and downloaded, but only changed by whoever made them.
   const manage = video.canManage !== false;
@@ -190,14 +198,14 @@ function VideoMenu({
               Add to folder
             </DropdownMenuItem>
           )}
-          {manage && team && team.people.length > 1 && (
-            <DropdownMenuItem onClick={() => setDialog('share')}>
-              <Icon name='users' />
-              Who can see this
+          {manage && (
+            <DropdownMenuItem onClick={() => ready('whoCanWatch', () => setDialog('watch'), { plan: false, as: `watch:${video.id}` })}>
+              <Icon name='lock' />
+              Who can watch
             </DropdownMenuItem>
           )}
           <DropdownMenuSeparator />
-          {manage && !video.image && (
+          {manage && !video.screenshot && (
             <DropdownMenuItem
               disabled={!video.ready}
               onClick={() => (video.editLocked ? openUpgrade('editor') : router.push(`/editor/${embedSpace}/${video.id}`))}
@@ -212,9 +220,9 @@ function VideoMenu({
               Rename
             </DropdownMenuItem>
           )}
-          {video.image ? (
+          {video.screenshot ? (
             <DropdownMenuItem
-              disabled={!video.ready}
+              disabled={!video.ready || !video.image}
               onClick={() => (video.downloadLocked ? openUpgrade('screenshotDownload') : downloadImage(video.image as string, video.title))}
             >
               <Icon name='download' />
@@ -222,7 +230,7 @@ function VideoMenu({
             </DropdownMenuItem>
           ) : (
             <>
-              <DropdownMenuItem disabled={!video.ready} onClick={() => download(video.src, video.title)}>
+              <DropdownMenuItem disabled={!video.ready || !video.src} onClick={() => video.src && download(video.src, video.title)}>
                 <Icon name='download' />
                 Download MP4
               </DropdownMenuItem>
@@ -252,11 +260,13 @@ function VideoMenu({
         open={dialog === 'rename'}
         onClose={() => setDialog(null)}
       />
-      {team && (
-        <ShareDialog
-          video={video}
-          open={dialog === 'share'}
+      {manage && (
+        <WatchDialog
+          space={embedSpace}
+          id={video.id}
+          open={dialog === 'watch'}
           onClose={() => setDialog(null)}
+          onSaved={(watch) => watched(video.id, watch)}
         />
       )}
       <DeleteDialog
@@ -268,7 +278,7 @@ function VideoMenu({
         <EmbedDialog
           space={embedSpace}
           id={embedId}
-          title={video.title}
+          title={video.watch && isLocked(video.watch) ? null : video.title}
           open={dialog === 'embed'}
           onOpenChange={(next) => !next && setDialog(null)}
         />
@@ -297,32 +307,6 @@ function VideoMenu({
 }
 
 const TITLE_MAX = 120;
-
-/** "Who can see this" for a card in the library. */
-function ShareDialog({
-  video,
-  open,
-  onClose,
-}: {
-  video: LibraryVideo;
-  open: boolean;
-  onClose: () => void;
-}) {
-  const { team, shared } = useContext(Actions);
-  if (!team) return null;
-  return (
-    <VisibilityDialog
-      title={video.title}
-      recordedBy={video.recordedBy}
-      team={team}
-      initial={{ visibility: video.visibility, sharedWith: video.sharedWith }}
-      saveUrl={`/api/videos/${video.id}`}
-      open={open}
-      onClose={onClose}
-      onSaved={(visibility, sharedWith) => shared(video.id, visibility, sharedWith)}
-    />
-  );
-}
 
 function RenameDialog({
   video,
@@ -378,7 +362,7 @@ function RenameDialog({
       <DialogContent>
         <form onSubmit={save}>
           <DialogHeader>
-            <DialogTitle>{video.image ? 'Rename screenshot' : 'Rename video'}</DialogTitle>
+            <DialogTitle>{video.screenshot ? 'Rename screenshot' : 'Rename video'}</DialogTitle>
             <DialogDescription>
               The new name shows in your library and on the share page.
             </DialogDescription>
@@ -456,7 +440,7 @@ function DeleteDialog({
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{video.image ? 'Delete this screenshot?' : 'Delete this video?'}</DialogTitle>
+          <DialogTitle>{video.screenshot ? 'Delete this screenshot?' : 'Delete this video?'}</DialogTitle>
           <DialogDescription>
             &ldquo;{video.title}&rdquo; is deleted for good from your Cloudflare,
             and its link stops working.
@@ -477,7 +461,7 @@ function DeleteDialog({
             disabled={busy}
             className={btn('danger')}
           >
-            {busy ? 'Deleting…' : video.image ? 'Delete screenshot' : 'Delete video'}
+            {busy ? 'Deleting…' : video.screenshot ? 'Delete screenshot' : 'Delete video'}
           </button>
         </DialogFooter>
       </DialogContent>
@@ -492,7 +476,7 @@ function Thumb({ video, small = false, className = '' }: { video: LibraryVideo; 
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const part =
-    !small && video.ready && !video.image && video.seconds && video.seconds >= 3
+    !small && video.ready && video.src && !video.screenshot && video.seconds && video.seconds >= 3
       ? previewPart(video.seconds)
       : null;
   return (
@@ -509,10 +493,22 @@ function Thumb({ video, small = false, className = '' }: { video: LibraryVideo; 
       }}
       className={`block rounded-card ${className}`}
     >
-      <Picture src={video.thumb} length={small ? null : video.length} tag={video.image && !small ? 'Screenshot' : undefined} className={small ? 'rounded-[6px]' : ''}>
-        {hover && part && <SilentLoop src={video.src} start={part.start} end={part.end} onMoving={() => {}} />}
+      <Picture src={video.thumb} length={small ? null : video.length} tag={small ? undefined : <PictureTag video={video} />} className={small ? 'rounded-[6px]' : ''}>
+        {hover && part && video.src && <SilentLoop src={video.src} start={part.start} end={part.end} onMoving={() => {}} />}
       </Picture>
     </Link>
+  );
+}
+
+/** On the picture: who can watch it, when that isn't just anyone, and that it's a screenshot. */
+function PictureTag({ video }: { video: LibraryVideo }) {
+  const watch = video.watch && isLocked(video.watch) ? watchLabel(video.watch, video.mine) : null;
+  if (!watch) return video.screenshot ? 'Screenshot' : null;
+  return (
+    <span className='flex items-center gap-1.5'>
+      <Icon name={watch.icon} size={12} />
+      {video.screenshot ? <>Screenshot<span className='sr-only'>, {watch.tag}</span></> : watch.tag}
+    </span>
   );
 }
 
@@ -569,7 +565,7 @@ function VideoCard({ video }: { video: LibraryVideo }) {
         </span>
         {video.stats !== false && <span className='shrink-0'>{plural(video.views, 'view')}</span>}
         {video.stats !== false && video.comments > 0 && <span className='truncate'>{plural(video.comments, 'comment')}</span>}
-        {video.visibility === 'chosen' && (
+        {video.chosen && (
           <span title='Only people you chose' className='shrink-0'>
             <Icon name='lock' size={13} />
             <span className='sr-only'>Only chosen people</span>
@@ -587,7 +583,7 @@ const td = 'whitespace-nowrap border-b border-line px-3 py-2.5 text-muted';
 function VideoTable({ videos }: { videos: LibraryVideo[] }) {
   const { team, stars } = useContext(Actions);
   const stats = videos[0]?.stats !== false;
-  const shared = Boolean(team && team.people.length > 1);
+  const shared = Boolean(team && team.people.length > 1) || videos.some((v) => v.watch && isLocked(v.watch));
   const people = videos.some((v) => v.by);
   return (
     <div className='-mx-4 overflow-x-auto px-4'>
@@ -602,7 +598,7 @@ function VideoTable({ videos }: { videos: LibraryVideo[] }) {
             <th scope='col' className={`${th} max-sm:hidden`}>Recorded</th>
             {stats && <th scope='col' className={`${th} max-md:hidden`}>Views</th>}
             {stats && <th scope='col' className={`${th} max-lg:hidden`}>Comments</th>}
-            {shared && <th scope='col' className={`${th} max-xl:hidden`}>On the team</th>}
+            {shared && <th scope='col' className={`${th} max-xl:hidden`}>Who can watch</th>}
             <th scope='col' className={`${th} pr-0!`}>
               <span className='sr-only'>Actions</span>
             </th>
@@ -621,15 +617,15 @@ function VideoTable({ videos }: { videos: LibraryVideo[] }) {
                 </span>
               </th>
               {people && <td className={`${td} max-md:hidden`}>{video.by}</td>}
-              <td className={`${td} max-sm:hidden`}>{video.length ?? (video.image ? 'Screenshot' : '')}</td>
+              <td className={`${td} max-sm:hidden`}>{video.length ?? (video.screenshot ? 'Screenshot' : '')}</td>
               <td className={`${td} max-sm:hidden`}>{video.ready ? video.when : 'Uploading'}</td>
               {stats && <td className={`${td} max-md:hidden`}>{video.views}</td>}
               {stats && <td className={`${td} max-lg:hidden`}>{video.comments}</td>}
               {shared && (
                 <td className={`${td} max-xl:hidden`}>
                   <span className='flex items-center gap-1.5'>
-                    <Icon name={video.visibility === 'chosen' ? 'lock' : 'users'} size={15} />
-                    {video.visibility !== 'chosen' ? 'Everyone' : video.sharedWith?.length ? `${video.sharedWith.length} ${video.sharedWith.length === 1 ? 'person' : 'people'}` : 'Only you'}
+                    <Icon name={watchLabel(video.watch ?? {}).icon} size={15} />
+                    {watchLabel(video.watch ?? {}, video.mine).text}
                   </span>
                 </td>
               )}
@@ -712,13 +708,20 @@ export function LibraryView({
   const [titles, setTitles] = useState<Record<string, string>>({});
   const [removed, setRemoved] = useState<Set<string>>(() => new Set());
   const [movedTo, setMovedTo] = useState<Record<string, string | null>>({});
-  const [sharing, setSharing] = useState<
-    Record<string, { visibility: 'team' | 'chosen'; sharedWith: string[] }>
-  >({});
+  const [watching, setWatching] = useState<Record<string, Watched>>({});
   const [later, setLater] = useState<Set<string> | null>(() =>
     watchLater && space ? new Set(watchLater) : null
   );
   const router = useRouter();
+  // Back from an update or a payment that "Who can watch" asked for: goes on with that video, also
+  // when it's too far down to be drawn yet.
+  const { ready } = useReady();
+  const [resumed, setResumed] = useState<{ id: string; start?: WatchStart; open: boolean } | null>(null);
+  useContinue('watch', (rest) => {
+    const [id, start] = rest.split(':');
+    if (!videos.some((v) => v.id === id && v.canManage !== false)) return false;
+    ready('whoCanWatch', () => setResumed({ id, start: start as WatchStart | undefined, open: true }), { plan: false, as: `watch:${rest}` });
+  });
   const actions: VideoActions = {
     later,
     toggleLater: async (id) => {
@@ -755,9 +758,9 @@ export function LibraryView({
       router.refresh();
     },
     team,
-    shared: (id, visibility, sharedWith) => {
-      setSharing((prev) => ({ ...prev, [id]: { visibility, sharedWith } }));
-      router.refresh();
+    watched: (id, watch) => {
+      setWatching((prev) => ({ ...prev, [id]: watch }));
+      router.refresh(); // its picture and files have new addresses
     },
     stars,
     toggleStar: (id) => setStarred(stars.has(id) ? starred.filter((s) => s !== id) : [...starred, id]),
@@ -769,7 +772,7 @@ export function LibraryView({
     // folder being shown leaves it right away.
     .filter((v) => scope === null || v.folderId === scope)
     .map((v) => (titles[v.id] ? { ...v, title: titles[v.id] } : v))
-    .map((v) => (sharing[v.id] ? { ...v, ...sharing[v.id] } : v));
+    .map((v) => (watching[v.id] ? { ...v, watch: watching[v.id], chosen: false } : v));
 
   const stats = all[0]?.stats !== false;
   const order = sort === 'watched' && !stats ? 'newest' : sort;
@@ -828,6 +831,16 @@ export function LibraryView({
           <ShowMore key={limit} onMore={() => setLimit(limit + CARDS_AT_ONCE)} />
         )}
       </VideoDownloads>
+      {resumed && space && (
+        <WatchDialog
+          space={space}
+          id={resumed.id}
+          open={resumed.open}
+          start={resumed.start}
+          onClose={() => setResumed({ ...resumed, open: false })}
+          onSaved={(watch) => actions.watched(resumed.id, watch)}
+        />
+      )}
     </Actions.Provider>
   );
 }
