@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Icon, type IconName } from "@/components/app/icon";
 
 // The parts every app screen is built from (dashboard, settings, share pages, sign in). Pages use
@@ -212,16 +211,4 @@ export const segments = "inline-flex shrink-0 rounded-control bg-sunken p-0.5";
 
 export function tab(on: boolean) {
   return `-mb-px cursor-pointer whitespace-nowrap border-b-2 pb-2.5 font-medium transition-colors duration-75 ${on ? "border-text text-text" : "border-transparent text-muted hover:text-text"}`;
-}
-
-/** A way back in the top bar: Folders › Client demos. */
-export function Crumb({ href, label }: { href: string; label: string }) {
-  return (
-    <>
-      <Link href={href} className="hidden shrink-0 text-heading font-medium text-muted hover:text-text sm:block">
-        {label}
-      </Link>
-      <Icon name="chevron-right" className="hidden text-faint sm:block" />
-    </>
-  );
 }

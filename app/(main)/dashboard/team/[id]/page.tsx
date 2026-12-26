@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { Page } from "@/components/app/page";
-import { RecordButton, TopBar } from "@/components/app/top-bar";
-import { Crumb, Empty, Face, Notice } from "@/components/app/ui";
+import { Empty, Face, Notice } from "@/components/app/ui";
 import { LibraryView } from "@/components/library-ui";
 import { foldersOf, libraryOf } from "@/lib/dashboard-data";
 import { foldersEnabled } from "@/lib/folders";
@@ -41,35 +40,30 @@ export default async function TeamMemberPage({ params }: { params: Promise<{ id:
   );
 
   return (
-    <>
-      <TopBar title={person.name} before={<Crumb href="/dashboard/team" label="Team" />}>
-        <RecordButton />
-      </TopBar>
-      <Page>
-        {!library.reachable && (
-          <div className="mb-6">
-            <Notice alert icon="triangle-alert">
-              We couldn&rsquo;t reach the team&rsquo;s Cloudflare just now. Refresh in a moment.
-            </Notice>
-          </div>
-        )}
-        <LibraryView
-          key={person.id}
-          heading={heading}
-          folderOptions={folders.map((f) => ({ id: f.id, name: f.name }))}
-          foldersEnabled={foldersEnabled(ws)}
-          foldersLocked={!features.folders}
-          space={ws.space}
-          watchLater={later?.filter((i) => i.space === ws.space).map((i) => i.videoId)}
-          videos={toLibraryVideos(videos, ws, user.id, true, features.screenshotDownload, features.editor)}
-          team={{ people: people.map(({ id: pid, name, email, image }) => ({ id: pid, name, email, image })), ownerId: team.ownerId }}
-          empty={
-            <Empty icon="video" title="No videos yet">
-              {team.role === "owner" ? `${firstName(person)} hasn’t recorded anything yet.` : `${firstName(person)} hasn’t shared any videos with you yet.`}
-            </Empty>
-          }
-        />
-      </Page>
-    </>
+    <Page>
+      {!library.reachable && (
+        <div className="mb-6">
+          <Notice alert icon="triangle-alert">
+            We couldn&rsquo;t reach the team&rsquo;s Cloudflare just now. Refresh in a moment.
+          </Notice>
+        </div>
+      )}
+      <LibraryView
+        key={person.id}
+        heading={heading}
+        folderOptions={folders.map((f) => ({ id: f.id, name: f.name }))}
+        foldersEnabled={foldersEnabled(ws)}
+        foldersLocked={!features.folders}
+        space={ws.space}
+        watchLater={later?.filter((i) => i.space === ws.space).map((i) => i.videoId)}
+        videos={toLibraryVideos(videos, ws, user.id, true, features.screenshotDownload, features.editor)}
+        team={{ people: people.map(({ id: pid, name, email, image }) => ({ id: pid, name, email, image })), ownerId: team.ownerId }}
+        empty={
+          <Empty icon="video" title="No videos yet">
+            {team.role === "owner" ? `${firstName(person)} hasn’t recorded anything yet.` : `${firstName(person)} hasn’t shared any videos with you yet.`}
+          </Empty>
+        }
+      />
+    </Page>
   );
 }

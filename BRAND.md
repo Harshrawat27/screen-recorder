@@ -112,4 +112,5 @@ Everything people use after the website: the dashboard, settings, share pages, b
 - `components/app/focus.tsx`: pages with one thing to do (sign in, join, connect).
 - `components/app/editor.tsx`: the rail, panels, sliders and timeline both editors share.
 - `components/app/player-controls.tsx`: the player on share pages and in embeds.
+- The sidebar and the top bar are part of the frame (`app/(main)/dashboard/layout.tsx`), so they stay put while pages change. Pages and loading screens draw only what's under them. Links between dashboard pages use `PlaceLink`, which moves the heading and the sidebar the moment it's pressed.
 - Settings are a popup over the page you were on (`app/(main)/dashboard/@settings`), opened from your name at the bottom of the sidebar. The sidebar never changes. On phones it fills the screen.

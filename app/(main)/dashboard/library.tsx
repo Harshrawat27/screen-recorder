@@ -2,15 +2,13 @@ import Link from "next/link";
 import { AdsConversionEvent } from "@/components/analytics";
 import { Icon } from "@/components/app/icon";
 import { Page } from "@/components/app/page";
-import { TopBar } from "@/components/app/top-bar";
 import { Badge, Notice, Row, Rows, btn } from "@/components/app/ui";
 import { ConnectCloudflareButton } from "@/components/connect-cloudflare";
 import { ConnectionCheck } from "@/components/connection-check";
-import { LibraryActions, LibraryView, NoVideosYet } from "@/components/library-ui";
+import { LibraryView, NoVideosYet } from "@/components/library-ui";
 import { getAccess, ownAccess, syncPayment } from "@/lib/billing";
 import { MEDIA_URL } from "@/lib/config";
 import { foldersOf, libraryOf } from "@/lib/dashboard-data";
-import { pages } from "@/lib/dashboard-pages";
 import { foldersEnabled } from "@/lib/folders";
 import { toLibraryVideos, videosBy } from "@/lib/library";
 import { getPersonal, personalEnabled } from "@/lib/personal";
@@ -85,118 +83,115 @@ export async function Library({ params = {} }: { params?: Record<string, string 
   const admin = firstName(team.owner);
 
   return (
-    <>
-      <TopBar title={pages.library.title}>{!setup && <LibraryActions />}</TopBar>
-      <Page>
-        {/* Google Ads "Purchase": back from a paid Dodo checkout (not AppSumo or team access). */}
-        {returning && access.paid && access.purchase && !access.viaTeam && !access.purchase.tier.startsWith("appsumo") && (
-          <AdsConversionEvent kind="purchase" id={access.purchase.payment_id} amount={access.purchase.amount / 100} currency={access.purchase.currency} />
+    <Page>
+      {/* Google Ads "Purchase": back from a paid Dodo checkout (not AppSumo or team access). */}
+      {returning && access.paid && access.purchase && !access.viaTeam && !access.purchase.tier.startsWith("appsumo") && (
+        <AdsConversionEvent kind="purchase" id={access.purchase.payment_id} amount={access.purchase.amount / 100} currency={access.purchase.currency} />
+      )}
+      <div className="flex flex-col gap-3 has-[>*]:mb-6">
+        {returning && access.paid && (
+          <Notice icon="badge-check">
+            <b className="font-semibold">Payment received. Thank you!</b> {connected ? "Every paid feature is on now." : "Connect Cloudflare below to start recording."}
+          </Notice>
         )}
-        <div className="flex flex-col gap-3 has-[>*]:mb-6">
-          {returning && access.paid && (
-            <Notice icon="badge-check">
-              <b className="font-semibold">Payment received. Thank you!</b> {connected ? "Every paid feature is on now." : "Connect Cloudflare below to start recording."}
-            </Notice>
-          )}
-          {returning && !access.paid && (
-            <Notice icon="clock">
-              <b className="font-semibold">We&rsquo;re confirming your payment.</b> This usually takes a few seconds. Refresh the page if this stays.
-            </Notice>
-          )}
-          {redeemed && (
-            <Notice icon="badge-check">
-              <b className="font-semibold">Code redeemed. Welcome, Sumo-ling! 🎉</b> Your lifetime license is active, with every future update.
-            </Notice>
-          )}
-          {!setup && keyRejected && !member && (
-            <Notice live alert action={<ConnectCloudflareButton label="Connect again" size="sm" />}>
-              Your Cloudflare no longer accepts this connection. Connect it again.
-            </Notice>
-          )}
-          {!setup && !extension && (
-            <Notice icon="puzzle" action={<a href="/extension/connect" className={btn("secondary", "sm")}>Connect extension</a>}>
-              The Chrome extension isn&rsquo;t connected.
-            </Notice>
-          )}
-          {workspace && !library.reachable && !keyRejected && (
-            <Notice alert icon="triangle-alert">
-              We couldn&rsquo;t reach your Cloudflare just now. If you connected it a moment ago, give it a minute and refresh.
-            </Notice>
+        {returning && !access.paid && (
+          <Notice icon="clock">
+            <b className="font-semibold">We&rsquo;re confirming your payment.</b> This usually takes a few seconds. Refresh the page if this stays.
+          </Notice>
+        )}
+        {redeemed && (
+          <Notice icon="badge-check">
+            <b className="font-semibold">Code redeemed. Welcome, Sumo-ling! 🎉</b> Your lifetime license is active, with every future update.
+          </Notice>
+        )}
+        {!setup && keyRejected && !member && (
+          <Notice live alert action={<ConnectCloudflareButton label="Connect again" size="sm" />}>
+            Your Cloudflare no longer accepts this connection. Connect it again.
+          </Notice>
+        )}
+        {!setup && !extension && (
+          <Notice icon="puzzle" action={<a href="/extension/connect" className={btn("secondary", "sm")}>Connect extension</a>}>
+            The Chrome extension isn&rsquo;t connected.
+          </Notice>
+        )}
+        {workspace && !library.reachable && !keyRejected && (
+          <Notice alert icon="triangle-alert">
+            We couldn&rsquo;t reach your Cloudflare just now. If you connected it a moment ago, give it a minute and refresh.
+          </Notice>
+        )}
+      </div>
+
+      {setup ? (
+        <div className="mx-auto max-w-[640px] lg:pt-10">
+          <h2 className="text-display tracking-[-0.02em]">Get ready to record</h2>
+          <p className="mb-6 mt-1.5 text-muted">
+            {member
+              ? connected
+                ? `Two steps. Your videos are kept in ${admin}’s Cloudflare.`
+                : `${admin} hasn’t connected Cloudflare yet. You can connect your extension once they do.`
+              : "Three steps, about three minutes. You only do this once."}
+          </p>
+          <Rows card>
+            {!member && (
+              <Step
+                n={1}
+                done={connected && !keyRejected}
+                title="Connect your Cloudflare"
+                body={
+                  keyRejected
+                    ? "Your Cloudflare no longer accepts this connection. Connect it again."
+                    : connected
+                      ? `Connected${workspace?.cf_account_name ? ` to ${workspace.cf_account_name}` : ""}. Your videos are stored there, in your own account.`
+                      : "Press Allow on Cloudflare and we set up private storage for your videos in your own account. About 30 seconds."
+                }
+              >
+                {keyRejected ? <ConnectCloudflareButton label="Connect again" /> : connected ? <Badge tone="ok">Done</Badge> : <ConnectCloudflareButton />}
+              </Step>
+            )}
+            <Step n={member ? 1 : 2} done={extension} title="Connect the Chrome extension" body={extensionBody}>
+              {extension ? (
+                <Badge tone="ok">Done</Badge>
+              ) : connected ? (
+                // A full page load (not client-side navigation) so the extension's helper script runs.
+                <a href="/extension/connect" className={btn("primary")}>
+                  Connect extension
+                </a>
+              ) : (
+                <Badge tone="line">{member ? `Waiting for ${admin}` : "After step 1"}</Badge>
+              )}
+            </Step>
+            <Step n={member ? 2 : 3} done={false} title="Record your first video" body="Click the Showthrough icon, record, stop. The link is copied for you.">
+              <Badge tone="line">{extension ? "Ready when you are" : `After step ${member ? 1 : 2}`}</Badge>
+            </Step>
+          </Rows>
+          <p className="mt-6 text-small text-muted">
+            Stuck?{" "}
+            <Link href="/guide" target="_blank" className="underline underline-offset-2 hover:text-text">
+              Read the setup guide
+            </Link>
+            .
+          </p>
+          {/* The check uses the admin's key in the browser, so it's for the admin only. */}
+          {workspace && !member && (
+            <div className="mt-8">
+              <ConnectionCheck workerUrl={workspace.worker_url} uploadKey={workspace.upload_key} space={workspace.space} mediaBase={MEDIA_URL} />
+            </div>
           )}
         </div>
-
-        {setup ? (
-          <div className="mx-auto max-w-[640px] lg:pt-10">
-            <h2 className="text-display tracking-[-0.02em]">Get ready to record</h2>
-            <p className="mb-6 mt-1.5 text-muted">
-              {member
-                ? connected
-                  ? `Two steps. Your videos are kept in ${admin}’s Cloudflare.`
-                  : `${admin} hasn’t connected Cloudflare yet. You can connect your extension once they do.`
-                : "Three steps, about three minutes. You only do this once."}
-            </p>
-            <Rows card>
-              {!member && (
-                <Step
-                  n={1}
-                  done={connected && !keyRejected}
-                  title="Connect your Cloudflare"
-                  body={
-                    keyRejected
-                      ? "Your Cloudflare no longer accepts this connection. Connect it again."
-                      : connected
-                        ? `Connected${workspace?.cf_account_name ? ` to ${workspace.cf_account_name}` : ""}. Your videos are stored there, in your own account.`
-                        : "Press Allow on Cloudflare and we set up private storage for your videos in your own account. About 30 seconds."
-                  }
-                >
-                  {keyRejected ? <ConnectCloudflareButton label="Connect again" /> : connected ? <Badge tone="ok">Done</Badge> : <ConnectCloudflareButton />}
-                </Step>
-              )}
-              <Step n={member ? 1 : 2} done={extension} title="Connect the Chrome extension" body={extensionBody}>
-                {extension ? (
-                  <Badge tone="ok">Done</Badge>
-                ) : connected ? (
-                  // A full page load (not client-side navigation) so the extension's helper script runs.
-                  <a href="/extension/connect" className={btn("primary")}>
-                    Connect extension
-                  </a>
-                ) : (
-                  <Badge tone="line">{member ? `Waiting for ${admin}` : "After step 1"}</Badge>
-                )}
-              </Step>
-              <Step n={member ? 2 : 3} done={false} title="Record your first video" body="Click the Showthrough icon, record, stop. The link is copied for you.">
-                <Badge tone="line">{extension ? "Ready when you are" : `After step ${member ? 1 : 2}`}</Badge>
-              </Step>
-            </Rows>
-            <p className="mt-6 text-small text-muted">
-              Stuck?{" "}
-              <Link href="/guide" target="_blank" className="underline underline-offset-2 hover:text-text">
-                Read the setup guide
-              </Link>
-              .
-            </p>
-            {/* The check uses the admin's key in the browser, so it's for the admin only. */}
-            {workspace && !member && (
-              <div className="mt-8">
-                <ConnectionCheck workerUrl={workspace.worker_url} uploadKey={workspace.upload_key} space={workspace.space} mediaBase={MEDIA_URL} />
-              </div>
-            )}
-          </div>
-        ) : (
-          workspace && (
-            <LibraryView
-              folderOptions={folders.map((f) => ({ id: f.id, name: f.name }))}
-              foldersEnabled={foldersEnabled(workspace)}
-              foldersLocked={!features.folders}
-              space={workspace.space}
-              watchLater={later?.filter((i) => i.space === workspace.space).map((i) => i.videoId)}
-              videos={toLibraryVideos(videos, workspace, user.id, features.comments, features.screenshotDownload, features.editor)}
-              team={people.length > 1 ? { people: people.map(({ id, name, email, image }) => ({ id, name, email, image })), ownerId: team.ownerId } : null}
-              empty={library.reachable ? <NoVideosYet /> : null}
-            />
-          )
-        )}
-      </Page>
-    </>
+      ) : (
+        workspace && (
+          <LibraryView
+            folderOptions={folders.map((f) => ({ id: f.id, name: f.name }))}
+            foldersEnabled={foldersEnabled(workspace)}
+            foldersLocked={!features.folders}
+            space={workspace.space}
+            watchLater={later?.filter((i) => i.space === workspace.space).map((i) => i.videoId)}
+            videos={toLibraryVideos(videos, workspace, user.id, features.comments, features.screenshotDownload, features.editor)}
+            team={people.length > 1 ? { people: people.map(({ id, name, email, image }) => ({ id, name, email, image })), ownerId: team.ownerId } : null}
+            empty={library.reachable ? <NoVideosYet /> : null}
+          />
+        )
+      )}
+    </Page>
   );
 }

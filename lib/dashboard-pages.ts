@@ -1,5 +1,4 @@
-// Names of the dashboard pages. Both the pages and their loading screens use these, so the real
-// title shows instantly while the rest loads.
+// Names of the dashboard pages, for the browser tab. (The sidebar and the heading use PLACES.)
 export const pages = {
   library: { title: "Library" },
   recent: { title: "Recent" },
@@ -7,5 +6,3 @@ export const pages = {
   offline: { title: "On this device" },
   team: { title: "Team" },
 } as const;
-
-export type DashboardPage = keyof typeof pages;

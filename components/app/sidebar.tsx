@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { AccountMenu } from "@/components/account-menu";
 import { Icon } from "@/components/app/icon";
-import { FolderLinks, NewFolderIcon, SidebarNav } from "@/components/app/nav";
+import { FolderLinks, NewFolderIcon, PlaceLink, SidebarNav } from "@/components/app/nav";
 import { OrgSwitcher } from "@/components/app/org-switcher";
 import { Meter } from "@/components/app/ui";
 import { DashboardSearch } from "@/components/dashboard-search";
@@ -48,10 +48,10 @@ export function Sidebar({
   return (
     <aside className="hidden border-r border-line bg-ground px-2.5 pb-2.5 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-60 lg:shrink-0 lg:flex-col">
       <div className="flex h-14 shrink-0 items-center gap-1 pl-0.5">
-        <Link href="/dashboard" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-control pl-1.5 text-heading font-bold tracking-[-0.02em]">
+        <PlaceLink href="/dashboard" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-control pl-1.5 text-heading font-bold tracking-[-0.02em]">
           <LogoMark className="size-6 shrink-0" />
           {site.name}
-        </Link>
+        </PlaceLink>
         <NotificationBell />
       </div>
       <OrgSwitcher choices={choices} current={team.ownerId} admin={!member} />

@@ -1,11 +1,9 @@
 import { Page } from "@/components/app/page";
-import { TopBar } from "@/components/app/top-bar";
 import { videoGrid } from "@/components/app/video-card";
-import { type DashboardPage, pages } from "@/lib/dashboard-pages";
 import "./skeleton.css";
 
-// Loading screens for the dashboard. The page's name is real (it never changes); only what waits
-// for data is a placeholder, shaped like what it stands in for.
+// Loading screens for the dashboard: only what waits for data, shaped like what it stands in for.
+// The sidebar and the top bar are part of the frame and stay as they are.
 
 export function Block({ className = "" }: { className?: string }) {
   return <div aria-hidden className={`skeleton rounded-[6px] ${className}`} />;
@@ -27,20 +25,17 @@ export function VideoGridSkeleton({ count = 8 }: { count?: number }) {
 }
 
 /** Any page that lists videos. `tools`: it has a row of tabs and buttons above them. */
-export function VideoPageSkeleton({ page, tools = false }: { page: DashboardPage | null; tools?: boolean }) {
+export function VideoPageSkeleton({ tools = false }: { tools?: boolean }) {
   return (
-    <>
-      <TopBar title={page ? pages[page].title : ""} />
-      <Page busy>
-        {tools && (
-          <div className="mb-6 flex h-9 items-center justify-between">
-            <Block className="h-4 w-40" />
-            <Block className="h-7 w-44 rounded-control!" />
-          </div>
-        )}
-        <VideoGridSkeleton />
-      </Page>
-    </>
+    <Page busy>
+      {tools && (
+        <div className="mb-6 flex h-9 items-center justify-between">
+          <Block className="h-4 w-40" />
+          <Block className="h-7 w-44 rounded-control!" />
+        </div>
+      )}
+      <VideoGridSkeleton />
+    </Page>
   );
 }
 

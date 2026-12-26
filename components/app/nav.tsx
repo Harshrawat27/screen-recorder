@@ -24,15 +24,34 @@ const DEVICE = PLACES[3];
 const TEAM = PLACES[4];
 
 const PlaceContext = createContext("/dashboard");
+const GoContext = createContext<(href: string) => void>(() => {});
 
-/** Remembers the page settings was opened over, so the sidebar keeps showing it and closing goes back to it. */
+/**
+ * Which page you're on, for the sidebar and the top bar. It changes the moment a link is pressed,
+ * before the page itself arrives. While settings is open it stays the page settings was opened
+ * over, which is also where closing goes back to.
+ */
 export function PlaceProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const [seen, setSeen] = useState(pathname);
   const [place, setPlace] = useState(isSettings(pathname) ? "/dashboard" : pathname);
-  if (!isSettings(pathname) && pathname !== place) setPlace(pathname);
-  return <PlaceContext.Provider value={place}>{children}</PlaceContext.Provider>;
+  if (pathname !== seen) {
+    setSeen(pathname);
+    if (!isSettings(pathname)) setPlace(pathname);
+  }
+  return (
+    <GoContext.Provider value={setPlace}>
+      <PlaceContext.Provider value={place}>{children}</PlaceContext.Provider>
+    </GoContext.Provider>
+  );
 }
 export const usePlace = () => useContext(PlaceContext);
+
+/** A link to another page of the dashboard. (Not called when it opens in a new tab.) */
+export function PlaceLink({ href, ...rest }: Omit<React.ComponentProps<typeof Link>, "href" | "onNavigate"> & { href: string }) {
+  const go = useContext(GoContext);
+  return <Link href={href} onNavigate={() => go(href)} {...rest} />;
+}
 
 const isOn = (place: string, href: string) => (href === "/dashboard" ? place === "/dashboard" : place === href || place.startsWith(`${href}/`));
 
@@ -42,11 +61,11 @@ const row = (on: boolean) =>
 function NavLink({ place, item, count }: { place: string; item: Place; count?: number }) {
   const on = isOn(place, item.href);
   return (
-    <Link href={item.href} aria-current={on ? "page" : undefined} className={row(on)}>
+    <PlaceLink href={item.href} aria-current={on ? "page" : undefined} className={row(on)}>
       <Icon name={item.icon} />
       <span className="truncate">{item.label}</span>
       {count ? <span className="tabular ml-auto text-small font-normal text-faint">{count}</span> : null}
-    </Link>
+    </PlaceLink>
   );
 }
 
@@ -73,10 +92,10 @@ export function SidebarNav({ videos, people, canInvite, limited = false }: { vid
       ))}
       {/* The faces lean on each other, so the link and the plus beside it are separate. */}
       <div className={`group flex items-center rounded-control pr-1.5 ${team ? "bg-sunken" : "hover:bg-sunken/60"}`}>
-        <Link href={TEAM.href} aria-current={team ? "page" : undefined} className={`flex h-8 min-w-0 flex-1 items-center gap-2.5 rounded-control px-2 font-medium ${team ? "text-text" : "text-muted"}`}>
+        <PlaceLink href={TEAM.href} aria-current={team ? "page" : undefined} className={`flex h-8 min-w-0 flex-1 items-center gap-2.5 rounded-control px-2 font-medium ${team ? "text-text" : "text-muted"}`}>
           <Icon name={TEAM.icon} />
           {TEAM.label}
-        </Link>
+        </PlaceLink>
         <Faces people={people} canInvite={canInvite} on={team} />
       </div>
     </nav>
@@ -150,10 +169,10 @@ export function PhoneTabs({ me }: { me: Person }) {
       {tabs.map((t) => {
         const on = isOn(place, t.href);
         return (
-          <Link key={t.href} href={t.href} aria-current={on ? "page" : undefined} className={`h-12 ${look(on)}`}>
+          <PlaceLink key={t.href} href={t.href} aria-current={on ? "page" : undefined} className={`h-12 ${look(on)}`}>
             <Icon name={t.icon} size={22} />
             {t.label}
-          </Link>
+          </PlaceLink>
         );
       })}
       <Link href={SETTINGS_HOME} className={`h-12 ${look(false)}`}>

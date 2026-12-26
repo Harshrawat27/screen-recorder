@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { InviteButton, InviteCard } from "@/components/app/invite-card";
+import { PlaceLink } from "@/components/app/nav";
 import { Page } from "@/components/app/page";
-import { RecordButton, TopBar } from "@/components/app/top-bar";
 import { Empty, Face } from "@/components/app/ui";
 import { LibraryView } from "@/components/library-ui";
 import { LockedFeature } from "@/components/locked-feature";
@@ -34,14 +33,7 @@ export default async function TeamPage({ searchParams }: PageProps<"/dashboard/t
   const access = await ownerAccess(team.ownerId);
   const lock = lockOf(access, "team");
   const features = featuresFor(access);
-  const frame = (body: React.ReactNode) => (
-    <>
-      <TopBar title={pages.team.title}>
-        <RecordButton />
-      </TopBar>
-      <Page>{body}</Page>
-    </>
-  );
+  const frame = (body: React.ReactNode) => <Page>{body}</Page>;
 
   // A paid feature. Members of a team whose admin is on the free plan get a note; admins see the
   // page as it will be, and inviting offers the upgrade.
@@ -89,7 +81,7 @@ export default async function TeamPage({ searchParams }: PageProps<"/dashboard/t
       <ul className="mb-8 grid grid-cols-[repeat(auto-fill,minmax(min(200px,100%),1fr))] gap-3">
         {others.map((p) => (
           <li key={p.id}>
-            <Link href={`/dashboard/team/${encodeURIComponent(p.id)}`} className="flex items-center gap-3 rounded-card border border-line p-3.5 transition-colors duration-75 hover:border-line-strong">
+            <PlaceLink href={`/dashboard/team/${encodeURIComponent(p.id)}`} className="flex items-center gap-3 rounded-card border border-line p-3.5 transition-colors duration-75 hover:border-line-strong">
               <Face name={p.name} image={p.image} size="lg" />
               <span className="min-w-0">
                 <span className="block truncate font-semibold">{p.name}</span>
@@ -97,7 +89,7 @@ export default async function TeamPage({ searchParams }: PageProps<"/dashboard/t
                   {count(p.id)} video{count(p.id) === 1 ? "" : "s"}
                 </span>
               </span>
-            </Link>
+            </PlaceLink>
           </li>
         ))}
         {!member && (

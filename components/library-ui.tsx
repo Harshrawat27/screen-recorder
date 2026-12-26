@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useActions } from '@/components/app/actions';
 import { Icon } from '@/components/app/icon';
-import { AddMenu, RecordButton } from '@/components/app/top-bar';
+import { RecordButton } from '@/components/app/top-bar';
 import { Empty, Light, btn, iconBtn, input, segment, segments, tab as tabClass } from '@/components/app/ui';
 import { Picture, cardMeta, cardTitle, onPicture, pictureActions, videoGrid } from '@/components/app/video-card';
 import { LibrarySort, type Sort, sorted } from '@/components/library-sort';
@@ -853,14 +853,6 @@ export function NoVideosYet() {
     </Empty>
   );
 }
-
-/** The buttons at the top of the pages that list your videos. */
-export const LibraryActions = () => (
-  <>
-    <AddMenu />
-    <RecordButton />
-  </>
-);
 
 const CARDS_AT_ONCE = 60;
 

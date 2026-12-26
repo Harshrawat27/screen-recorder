@@ -7,24 +7,26 @@ import { AppActions } from '@/components/app/actions';
 import { PhoneTabs, PlaceProvider } from '@/components/app/nav';
 import { OrgSwitcher } from '@/components/app/org-switcher';
 import { Sidebar } from '@/components/app/sidebar';
+import { TopBar } from '@/components/app/top-bar';
 import { DashboardSearch } from '@/components/dashboard-search';
 import { NotificationBell } from '@/components/notification-bell';
 import { VideoUploads } from '@/components/video-upload';
 import { NEW_ACCOUNT_MS } from '@/lib/ads';
 import { getAccess, isSumoIndividual, ownAccess } from '@/lib/billing';
 import { WORKER_VERSION } from '@/lib/cloudflare';
+import { foldersOf } from '@/lib/dashboard-data';
 import { foldersEnabled } from '@/lib/folders';
 import { markSeen } from '@/lib/last-seen';
 import { readyForDashboard } from '@/lib/onboarding';
 import { featuresFor, lockOf, ownerAccess } from '@/lib/plan';
 import { requireSession } from '@/lib/session';
-import { firstName, getTeamContext, teamChoices, teamsEnabled } from '@/lib/team';
+import { firstName, getTeamContext, teamChoices, teamPeople, teamsEnabled } from '@/lib/team';
 import { availableUpdate } from '@/lib/updates';
 
 export const metadata: Metadata = { robots: { index: false } };
 
-// The dashboard frame: the sidebar (the same on every page), the page, and settings, which opens
-// as a window over both (@settings). The sidebar is exactly the height of the window and stays
+// The dashboard frame: the sidebar and the top bar (the same on every page, so neither is drawn
+// again when the page changes), the page, and settings, which opens as a window over all of it (@settings). The sidebar is exactly the height of the window and stays
 // put; only the page scrolls. On phones the sidebar becomes a bar on top and one at the bottom.
 export default async function DashboardLayout({ children, settings }: { children: React.ReactNode; settings: React.ReactNode }) {
   const { user } = await requireSession();
@@ -48,6 +50,10 @@ export default async function DashboardLayout({ children, settings }: { children
   const features = featuresFor(plan);
   const teamLock = lockOf(plan, 'team');
   const me = { id: user.id, name: user.name, image: user.image ?? null };
+  const hasTeam = features.team && teamsEnabled(team.workspace);
+  // Names for the top bar. Not waited for: the frame shows at once and they follow.
+  const folders = foldersOf(team.workspace).then((all) => all.map(({ id, name, videos }) => ({ id, name, videos })));
+  const people = hasTeam ? teamPeople(team.ownerId).then((all) => all.map(({ id, name }) => ({ id, name }))) : Promise.resolve([]);
 
   return (
     <VideoUploads locked={!features.upload} connected={Boolean(team.workspace)}>
@@ -69,7 +75,7 @@ export default async function DashboardLayout({ children, settings }: { children
               update={update}
               adminBehind={adminBehind}
               ready={ready}
-              hasTeam={features.team && teamsEnabled(team.workspace)}
+              hasTeam={hasTeam}
             />
 
             <header className='sticky top-0 z-20 flex h-14 items-center gap-1 border-b border-line bg-canvas pl-4 pr-2 lg:hidden'>
@@ -79,7 +85,10 @@ export default async function DashboardLayout({ children, settings }: { children
               <NotificationBell phone />
             </header>
 
-            <div className='min-w-0 flex-1 pb-20 lg:pb-0'>{children}</div>
+            <div className='min-w-0 flex-1 pb-20 lg:pb-0'>
+              <TopBar folders={folders} people={people} admin={!member} />
+              {children}
+            </div>
             <PhoneTabs me={me} />
             {settings}
           </div>
