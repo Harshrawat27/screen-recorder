@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { getTeamContext } from "@/lib/team";
 import { getSession } from "@/lib/session";
 import { ownerFeatures } from "@/lib/plan";
+import type { WatchRules } from "@/lib/watch";
+import { getViewer, mayWatch } from "@/lib/watch-access";
 
 // The dashboard bell. Notifications are stored in the team's own Cloudflare (D1, through its
 // Worker, from version 7); this route only passes the question along with the key we hold, for
@@ -34,6 +36,8 @@ type Item = {
   atSec: number | null;
   createdAt: number;
   read: boolean;
+  /** Version 10: who can watch the video, to leave out what this person may no longer see. */
+  video?: WatchRules & { recordedBy: string | null };
 };
 
 async function context() {
@@ -60,13 +64,15 @@ export async function GET() {
     });
     if (!res.ok) return NextResponse.json({ enabled: false, reason: "unreachable", items: [], unread: 0 });
     const data = (await res.json()) as { items: Item[]; unread: number };
+    const viewer = await getViewer();
     return NextResponse.json({
       enabled: true,
       space: ws.space,
       live: liveUrl(ws.worker_url, ws.upload_key, user.id),
       unread: data.unread ?? 0,
-      items: (data.items ?? []).map((n) => ({
+      items: (data.items ?? []).map(({ video, ...n }) => ({
         ...n,
+        ...(video && !mayWatch(ws, { ...video, id: n.videoId }, viewer, true) ? { videoTitle: null, body: null } : {}),
         href: `/v/${ws.space}/${n.videoId}${n.commentId ? `?c=${n.commentId}` : ""}`,
       })),
     });

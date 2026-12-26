@@ -1,37 +1,33 @@
 import { NextResponse } from "next/server";
-import { type Workspace, getWorkspaceBySpace } from "@/lib/db";
+import type { Workspace } from "@/lib/db";
 import { type Cta, cleanButtons, readButtons } from "@/lib/cta";
 import { getSession } from "@/lib/session";
 import { managesVideo } from "@/lib/video-files";
 import { ownerFeatures } from "@/lib/plan";
 import { planRequired } from "@/lib/plan-response";
+import { watchAccess } from "@/lib/watch-access";
 
 // The call-to-action buttons on a shared video.
-//   GET  anyone: the buttons, and whether you're the owner
+//   GET  anyone who may watch it: the buttons, and whether you're the owner
 //   PUT  owner only: { buttons: [{ label, url }, ...] }   (an empty list removes them all)
 // They're stored in the owner's Cloudflare as videos/<id>/cta.json. Only this route writes it,
 // with the upload key we hold; viewers never get that key.
 
 export const dynamic = "force-dynamic";
 
-const SPACE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
-const ID = /^[a-z0-9]{8,64}$/;
-
 type Params = { params: Promise<{ space: string; id: string }> };
 
 async function resolve(params: Params["params"]) {
   const { space, id } = await params;
-  if (!SPACE.test(space) || !ID.test(id)) return null;
-  const ws = await getWorkspaceBySpace(space);
-  return ws ? { ws, id } : null;
+  const access = await watchAccess(space, id);
+  return access.ok ? { ws: access.ws, id, workerBase: access.workerBase } : null;
 }
 
-const fileUrl = (ws: Workspace, id: string) => `${ws.worker_url}/videos/${id}/cta.json`;
 const uploadUrl = (ws: Workspace, id: string) => `${ws.worker_url}/api/upload/videos/${id}/cta.json`;
 
-async function readCta(ws: Workspace, id: string): Promise<Cta[]> {
+async function readCta(workerBase: string): Promise<Cta[]> {
   try {
-    const res = await fetch(fileUrl(ws, id), { cache: "no-store", signal: AbortSignal.timeout(4000) });
+    const res = await fetch(`${workerBase}/cta.json`, { cache: "no-store", signal: AbortSignal.timeout(4000) });
     return res.ok ? readButtons(await res.json()) : [];
   } catch {
     return [];
@@ -43,7 +39,7 @@ export async function GET(_request: Request, { params }: Params) {
   if (!found) return NextResponse.json({ buttons: [], isOwner: false });
   // Buttons under videos are a paid feature of the sender's plan; free videos show none.
   const enabled = (await ownerFeatures(found.ws.owner_id)).cta;
-  const [buttons, session] = await Promise.all([enabled ? readCta(found.ws, found.id) : [], getSession()]);
+  const [buttons, session] = await Promise.all([enabled ? readCta(found.workerBase) : [], getSession()]);
   return NextResponse.json({ buttons, enabled, isOwner: await managesVideo(found.ws, found.id, session?.user.id) });
 }
 

@@ -15,10 +15,10 @@ export async function editAccess(userId: string, space: string, id: string): Pro
   if (!VIDEO_ID.test(id) || !/^[a-z0-9-]{1,63}$/.test(space)) return { ok: false, status: 400, error: "This video wasn't found." };
   const ws = await getWorkspaceBySpace(space).catch(() => null);
   if (!ws) return { ok: false, status: 404, error: "This video wasn't found." };
-  if (ws.owner_id === userId) return { ok: true, ws, role: "owner" };
+  if (ws.admin_id === userId) return { ok: true, ws, role: "owner" };
   if (!(await getMembership(userId, ws.owner_id))) return { ok: false, status: 403, error: "This video is in a team you're not on." };
   const video = await getVideo(ws, id).catch(() => null);
   if (!video) return { ok: false, status: 404, error: "This video wasn't found." };
-  if (!canManage(video, userId, ws.owner_id)) return { ok: false, status: 403, error: "Only whoever recorded this video can edit it." };
+  if (!canManage(video, userId, ws.admin_id)) return { ok: false, status: 403, error: "Only whoever recorded this video can edit it." };
   return { ok: true, ws, role: "member" };
 }

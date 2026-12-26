@@ -33,7 +33,7 @@ function Copy({ text, label }: { text: string; label: string }) {
 /** The record's name as most DNS providers want it: the part before the root domain. */
 const recordName = (domain: string) => domain.split(".").slice(0, -2).join(".") || "@";
 
-export function DomainSetting({ initial, target }: { initial: State; target: string }) {
+export function DomainSetting({ org, initial, target }: { org: string; initial: State; target: string }) {
   const [state, setState] = useState<State>(initial);
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
@@ -43,12 +43,12 @@ export function DomainSetting({ initial, target }: { initial: State; target: str
   useEffect(() => {
     if (!state || state.active) return;
     const timer = window.setInterval(async () => {
-      const res = await fetch("/api/settings/domain", { cache: "no-store" }).catch(() => null);
+      const res = await fetch(`/api/settings/domain?org=${encodeURIComponent(org)}`, { cache: "no-store" }).catch(() => null);
       const body = res?.ok ? ((await res.json()) as { state: State }) : null;
       if (body) setState(body.state);
     }, 10_000);
     return () => window.clearInterval(timer);
-  }, [state]);
+  }, [org, state]);
 
   async function call(method: "POST" | "DELETE", domain?: string) {
     setBusy(true);
@@ -57,7 +57,7 @@ export function DomainSetting({ initial, target }: { initial: State; target: str
       const res = await fetch("/api/settings/domain", {
         method,
         headers: { "content-type": "application/json" },
-        body: domain ? JSON.stringify({ domain }) : undefined,
+        body: JSON.stringify({ org, domain }),
       });
       // On the free plan the upgrade popup opens (components/upgrade.tsx).
       if (res.status === 402) return;

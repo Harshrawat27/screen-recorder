@@ -3,19 +3,21 @@ import type { Workspace } from "@/lib/db";
 import { lockOf, ownerAccess } from "@/lib/plan";
 import { planRequired } from "@/lib/plan-response";
 import { getSession } from "@/lib/session";
-import { getTeamContext } from "@/lib/team";
+import { teamFor } from "@/lib/team";
 
 /** Version of the customer's Worker that can fetch Loom videos for the browser. */
 export const LOOM_IMPORT_VERSION = 9;
 
 /**
  * Who may import from Loom: signed in, Cloudflare connected, a paid plan whose updates include
- * version 9, and a Worker updated to it. Same rules as uploading (it's the same pipeline).
+ * version 9, and a Worker updated to it. Same rules as uploading (it's the same pipeline). `org`: the
+ * organization the import was started in; nothing means the open one.
  */
-export async function loomImportAccess(): Promise<{ ws: Workspace; userId: string } | { error: NextResponse }> {
+export async function loomImportAccess(org?: unknown): Promise<{ ws: Workspace; userId: string } | { error: NextResponse }> {
   const session = await getSession();
   if (!session) return { error: NextResponse.json({ error: "Sign in first." }, { status: 401 }) };
-  const team = await getTeamContext(session.user);
+  const team = await teamFor(session.user, org);
+  if (!team) return { error: NextResponse.json({ error: "You’re not in that organization any more." }, { status: 403 }) };
   const ws = team.workspace;
   const member = team.role === "member";
   if (!ws) {

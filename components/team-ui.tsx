@@ -58,7 +58,7 @@ export function JoinTeamButton({ token, label }: { token: string; label: string 
 export type PendingInvite = { token: string; email: string; link: string };
 
 /** Someone invited who hasn't joined yet. */
-export function InviteRow({ invite, sent }: { invite: PendingInvite; sent: string }) {
+export function InviteRow({ org, invite, sent }: { org: string; invite: PendingInvite; sent: string }) {
   const router = useRouter();
   const [copied, setCopied] = useState(false);
   const [gone, setGone] = useState(false);
@@ -91,7 +91,7 @@ export function InviteRow({ invite, sent }: { invite: PendingInvite; sent: strin
         type="button"
         onClick={async () => {
           setGone(true);
-          await call("/api/team/invites", "DELETE", { token: invite.token }).catch(() => setGone(false));
+          await call("/api/team/invites", "DELETE", { org, token: invite.token }).catch(() => setGone(false));
           router.refresh();
         }}
         className={btn("quiet", "sm")}
@@ -160,7 +160,7 @@ function Confirm({
 }
 
 /** What the admin can do with someone on the team. */
-export function MemberMenu({ id, name, videos }: { id: string; name: string; videos: number }) {
+export function MemberMenu({ org, id, name, videos }: { org: string; id: string; name: string; videos: number }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   return (
@@ -188,7 +188,7 @@ export function MemberMenu({ id, name, videos }: { id: string; name: string; vid
         body={`Their extension stops working right away.${videos ? ` The ${videos === 1 ? "video they recorded stays" : `${videos} videos they recorded stay`} in your Cloudflare, and you can still watch ${videos === 1 ? "it" : "them"}.` : ""}`}
         action={`Remove ${name}`}
         run={async () => {
-          await call(`/api/team/members/${encodeURIComponent(id)}`, "DELETE");
+          await call(`/api/team/members/${encodeURIComponent(id)}`, "DELETE", { org });
           setOpen(false);
           router.refresh();
         }}
@@ -226,7 +226,7 @@ export function LeaveTeamButton({ admin, ownerId, space }: { admin: string; owne
 }
 
 /** Signs out and comes back to the same invite, so they can join with a different account. */
-export function SwitchAccountButton({ back, label = "Use a different account" }: { back: string; label?: string }) {
+export function SwitchAccountButton({ back, label = "Use a different account", primary = false }: { back: string; label?: string; primary?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   return (
@@ -240,7 +240,7 @@ export function SwitchAccountButton({ back, label = "Use a different account" }:
         router.push(`/login?next=${encodeURIComponent(back)}`);
         router.refresh();
       }}
-      className={btn("secondary", "lg", "w-full")}
+      className={btn(primary ? "primary" : "secondary", "lg", "w-full")}
     >
       {busy ? "Signing out…" : label}
     </button>

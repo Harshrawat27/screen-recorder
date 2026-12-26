@@ -4,13 +4,13 @@ import { notFound } from "next/navigation";
 import { StudioEditor } from "@/components/studio-editor";
 import { VideoEditor } from "@/components/video-editor";
 import { Empty, btn } from "@/components/app/ui";
-import { MEDIA_URL } from "@/lib/config";
 import { editAccess } from "@/lib/edit-access";
 import { ownerFeatures } from "@/lib/plan";
 import { isScreenshot } from "@/lib/screenshots";
 import { requireSession } from "@/lib/session";
 import { petAllowed } from "@/lib/pet-access";
 import { videoFileNames } from "@/lib/video-files-names";
+import { filesPath, mediaBase as filesBase, currentWatchRules } from "@/lib/watch-access";
 
 export const metadata: Metadata = { title: "Edit video", robots: { index: false } };
 
@@ -38,8 +38,11 @@ export default async function EditorPage({ params }: { params: Promise<{ space: 
   }
   const { ws } = access;
 
-  const mediaBase = `${MEDIA_URL}/${ws.space}/videos/${id}`;
-  const res = await fetch(`${ws.worker_url}/videos/${id}/meta.json`, { cache: "no-store", signal: AbortSignal.timeout(8000) }).catch(() => null);
+  // Whoever may edit it may watch it. The pass for a locked video lasts a working day here.
+  const watch = await currentWatchRules(ws.space, id).catch(() => null);
+  if (!watch) return <Message title="Your Cloudflare didn’t answer" body="Try again in a moment." />;
+  const mediaBase = filesBase(ws, id, watch, 12);
+  const res = await fetch(`${ws.worker_url}/${filesPath(ws, id, watch, 12)}/meta.json`, { cache: "no-store", signal: AbortSignal.timeout(8000) }).catch(() => null);
   if (!res?.ok) notFound();
   const meta = (await res.json()) as { title?: string | null; durationSec?: number | null; thumbnail?: string | null; createdAt?: number | null; kind?: string };
   if (isScreenshot(meta)) return <Message title="Screenshots can't be edited here" body="Take a new screenshot from the extension to mark it up again." />;

@@ -75,6 +75,7 @@ function Dot({ state }: { state: State }) {
 }
 
 export function ConnectionCheck({
+  org,
   workerUrl,
   uploadKey,
   space,
@@ -88,6 +89,8 @@ export function ConnectionCheck({
   title?: string;
   /** When it was connected. */
   since?: string;
+  /** Whose Cloudflare it is. */
+  org: string;
   workerUrl: string;
   uploadKey: string;
   space: string;
@@ -227,7 +230,7 @@ export function ConnectionCheck({
   const actions = (
     <>
       {!running && allOk && <Badge tone="ok">{row ? "Works" : "All good"}</Badge>}
-      {needsReconnect && <ConnectCloudflareButton label="Connect again" />}
+      {needsReconnect && <ConnectCloudflareButton org={org} label="Connect again" />}
       <button type="button" onClick={run} disabled={running || stress.state === "running"} className={btn("secondary")}>
         {running ? "Checking…" : row && !checkedAt ? "Check it" : "Check again"}
       </button>

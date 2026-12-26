@@ -169,7 +169,7 @@ export function DashboardSearch({ compact = false, member = false }: { compact?:
                 {videos.map((video) => (
                   <CommandItem key={video.id} value={`video-${video.id}`} onSelect={() => openVideo(video)}>
                     <span className="relative aspect-video w-16 shrink-0 overflow-hidden rounded-[6px] bg-stage">
-                      <VideoThumb src={video.thumb} />
+                      {video.thumb && <VideoThumb src={video.thumb} />}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">{video.title}</span>

@@ -9,7 +9,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 type Invite = { token: string; email: string; link: string; emailed?: boolean };
 
 /** Inviting someone: their email, then the link to send them. Opened by every "+" next to the team. */
-export function InviteDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function InviteDialog({ org, open, onClose }: { org: string; open: boolean; onClose: () => void }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [invite, setInvite] = useState<Invite | null>(null);
@@ -30,7 +30,7 @@ export function InviteDialog({ open, onClose }: { open: boolean; onClose: () => 
     setBusy(true);
     setError("");
     try {
-      const res = await fetch("/api/team/invites", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email }) });
+      const res = await fetch("/api/team/invites", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ org, email }) });
       const body = (await res.json().catch(() => ({}))) as { invite?: Invite; emailed?: boolean; error?: string };
       if (!res.ok || !body.invite) throw new Error(body.error || "Something went wrong. Try again.");
       setInvite({ ...body.invite, emailed: body.emailed });

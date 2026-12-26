@@ -4,7 +4,10 @@ import { FocusHead, FocusPage } from "@/components/app/focus";
 import { btn } from "@/components/app/ui";
 import { ExtensionHandoff } from "@/components/extension-handoff";
 import { MEDIA_URL } from "@/lib/config";
-import { getMemberships, getTeamContext, getTeamName, listMembers, memberKey, teamLabel } from "@/lib/team";
+import { ownPlaceName } from "@/lib/mac-handoff";
+import { isAdded } from "@/lib/org-id";
+import { ownedIds } from "@/lib/organizations";
+import { getMemberships, getTeamContext, getTeamName, memberKey, teamLabel } from "@/lib/team";
 import { getWorkspace } from "@/lib/db";
 import { shareBase } from "@/lib/custom-domain";
 import { requestOrigin } from "@/lib/origin";
@@ -34,9 +37,10 @@ export default async function ExtensionConnectPage({ searchParams }: { searchPar
     });
   }
 
-  // Every team they're still on, so the extension can forget the ones they've left.
-  const ownerIds = [user.id, ...(await getMemberships(user.id)).map((m) => m.owner_id)];
-  const teams = (await Promise.all(ownerIds.map((id) => getWorkspace(id)))).flatMap((ws) => (ws ? [ws.space] : []));
+  // Every organization of theirs and every team they're still on: the extension keeps its
+  // connections to these, and forgets the ones they've left.
+  const [mine, memberships] = await Promise.all([ownedIds(user.id), getMemberships(user.id)]);
+  const teams = (await Promise.all([...mine, ...memberships.map((m) => m.owner_id)].map((id) => getWorkspace(id)))).flatMap((ws) => (ws ? [ws.space] : []));
 
   return (
     <FocusPage foot={false}>
@@ -51,6 +55,7 @@ export default async function ExtensionConnectPage({ searchParams }: { searchPar
         </>
       ) : workspace ? (
         <ExtensionHandoff
+          org={team.ownerId}
           afterJoin={afterJoin}
           onboarding={onboarding}
           config={{
@@ -60,9 +65,13 @@ export default async function ExtensionConnectPage({ searchParams }: { searchPar
             space: workspace.space,
             uploadUrl: workspace.worker_url,
             uploadKey,
-            // Which team this connection records into, for the extension's "Save to" picker.
-            ownerId: team.ownerId,
-            teamName: team.role === "member" ? teamLabel(team.owner, await getTeamName(team.ownerId).catch(() => null)) : (await listMembers(user.id)).length ? "Your team" : "Personal",
+            // Which organization this connection records into, for the extension's "Save to" picker.
+            // It tells whether that's theirs by its admin's account, so that's what it's sent.
+            ownerId: team.adminId,
+            teamName:
+              team.role === "member" || isAdded(team.ownerId)
+                ? teamLabel(team.owner, await getTeamName(team.ownerId).catch(() => null))
+                : await ownPlaceName(user.id, mine.length > 1),
             mediaBase: `${MEDIA_URL}/${workspace.space}`,
             playerBase: shareBase(workspace, origin),
             teams,

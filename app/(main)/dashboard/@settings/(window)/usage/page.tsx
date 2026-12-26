@@ -11,8 +11,9 @@ import { MEDIA_URL } from "@/lib/config";
 import { libraryOf } from "@/lib/dashboard-data";
 import type { Workspace } from "@/lib/db";
 import { requireSession } from "@/lib/session";
-import { getTeamContext } from "@/lib/team";
-import { FREE, PRICE, type Usage, getUsage, money, size, storageCost } from "@/lib/usage";
+import { sharingAccount } from "@/lib/organizations";
+import { getTeamContext, teamLabel, teamNameNow } from "@/lib/team";
+import { FREE, PRICE, type Usage, getUsage, money, size, storageCost, together } from "@/lib/usage";
 
 export const metadata: Metadata = { title: "Storage", robots: { index: false } };
 
@@ -47,12 +48,19 @@ export default async function StoragePage() {
   const ws = team.workspace;
   if (!ws) {
     return (
-      <Empty icon="cloud" title="Connect your Cloudflare" action={<ConnectCloudflareButton />}>
+      <Empty icon="cloud" title="Connect your Cloudflare" action={<ConnectCloudflareButton org={team.ownerId} />}>
         Your videos are stored there, in your own account.
       </Empty>
     );
   }
-  const [result, library] = await Promise.all([ws.worker_version < 4 ? null : getUsage(ws), libraryOf(ws)]);
+  const [result, library, others] = await Promise.all([ws.worker_version < 4 ? null : getUsage(ws), libraryOf(ws), sharingAccount(ws.admin_id, ws.owner_id, ws.cf_account_id)]);
+  // Their other organizations in this Cloudflare account: the free plan is for all of them together.
+  const shared = await Promise.all(
+    others.map(async (o) => {
+      const usage = o.worker_version < 4 ? null : await getUsage(o);
+      return { name: o.name || teamLabel(team.owner, await teamNameNow(o.org).catch(() => null)), usage: usage && "usage" in usage ? usage.usage : null };
+    }),
+  );
   return (
     <>
       {!result ? (
@@ -62,12 +70,13 @@ export default async function StoragePage() {
           Your Cloudflare didn&rsquo;t answer just now. Try again in a moment. If it keeps happening, send us this: {result.error}
         </p>
       ) : (
-        <Numbers usage={result.usage} ws={ws} recorded={library.videos.reduce((total, v) => total + (v.durationSec ?? 0), 0)} />
+        <Numbers own={result.usage} shared={shared} ws={ws} recorded={library.videos.reduce((total, v) => total + (v.durationSec ?? 0), 0)} />
       )}
       <Section title="Connection">
         <Rows>
           <ConnectionCheck
             row
+            org={team.ownerId}
             title={ws.cf_account_name || "Your Cloudflare"}
             since={new Date(ws.created_at).toLocaleDateString("en-US", { day: "numeric", month: "long" })}
             workerUrl={ws.worker_url}
@@ -81,16 +90,24 @@ export default async function StoragePage() {
               <Icon name="arrow-up-right" size={14} />
             </a>
           </Row>
-          <DisconnectCloudflare email={user.email} space={ws.space} />
+          <DisconnectCloudflare org={team.ownerId} email={user.email} space={ws.space} />
         </Rows>
       </Section>
     </>
   );
 }
 
-function Numbers({ usage, ws, recorded }: { usage: Usage; ws: Workspace; recorded: number }) {
-  const { storage, today, month } = usage;
-  const perSec = recorded > 60 && storage.pending === 0 ? storage.bytes / recorded : null;
+/** "Fernway", "Fernway and Halden", "Fernway, Halden and Northwind". */
+/** "Halden, Acme and Lumen", or "Halden, Acme and 5 more". */
+function list(names: string[]) {
+  const shown = names.length > 3 ? [...names.slice(0, 2), `${names.length - 2} more`] : names;
+  return shown.length < 2 ? shown.join("") : `${shown.slice(0, -1).join(", ")} and ${shown.at(-1)}`;
+}
+
+function Numbers({ own, shared, ws, recorded }: { own: Usage; shared: { name: string; usage: Usage | null }[]; ws: Workspace; recorded: number }) {
+  const { storage, today, month } = together([own, ...shared.flatMap((o) => o.usage ?? [])]);
+  const silent = shared.filter((o) => !o.usage).map((o) => o.name);
+  const perSec = recorded > 60 && own.storage.pending === 0 ? own.storage.bytes / recorded : null;
   const left = FREE.storageBytes - storage.bytes;
   const extraA = Math.max(0, month.classA - FREE.classAPerMonth);
   const extraB = Math.max(0, month.classB - FREE.classBPerMonth);
@@ -106,6 +123,12 @@ function Numbers({ usage, ws, recorded }: { usage: Usage; ws: Workspace; recorde
           <p className="mt-1 text-pretty text-muted">
             {cost === 0 ? "Everything fits in Cloudflare’s free plan." : "For what’s above Cloudflare’s free plan."} People watching your videos is always free.
           </p>
+          {shared.length > 0 && (
+            <p className="mt-1 text-pretty text-muted">
+              {list(shared.map((o) => o.name))} {shared.length === 1 ? "is" : "are"} in the same Cloudflare account, so these numbers are for all of them together.
+              {silent.length > 0 && ` ${list(silent)} didn’t answer just now and ${silent.length === 1 ? "isn’t" : "aren’t"} counted.`}
+            </p>
+          )}
         </div>
         <RefreshButton />
       </div>

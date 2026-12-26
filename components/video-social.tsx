@@ -11,9 +11,12 @@ import { Face, btn, checkbox, iconBtn, tab as tabClass } from "@/components/app/
 import { setTheme, useTheme } from "@/components/theme-toggle";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { CtaButtons, OwnerTools, useCta } from "@/components/video-cta";
-import { VideoVisibility } from "@/components/video-visibility";
+import { useContinue, useReady } from "@/components/app/ready";
+import { WatchDialog, type WatchStart } from "@/components/watch-dialog";
+import type { WatchSources } from "@/components/watch-password";
 import { VideoDownloads } from "@/components/video-download";
 import { site } from "@/lib/site";
+import { type WatchRules, isLocked, watchLabel } from "@/lib/watch";
 import {
   Dialog,
   DialogContent,
@@ -111,9 +114,9 @@ function CommentBody({ text, names }: { text: string; names: string[] }) {
 export function VideoSocial({
   space,
   id,
-  src,
-  metaUrl,
-  poster,
+  src: firstSrc,
+  metaUrl: firstMetaUrl,
+  poster: firstPoster,
   finishing,
   durationSec = null,
   title: initialTitle,
@@ -121,11 +124,12 @@ export function VideoSocial({
   createdAt: initialCreatedAt,
   commentsOn,
   badge,
-  image = null,
+  image: firstImage = null,
   downloadLocked = false,
   editLocked = false,
   aiOn = false,
   owner = false,
+  watch: firstWatch = {},
   signInUrl = null,
   emailSignIn = false,
 }: {
@@ -156,6 +160,8 @@ export function VideoSocial({
   aiOn?: boolean;
   /** Whoever recorded it (or the admin) is looking: they see captions and the summary being written. */
   owner?: boolean;
+  /** Who can watch it, for whoever may change that. */
+  watch?: WatchRules;
   /** Opened on the sender's own domain: signing in happens on showthrough.com, at this address. */
   signInUrl?: string | null;
   /** Email sign-in is set up on the server (lib/email.ts). */
@@ -163,6 +169,40 @@ export function VideoSocial({
 }) {
   const api = `/api/v/${space}/${id}/social`;
   const cta = useCta(space, id);
+  const [{ src, metaUrl, poster, image }, setFiles] = useState({ src: firstSrc, metaUrl: firstMetaUrl, poster: firstPoster, image: firstImage });
+  const [watch, setWatch] = useState(firstWatch);
+  const [watchOpen, setWatchOpen] = useState(false);
+  const [watchStart, setWatchStart] = useState<WatchStart>();
+  const { ready } = useReady();
+  const openWatch = (start?: WatchStart) =>
+    ready(
+      "whoCanWatch",
+      () => {
+        setWatchStart(start);
+        setWatchOpen(true);
+      },
+      { plan: false, as: `watch:${id}${start ? `:${start}` : ""}` },
+    );
+  useContinue("watch", (rest) => {
+    const [video, start] = rest.split(":");
+    if (!owner || video !== id) return false;
+    openWatch(start as WatchStart | undefined);
+  });
+  // Its files aren't given out any more: it was locked while this page was open, or the pass in their
+  // addresses ran out. Whoever may still watch gets new addresses; anyone else sees what's needed.
+  const askAgain = useCallback(async () => {
+    const data = (await fetch(`/api/v/${space}/${id}/watch`, { cache: "no-store" })
+      .then((res) => res.json())
+      .catch(() => null)) as WatchSources | { ok: false; reason: string } | null;
+    if (!data) return false;
+    if (!data.ok) {
+      if (data.reason !== "unavailable") window.location.reload();
+      return data.reason !== "unavailable";
+    }
+    const { poster, image } = data;
+    setFiles((f) => ({ src: data.src, metaUrl: data.src.replace(/[^/]+$/, "meta.json"), poster: f.src === data.src ? f.poster : poster, image }));
+    return data.src !== src;
+  }, [space, id, src]);
   const theme = useTheme();
   const [meta, setMeta] = useState({ title: initialTitle, createdAt: initialCreatedAt });
   const [copied, setCopied] = useState(false);
@@ -296,11 +336,14 @@ export function VideoSocial({
   const load = useCallback(async () => {
     try {
       const res = await fetch(api, { cache: "no-store" });
-      if (res.ok) setSocial((await res.json()) as Social);
+      if (!res.ok) return;
+      const data = (await res.json()) as Social;
+      if (!data.enabled && data.reason === "locked") return void askAgain();
+      setSocial(data);
     } catch {
       // Keep what's on screen; the next refresh will try again.
     }
-  }, [api]);
+  }, [api, askAgain]);
 
   // First load, then refresh while the page is open, and when the tab comes back into view.
   useEffect(() => {
@@ -600,6 +643,7 @@ export function VideoSocial({
   // The moments people commented on, as faces above the video's track.
   const marks: Mark[] = comments.filter((c) => c.atSec !== null).map((c) => ({ id: c.id, at: c.atSec as number, name: c.name, image: c.image }));
 
+  const choice = watchLabel(watch);
   const laterLabel = later?.saved ? "Saved for later" : "Save for later";
   const topBar = (
     <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line px-4 sm:px-5">
@@ -610,7 +654,12 @@ export function VideoSocial({
       ) : (
         <Logo />
       )}
-      {owner && <VideoVisibility space={space} id={id} />}
+      {owner && (
+        <button type="button" onClick={() => openWatch()} aria-label={`Who can watch: ${choice.text}`} title="Who can watch" className={btn("quiet", "md", "min-w-0 shrink! px-2.5! text-muted hover:text-text")}>
+          <Icon name={choice.icon} />
+          <span className="hidden truncate md:inline">{choice.text}</span>
+        </button>
+      )}
       <span className="flex-1" />
       {!owner && later?.enabled && (
         <button type="button" onClick={toggleLater} aria-pressed={later.saved} aria-label={laterLabel} title={laterLabel} className={btn("quiet", "md", "max-sm:w-9 max-sm:px-0!")}>
@@ -627,6 +676,7 @@ export function VideoSocial({
           id={id}
           src={src}
           title={meta.title}
+          locked={isLocked(watch)}
           ready={!finishing}
           image={image}
           downloadLocked={downloadLocked}
@@ -756,6 +806,7 @@ export function VideoSocial({
       poster={poster}
       finishing={finishing}
       onVideo={onVideo}
+      onRefused={askAgain}
       previewDuration={durationSec}
       bare
       marks={marks}
@@ -1039,6 +1090,19 @@ export function VideoSocial({
         )}
       </div>
 
+      {owner && (
+        <WatchDialog
+          space={space}
+          id={id}
+          open={watchOpen}
+          start={watchStart}
+          onClose={() => setWatchOpen(false)}
+          onSaved={(next) => {
+            setWatch(next);
+            void askAgain(); // its files have new addresses
+          }}
+        />
+      )}
       <Dialog open={signInOpen} onOpenChange={setSignInOpen}>
         <DialogContent className="sm:max-w-[400px]">
           <DialogHeader>

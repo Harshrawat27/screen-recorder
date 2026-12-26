@@ -3,6 +3,7 @@ import { nextCookies } from "better-auth/next-js";
 import { emailOTP } from "better-auth/plugins";
 import { pool } from "@/lib/db";
 import { layout, sendEmail } from "@/lib/email";
+import { NEXT_HEADER, safeNext } from "@/lib/safe-next";
 import { site } from "@/lib/site";
 
 /**
@@ -11,10 +12,15 @@ import { site } from "@/lib/site";
  * code still works then (and on another device). The link only fills in the code: it opens a
  * page with a "Sign in" button, so a scanner opening it signs nobody in.
  */
-async function sendCode({ email, otp, type }: { email: string; otp: string; type: string }) {
+async function sendCode({ email, otp, type }: { email: string; otp: string; type: string }, ctx?: { headers?: Headers }) {
   const base = process.env.BETTER_AUTH_URL ?? site.url;
   if (type === "sign-in") {
-    const url = `${base}/login/code?email=${encodeURIComponent(email)}&code=${otp}`;
+    // Back to where they were signing in from, e.g. a video shared with them.
+    let next = "";
+    try {
+      next = safeNext(decodeURIComponent(ctx?.headers?.get(NEXT_HEADER) ?? ""), "");
+    } catch {}
+    const url = `${base}/login/code?email=${encodeURIComponent(email)}&code=${otp}${next && next !== "/dashboard" ? `&next=${encodeURIComponent(next)}` : ""}`;
     const { html, text } = layout({
       heading: "Your Showthrough sign-in code",
       lines: ["Enter this code on the sign-in page, or use the button. It works for 10 minutes."],

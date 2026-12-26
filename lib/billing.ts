@@ -4,8 +4,12 @@ import { after } from "next/server";
 import { track } from "@/lib/analytics";
 import { pool } from "@/lib/db";
 import { WORKER_VERSION } from "@/lib/cloudflare";
-import { MAC_CLAIMS, MAC_ONLY_TIERS, NO_TEAM_TIERS, type SalePlan, type Tier, type TierId, tierOf, tiers } from "@/lib/pricing";
+import { onSale, productIds } from "@/lib/products";
+import { BUSINESS_TIERS, MACS, MAC_CLAIMS, MAC_ONLY_TIERS, NO_TEAM_TIERS, type SalePlan, type Tier, type TierId, tierOf, tiers } from "@/lib/pricing";
 import { purchasesChanged } from "@/lib/memo";
+import { adminOf } from "@/lib/organizations";
+
+export { onSale };
 
 // Payments with Dodo. A purchase row means the account has paid; that is what unlocks the
 // dashboard and "Connect Cloudflare". Rows are written by the Dodo webhook, and also when the
@@ -40,28 +44,6 @@ function ensureSchema() {
 
 const apiBase = () =>
   (process.env.DODO_PAYMENTS_ENVIRONMENT ?? "").toLowerCase().startsWith("live") ? "https://live.dodopayments.com" : "https://test.dodopayments.com";
-
-const productIds: Record<TierId, string | undefined> = {
-  first20: process.env.DODO_FIRSTTWENTY_PRODUCT,
-  first100: process.env.DODO_FIRSTHUNDRED_PRODUCT,
-  // Never sold.
-  launch: undefined,
-  // On sale now. The IDs are the live products; set the variables to use others (e.g. test mode).
-  individual: process.env.DODO_INDIVIDUAL_PRODUCT || "pdt_0NtqZWTY6lqUjvATGUHTV",
-  team: process.env.DODO_TEAM_PRODUCT || "pdt_0NtqZG08kdxfSsXeIjRMr",
-  upgrade: process.env.DODO_UPGRADE_PRODUCT || "pdt_0NtqZeuOaRvY6ctZDpmgX",
-  // The Mac app by itself ($19, a license key for 1 Mac).
-  mac: process.env.DODO_MAC_PRODUCT || "pdt_0NuPBZglMHgAEhJE0irXz",
-  // Free Mac licenses for earlier buyers (claimed from the dashboard). Each is a product with a
-  // license key (Macs: early 7, AppSumo codes and Team 5, AppSumo Individual 3, upgrade 2); the
-  // claim makes a single-use 100% code for it.
-  mac_early: process.env.DODO_MAC_EARLY_PRODUCT || "pdt_0NuTlkzwUOP9kmJTvreJD",
-  mac_appsumo: process.env.DODO_MAC_APPSUMO_PRODUCT || "pdt_0NuTlxaOPQvpkGmgeSYvg",
-  // AppSumo Individual: 3 Macs.
-  mac_appsumo_ind: process.env.DODO_MAC_APPSUMO_IND_PRODUCT || "pdt_0NucFDZHztA6SxDm0Hp9F",
-  // AppSumo Individual buyers who upgrade to Team on AppSumo: 2 more Macs (3 + 2 = Team's 5).
-  mac_appsumo_up: process.env.DODO_MAC_APPSUMO_UP_PRODUCT || "pdt_0NucFKe3k2yvGd5IeCk7u",
-};
 
 function tierForProduct(productId: string): TierId | null {
   return (Object.keys(productIds) as TierId[]).find((id) => productIds[id] === productId) ?? null;
@@ -122,34 +104,68 @@ export async function getPurchases(userId: string): Promise<Purchase[]> {
 /**
  * `viaTeam`: covered by the admin's purchase, as a member of their team.
  * `teams`: can add team members. Every paid plan can except Individual (until it's upgraded).
+ * `organizations`: can add organizations (Business). Only ever about someone's own purchase.
  */
-export type Access = { paid: boolean; purchase: Purchase | null; free: boolean; viaTeam?: boolean; teams?: boolean };
+export type Access = { paid: boolean; purchase: Purchase | null; free: boolean; viaTeam?: boolean; teams?: boolean; organizations?: boolean };
+
+const isBusiness = (p: Purchase) => BUSINESS_TIERS.includes(p.tier);
+
+/**
+ * Business: bought whole, or as an upgrade while the plan it was the difference to is still paid
+ * for. After a refund of either, no organizations can be added; the ones there keep working.
+ */
+const hasBusiness = (purchases: Purchase[]) =>
+  purchases.some((p) => p.tier === "business") || (purchases.some(isBusiness) && purchases.some((p) => !isBusiness(p) && !p.tier.startsWith("appsumo")));
 
 export async function ownAccess(user: { id: string; email: string }): Promise<Access> {
-  if (hasFreeAccess(user.email)) return { paid: true, purchase: null, free: true, teams: true };
+  if (hasFreeAccess(user.email)) return { paid: true, purchase: null, free: true, teams: true, organizations: true };
   // A Mac-only license is not a paid plan on the website.
   const purchases = (await getPurchases(user.id)).filter((p) => !MAC_ONLY_TIERS.includes(p.tier));
   const purchase = purchases[0] ?? null;
-  return { paid: Boolean(purchase), purchase, free: false, teams: purchases.some((p) => !NO_TEAM_TIERS.includes(p.tier)) };
+  return { paid: Boolean(purchase), purchase, free: false, teams: purchases.some((p) => !NO_TEAM_TIERS.includes(p.tier)), organizations: hasBusiness(purchases) };
 }
 
-/** Individual buyers who haven't upgraded yet: they're the ones offered the upgrade. */
 /** An AppSumo Individual buyer (no Team): their upgrade to Team happens on AppSumo. */
 export const isSumoIndividual = (access: Access) => !access.teams && access.purchase?.tier === "appsumo_individual";
 
+// Individual buyers who haven't upgraded yet: they're the ones offered the upgrade to Team.
 // AppSumo Individual buyers upgrade on AppSumo, not with our $40 upgrade.
 export const canUpgrade = (access: Access) =>
   access.paid && !access.free && !access.teams && !String(access.purchase?.tier ?? "").startsWith("appsumo");
+
+/**
+ * How someone gets Business, from their own purchases.
+ *   included   they have it
+ *   plans      no plan yet: they choose one
+ *   upgrade    they pay the difference. Early buyers ($29 and $39) have Team's features, so theirs is Team's.
+ *   write      bought on AppSumo: there's no checkout, they write to us
+ */
+export type BusinessOffer = { kind: "included" } | { kind: "plans" } | { kind: "write" } | { kind: "upgrade"; plan: "business_from_team" | "business_from_individual"; price: number; macs: number };
+
+export async function businessOffer(user: { id: string; email: string }): Promise<BusinessOffer> {
+  const access = await ownAccess(user);
+  if (access.organizations) return { kind: "included" };
+  if (!access.paid) return { kind: "plans" };
+  // A Business upgrade left over after its first plan was refunded doesn't count as a plan here.
+  const plans = (await getPurchases(user.id)).filter((p) => !MAC_ONLY_TIERS.includes(p.tier) && !isBusiness(p));
+  const site = plans.filter((p) => !p.tier.startsWith("appsumo"));
+  const upgrade = (plan: "business_from_team" | "business_from_individual"): BusinessOffer => ({ kind: "upgrade", plan, price: tierOf(plan).price, macs: MACS[plan] });
+  if (site.some((p) => !NO_TEAM_TIERS.includes(p.tier))) return upgrade("business_from_team");
+  if (site.length !== plans.length) return { kind: "write" };
+  if (site.length) return upgrade("business_from_individual");
+  return { kind: "write" };
+}
 
 /** Whether someone can use Showthrough: their own purchase, or the admin's of any team they're in. */
 export async function getAccess(user: { id: string; email: string }): Promise<Access> {
   const own = await ownAccess(user);
   if (own.paid) return own;
   for (const membership of await getMemberships(user.id)) {
-    const admin = await getPerson(membership.owner_id);
+    const adminId = await adminOf(membership.owner_id);
+    const admin = adminId ? await getPerson(adminId) : null;
     if (!admin) continue;
     const team = await ownAccess(admin);
-    if (team.paid) return { ...team, viaTeam: true };
+    if (team.paid) return { ...team, viaTeam: true, organizations: false };
   }
   return own;
 }
@@ -173,6 +189,8 @@ export async function createCheckout(
   origin: string,
   code?: string | null,
   plan: SalePlan = "individual",
+  /** Where to go after paying or giving up, instead of the usual pages (paths on this site). */
+  to?: { done: string; cancel: string } | null,
 ): Promise<{ url: string; tier: Tier } | null> {
   const tier = tierOf(plan);
   const productId = productIds[tier.id];
@@ -185,9 +203,10 @@ export async function createCheckout(
         product_cart: [{ product_id: productId, quantity: 1 }],
         ...(user ? { customer: { email: user.email, name: user.name || user.email } } : {}),
         // An upgrade is for someone already set up: back to their team page. Everyone else: onboarding.
-        return_url:
-          plan === "mac" ? `${origin}/mac/thanks` : plan === "upgrade" ? `${origin}/dashboard/team?checkout=done` : `${origin}/onboarding?checkout=done`,
-        cancel_url: plan === "mac" ? `${origin}/mac` : `${origin}/pricing`,
+        return_url: to
+          ? `${origin}${to.done}`
+          : plan === "mac" ? `${origin}/mac/thanks` : plan === "upgrade" ? `${origin}/dashboard/team?checkout=done` : `${origin}/onboarding?checkout=done`,
+        cancel_url: to ? `${origin}${to.cancel}` : plan === "mac" ? `${origin}/mac` : `${origin}/pricing`,
         metadata: { ...(user ? { user_id: user.id } : {}), tier: tier.id },
         ...(codes.length ? { discount_codes: codes } : {}),
       }),
@@ -303,11 +322,11 @@ export async function currentOffer(): Promise<{ sold: number; tier: Tier | null;
 }
 
 // ---- Mac license keys ----------------------------------------------------------------------
-// Individual, Team and Upgrade purchases come with a Dodo license key (Dodo emails it). We don't
+// Individual, Team, Upgrade and Business purchases come with a Dodo license key (Dodo emails it). We don't
 // store keys: the Mac licenses page asks Dodo for them, with how many Macs each one is on.
 
 /** Purchases that come with a Mac license key. Older purchases get theirs when the Mac app launches. */
-export const MAC_KEY_TIERS: string[] = ["individual", "team", "upgrade", "mac", "mac_early", "mac_appsumo", "mac_appsumo_ind", "mac_appsumo_up"];
+export const MAC_KEY_TIERS: string[] = ["individual", "team", "upgrade", ...BUSINESS_TIERS, "mac", "mac_early", "mac_appsumo", "mac_appsumo_ind", "mac_appsumo_up"];
 
 /** The free Mac license this account can still claim (it bought before plans came with one), or null. */
 export type MacClaim = "mac_early" | "mac_appsumo" | "mac_appsumo_ind" | "mac_appsumo_up";

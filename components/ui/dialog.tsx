@@ -82,7 +82,7 @@ function DialogContent({
           </DialogPrimitive.Close>
         )}
         {/* After the close button, so a tall popup opens at its top (focus goes to the first button). */}
-        <div className={flush ? "flex min-h-0 flex-col" : "min-h-0 overflow-y-auto overscroll-contain p-6 pt-5"}>{children}</div>
+        <div className={flush ? "flex min-h-0 grow flex-col" : "min-h-0 overflow-y-auto overscroll-contain p-6 pt-5"}>{children}</div>
       </DialogPrimitive.Popup>
     </DialogPortal>
   );

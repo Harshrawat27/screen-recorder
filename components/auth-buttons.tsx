@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import { btn, input } from "@/components/app/ui";
+import { NEXT_HEADER } from "@/lib/safe-next";
 
 function GoogleIcon() {
   return (
@@ -66,7 +67,12 @@ export function EmailSignIn({ callbackURL = "/dashboard" }: { callbackURL?: stri
   async function send(again = false) {
     setPending(true);
     setError("");
-    const { error } = await authClient.emailOtp.sendVerificationOtp({ email: email.trim(), type: "sign-in" });
+    const { error } = await authClient.emailOtp.sendVerificationOtp({
+      email: email.trim(),
+      type: "sign-in",
+      // The link in the email comes back here too, not only the code typed on this page.
+      fetchOptions: { headers: { [NEXT_HEADER]: encodeURIComponent(callbackURL) } },
+    });
     setPending(false);
     if (error) return setError(error.message || "Couldn’t send the code. Check the email and try again.");
     setStep("code");
@@ -172,7 +178,7 @@ export function OrDivider() {
  * The link in a sign-in email: it only fills in the code. Signing in takes a press of the
  * button, so an email scanner opening the link doesn't use the code up.
  */
-export function CodeLinkSignIn({ email, code }: { email: string; code: string }) {
+export function CodeLinkSignIn({ email, code, next }: { email: string; code: string; next: string }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   async function signIn() {
@@ -183,7 +189,7 @@ export function CodeLinkSignIn({ email, code }: { email: string; code: string })
       setPending(false);
       return setError("This link has expired or was already used. Sign in again to get a new code.");
     }
-    window.location.href = "/dashboard";
+    window.location.href = next;
   }
   return (
     <div>

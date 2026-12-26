@@ -250,8 +250,14 @@ export async function uploadFile(
   report: (phase: Phase, progress: number) => void,
   /** Put the new video in this folder afterwards (a Loom import's folder). */
   folderId: string | null = null,
+  /** The organization it was started in. It goes there, also when they've switched since. */
+  org?: string,
 ): Promise<string> {
-  const res = await fetch("/api/uploads", { method: "POST" });
+  const res = await fetch("/api/uploads", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ org }),
+  });
   const data = (await res.json().catch(() => ({}))) as Partial<Grant> & {
     error?: string;
     plan?: boolean;
@@ -279,7 +285,7 @@ export async function uploadFile(
       const found = await fetch("/api/import/loom/file", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ id: file.id }),
+        body: JSON.stringify({ id: file.id, org }),
         signal,
       });
       const body = (await found.json().catch(() => ({}))) as { url?: string; error?: string };
@@ -507,7 +513,7 @@ export async function uploadFile(
       await fetch(`/api/videos/${grant.id}`, {
         method: "PATCH",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ folderId }),
+        body: JSON.stringify({ folderId, org }),
       }).catch(() => {});
     }
     return grant.shareUrl;

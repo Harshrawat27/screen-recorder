@@ -26,6 +26,13 @@ function byDay(videos: SavedVideo[], now: number, zone: string | undefined) {
   return groups;
 }
 
+const PrivateTag = () => (
+  <span className="flex items-center gap-1.5">
+    <Icon name="lock" size={12} />
+    Private
+  </span>
+);
+
 export function SavedVideos({ videos, kind, now }: { videos: SavedVideo[]; kind: "recent" | "watch_later"; now: number }) {
   const [removed, setRemoved] = useState<Set<string>>(() => new Set());
   const [failed, setFailed] = useState<string | null>(null);
@@ -77,7 +84,7 @@ export function SavedVideos({ videos, kind, now }: { videos: SavedVideo[]; kind:
             {group.videos.map((video) => (
               <article key={`${video.space}/${video.id}`} className="group relative min-w-0">
                 <a href={video.href} target="_blank" className="block rounded-card">
-                  <Picture src={video.thumb} length={video.length} />
+                  <Picture src={video.thumb} length={video.length} tag={!video.thumb && <PrivateTag />} />
                   <span className={cardTitle}>{video.title}</span>
                   <span className={cardMeta}>{when(video.at)}</span>
                 </a>

@@ -76,6 +76,7 @@ export function Player({
   captionsLanguage = null,
   previewDuration = null,
   marks,
+  onRefused,
 }: {
   src?: string;
   metaUrl?: string;
@@ -96,6 +97,12 @@ export function Player({
   previewDuration?: number | null;
   /** Comments, shown as faces above the track. */
   marks?: Mark[];
+  /**
+   * The files aren't given out (any more): the video was locked, or this page has been open so long
+   * that its pass ran out. Answers whether something changed (a new `src`, another page); then it
+   * goes on where it was.
+   */
+  onRefused?: () => Promise<boolean>;
 } = {}) {
   const hash = useSyncExternalStore(subscribeHash, () => window.location.hash, () => null);
   const src = srcProp ?? readSource(hash);
@@ -171,12 +178,27 @@ export function Player({
     };
   }, [captions, captionsLanguage, broken]);
   const [attempt, setAttempt] = useState(0);
+  const refusedRef = useRef(onRefused);
+  useEffect(() => {
+    refusedRef.current = onRefused;
+  }, [onRefused]);
+  // Where it was when its files were refused, to go on from there with the new ones.
+  const resume = useRef<{ at: number; playing: boolean } | null>(null);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     const video = videoRef.current;
     if (!video || !src) return;
     let retryTimer: number | undefined;
+
+    let gone = false;
+    const refused = async () => {
+      resume.current = { at: video.currentTime, playing: !video.paused };
+      if (!(await refusedRef.current?.().catch(() => false)) && !gone) setStatus("missing");
+    };
+    const from = resume.current;
+    resume.current = null;
+    if (from?.playing) video.addEventListener("loadedmetadata", () => void video.play().catch(() => {}), { once: true });
 
     // Not there yet (or not reachable yet): show the loader and try again shortly.
     // After WAIT_FOR_VIDEO_MS, show the real error.
@@ -192,12 +214,17 @@ export function Player({
     // Chrome, Firefox, Edge: hls.js. Start fetching right away so playback is instant on click.
     if (Hls.isSupported()) {
       // startPosition 0: a video still finishing its upload plays from the start, not the end.
-      const hls = new Hls({ startFragPrefetch: true, backBufferLength: 60, startPosition: 0 });
+      const hls = new Hls({ startFragPrefetch: true, backBufferLength: 60, startPosition: from?.at ?? 0 });
       hls.on(Hls.Events.LEVEL_LOADED, (_event, data) => setStatus(data.details.live ? "live" : "ready"));
       hls.on(Hls.Events.ERROR, (_event, data) => {
         if (!data.fatal) return;
         if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
           const code = data.response?.code ?? 0;
+          if (code === 403 && refusedRef.current) {
+            void refused();
+            hls.destroy();
+            return;
+          }
           hls.destroy();
           notFound(code === 0 ? "blocked" : "missing");
         } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
@@ -210,6 +237,9 @@ export function Player({
       hls.loadSource(src);
       hls.attachMedia(video);
       return () => {
+        gone = true;
+        // New addresses for the same video go on from here.
+        resume.current ??= { at: video.currentTime, playing: !video.paused };
         window.clearTimeout(retryTimer);
         hls.destroy();
       };
@@ -217,12 +247,24 @@ export function Player({
 
     // Safari plays HLS natively.
     if (video.canPlayType("application/vnd.apple.mpegurl")) {
-      const onReady = () => setStatus("ready");
-      const onError = () => notFound("missing");
+      const onReady = () => {
+        if (from) video.currentTime = from.at;
+        setStatus("ready");
+      };
+      const onError = async () => {
+        // Safari doesn't say why.
+        const res = refusedRef.current ? await fetch(src, { cache: "no-store" }).catch(() => null) : null;
+        if (gone) return;
+        if (res?.status === 403) void refused();
+        else notFound("missing");
+      };
       video.addEventListener("loadedmetadata", onReady);
       video.addEventListener("error", onError);
       video.src = src;
       return () => {
+        gone = true;
+        // New addresses for the same video go on from here.
+        resume.current ??= { at: video.currentTime, playing: !video.paused };
         window.clearTimeout(retryTimer);
         video.removeEventListener("loadedmetadata", onReady);
         video.removeEventListener("error", onError);

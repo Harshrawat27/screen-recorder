@@ -2,6 +2,7 @@ import type { VideoSummary } from "@/lib/cloudflare";
 import type { Workspace } from "@/lib/db";
 import { canManage } from "@/lib/team-access";
 import { videoFileNames } from "@/lib/video-files-names";
+import type { WatchChoice } from "@/lib/watch";
 
 // Renaming and deleting recordings. Version 3 Workers do both themselves (and keep D1 in
 // step). Older ones are handled through the upload endpoints every Worker has (PUT and
@@ -49,17 +50,36 @@ export async function getVideo(ws: Workspace, id: string): Promise<VideoSummary 
  */
 export async function managesVideo(ws: Workspace, id: string, userId: string | null | undefined): Promise<boolean> {
   if (!userId) return false;
-  if (userId === ws.owner_id) return true;
+  if (userId === ws.admin_id) return true;
   if (ws.worker_version < 7) return false;
   const video = await getVideo(ws, id).catch(() => null);
-  return Boolean(video && canManage(video, userId, ws.owner_id));
+  return Boolean(video && canManage(video, userId, ws.admin_id));
 }
 
-/** Who can find a recording in the dashboard: the whole team, or only chosen members (version 7). */
-export async function setVisibility(ws: Workspace, id: string, visibility: "team" | "chosen", sharedWith: string[]): Promise<number> {
-  const res = await workerCall(ws, id, "PATCH", { visibility, sharedWith });
-  if (!res.ok && res.status !== 404) throw new Error(`Could not save who can see the video (${res.status})`);
-  return res.status;
+/** Saves who can watch (version 10): `password` is a hash (lib/watch-access.ts), null for none, undefined to keep it. */
+export async function setWatch(ws: Workspace, id: string, rules: { access: WatchChoice; list: string[]; password: string | null | undefined }) {
+  const res = await workerCall(ws, id, "PATCH", rules);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Could not save who can watch the video (${res.status})`);
+  return (await res.json()) as { access: WatchChoice; list: string[]; hasPassword: boolean; version: number };
+}
+
+/**
+ * Before an edit of this video is uploaded, as a new video or (`to` = `id`) in its place: it's locked
+ * the same way, even if this one is deleted meanwhile (version 10). False if it's already deleted.
+ */
+export async function copyWatch(ws: Workspace, id: string, to: string): Promise<boolean> {
+  const res = await fetch(`${ws.worker_url}/api/access/${id}/copy`, {
+    method: "POST",
+    headers: { ...auth(ws), "content-type": "application/json" },
+    body: JSON.stringify({ to }),
+    signal: AbortSignal.timeout(8000),
+  });
+  if (res.status === 410) return false;
+  // 404: an older version, which has no locks. The Worker says so itself: right after an update, what
+  // we remember about it can be a minute old.
+  if (!res.ok && res.status !== 404) throw new Error(`Could not copy who can watch (${res.status})`);
+  return true;
 }
 
 /** Moves a recording into a folder (version 3 Workers), or back to the library with null. */

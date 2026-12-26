@@ -1,10 +1,17 @@
 // Who can see and change which recordings in a team. Plain functions (no server code), so the
-// dashboard's server pages and its client components share the same rules.
+// dashboard's server pages and its client components share the same rules. `ownerId` here is the
+// admin's account id (Workspace.admin_id), never an organization's id.
 //
 //   The admin (the account owner, who connected Cloudflare) sees and manages everything.
 //   Members see their own recordings, plus teammates' recordings shared with the team, plus
 //   any shared with them by name. They manage only their own.
-//   Share links are separate: anyone with a video's link can watch it.
+//
+// From version 10, who can watch a video (lib/watch.ts) also decides who finds it: videos for anyone
+// with the link, with a password or for the team show for every member; videos for people on a list
+// only for members on that list. Until that's chosen for a video, visibility and sharedWith below
+// apply, and anyone with its link can watch it.
+
+import { type WatchRules, onList } from "@/lib/watch";
 
 export type Visibility = "team" | "chosen";
 
@@ -12,13 +19,15 @@ export type TeamVideo = {
   recordedBy?: string | null;
   visibility?: Visibility;
   sharedWith?: string[];
-};
+} & WatchRules;
 
 /** Who made a recording. Recordings without a recorder were made by the admin. */
 export const recorderOf = (video: TeamVideo, ownerId: string) => video.recordedBy || ownerId;
 
-export function canSee(video: TeamVideo, viewerId: string, ownerId: string) {
+/** `email`: the viewer's, if confirmed. Without it, nobody is on a list. */
+export function canSee(video: TeamVideo, viewerId: string, ownerId: string, email: string | null) {
   if (viewerId === ownerId || recorderOf(video, ownerId) === viewerId) return true;
+  if (video.access) return video.access !== "people" || onList(email, video.accessList);
   if (video.visibility !== "chosen") return true;
   return (video.sharedWith ?? []).includes(viewerId);
 }

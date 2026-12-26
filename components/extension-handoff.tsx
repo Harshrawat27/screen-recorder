@@ -27,10 +27,13 @@ export type ExtensionConfig = {
 // account settings through window messages, and it confirms when they're saved.
 export function ExtensionHandoff({
   config,
+  org,
   afterJoin = false,
   onboarding = false,
 }: {
   config: ExtensionConfig;
+  /** The organization being connected: another tab may have switched to a different one by now. */
+  org: string;
   afterJoin?: boolean;
   /** From the last onboarding step: once connected, a moment's "Connected", then the dashboard. */
   onboarding?: boolean;
@@ -45,7 +48,7 @@ export function ExtensionHandoff({
       if (event.data?.type === "showthrough:connected" && !done) {
         done = true;
         setStatus("connected");
-        const marked = fetch("/api/extension/connected", { method: "POST" }).catch(() => {});
+        const marked = fetch("/api/extension/connected", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ org }) }).catch(() => {});
         if (afterJoin || onboarding) marked.finally(() => window.setTimeout(() => window.location.replace("/dashboard"), onboarding ? 1500 : 1200));
       }
     };
@@ -64,7 +67,7 @@ export function ExtensionHandoff({
       window.clearInterval(retry);
       window.clearTimeout(giveUp);
     };
-  }, [config, afterJoin, onboarding]);
+  }, [config, org, afterJoin, onboarding]);
 
   // Recording into someone else's team (they're not the admin).
   const member = Boolean(config.ownerId && config.ownerId !== config.userId);

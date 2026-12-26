@@ -8,7 +8,7 @@ import { LogoMark } from "@/components/ui";
 
 // Paid plan: show or hide "Recorded with Showthrough" under your videos on their share pages. The
 // small page above the switch shows what changes.
-export function BadgeSetting({ initialHidden, video }: { initialHidden: boolean; video: { title: string; thumb: string } | null }) {
+export function BadgeSetting({ org, initialHidden, video }: { org: string; initialHidden: boolean; video: { title: string; thumb: string } | null }) {
   const [hidden, setHidden] = useState(initialHidden);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -22,7 +22,7 @@ export function BadgeSetting({ initialHidden, video }: { initialHidden: boolean;
       const res = await fetch("/api/settings/badge", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ hide: next }),
+        body: JSON.stringify({ org, hide: next }),
       });
       // On the free plan the upgrade popup opens (components/upgrade.tsx); just put the switch back.
       if (res.status === 402) {

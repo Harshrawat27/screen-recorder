@@ -38,8 +38,35 @@ export type Usage = {
   countingSince: string;
 };
 
+/**
+ * Several organizations in one Cloudflare account, added up: the free plan is per account. The list
+ * of largest videos stays the first one's (the organization that's open).
+ */
+export function together([own, ...others]: Usage[]): Usage {
+  const sum = { ...own, storage: { ...own.storage }, today: { ...own.today }, month: { ...own.month } };
+  const days = new Map(own.month.days.map((d) => [d.day, { ...d }]));
+  for (const u of others) {
+    sum.storage.bytes += u.storage.bytes;
+    sum.storage.pending += u.storage.pending;
+    sum.storage.recordings += u.storage.recordings;
+    for (const count of ["requests", "classA", "classB"] as const) {
+      // One that hasn't been used since midnight, or since the month began, may still answer with the last one.
+      if (u.today.day === own.today.day) sum.today[count] += u.today[count];
+      if (u.month.month === own.month.month) sum.month[count] += u.month[count];
+    }
+    if (u.month.month !== own.month.month) continue;
+    for (const d of u.month.days) {
+      const day = days.get(d.day);
+      if (!day) days.set(d.day, { ...d });
+      else for (const count of ["requests", "class_a", "class_b"] as const) day[count] += d[count];
+    }
+  }
+  sum.month.days = [...days.values()].sort((a, b) => a.day.localeCompare(b.day));
+  return sum;
+}
+
 /** The usage, or what went wrong (shown on the page so problems can be fixed, not guessed). */
-export async function getUsage(ws: Workspace): Promise<{ usage: Usage } | { error: string }> {
+export async function getUsage(ws: Pick<Workspace, "worker_url" | "upload_key">): Promise<{ usage: Usage } | { error: string }> {
   try {
     const res = await fetch(`${ws.worker_url}/api/usage`, {
       headers: { authorization: `Bearer ${ws.upload_key}` },

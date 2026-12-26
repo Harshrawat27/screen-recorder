@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { isAdded } from "@/lib/org-id";
 import type { TeamContext } from "@/lib/team";
 
 // Onboarding (/onboarding): nobody sees the dashboard until they can record, meaning
@@ -20,8 +21,13 @@ export async function skippedExtension() {
   return (await cookies()).get(SKIP_EXTENSION_COOKIE)?.value === "1";
 }
 
-/** Whether the dashboard can open: set up, or set up except for an extension they chose to skip. */
-export async function readyForDashboard(team: Pick<TeamContext, "role" | "workspace" | "extensionConnected">) {
+/**
+ * Whether the dashboard can open: set up, or set up except for an extension they chose to skip.
+ * An organization someone added opens as soon as it has its storage: they know Showthrough by
+ * then, and its library tells them the extension isn't connected to it yet.
+ */
+export async function readyForDashboard(team: Pick<TeamContext, "role" | "ownerId" | "workspace" | "extensionConnected">) {
   const step = setupStep(team);
+  if (team.role === "owner" && isAdded(team.ownerId) && team.workspace) return true;
   return step === "ready" || (step === "extension" && (await skippedExtension()));
 }

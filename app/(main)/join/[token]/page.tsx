@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { FocusHead, FocusPage } from "@/components/app/focus";
-import { Face, btn } from "@/components/app/ui";
+import { Face, OrgMark, btn } from "@/components/app/ui";
+import { logoUrl } from "@/lib/organizations";
 import { JoinTeamButton, SwitchAccountButton } from "@/components/team-ui";
 import { getSession } from "@/lib/session";
 import { getInvite, getMembership, getTeamName, teamLabel } from "@/lib/team";
@@ -15,9 +16,10 @@ export default async function JoinPage({ params }: { params: Promise<{ token: st
   const session = await getSession();
   if (!session) redirect(`/login?next=${encodeURIComponent(`/join/${token}`)}`);
   const invite = await getInvite(token);
-  const alreadyIn = Boolean(invite && (await getMembership(session.user.id, invite.owner.id)));
+  const alreadyIn = Boolean(invite && (await getMembership(session.user.id, invite.ownerId)));
   // "Acme Inc." when the admin named their team, otherwise "Harsh's team".
-  const label = invite ? teamLabel(invite.owner, await getTeamName(invite.owner.id).catch(() => null)) : "";
+  const label = invite ? teamLabel(invite.owner, await getTeamName(invite.ownerId).catch(() => null)) : "";
+  const logo = invite ? await logoUrl(invite.ownerId).catch(() => null) : null;
   const back = `/join/${token}`;
 
   const wrongEmail = invite && invite.email.toLowerCase() !== session.user.email.toLowerCase();
@@ -44,7 +46,10 @@ export default async function JoinPage({ params }: { params: Promise<{ token: st
         </>
       ) : (
         <>
-          <Face name={invite.owner.name} image={invite.owner.image} size="xl" className="mb-6" />
+          <div className="mb-6 flex items-center gap-3">
+            <Face name={invite.owner.name} image={invite.owner.image} size="xl" />
+            {logo && <OrgMark name={label} logo={logo} size="2xl" />}
+          </div>
           <FocusHead title={`${invite.owner.name} invited you to ${label}`}>
             Record into one shared library. Your videos are saved in the team&rsquo;s storage, and there&rsquo;s nothing to pay.
           </FocusHead>

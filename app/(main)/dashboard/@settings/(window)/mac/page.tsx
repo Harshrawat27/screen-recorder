@@ -11,7 +11,7 @@ import { getTeamContext } from "@/lib/team";
 export const metadata: Metadata = { title: "Apps", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
-const NAMES: Record<string, string> = { individual: "Individual", team: "Team", upgrade: "Upgrade to Team", mac: "Mac app", mac_early: "Early buyer", mac_appsumo: "AppSumo", mac_appsumo_ind: "AppSumo", mac_appsumo_up: "AppSumo upgrade" };
+const NAMES: Record<string, string> = { individual: "Individual", team: "Team", upgrade: "Upgrade to Team", business: "Business", business_from_team: "Upgrade to Business", business_from_individual: "Upgrade to Business", mac: "Mac app", mac_early: "Early buyer", mac_appsumo: "AppSumo", mac_appsumo_ind: "AppSumo", mac_appsumo_up: "AppSumo upgrade" };
 
 const Mark = ({ name }: { name: IconName }) => (
   <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-control bg-sunken text-muted">

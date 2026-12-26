@@ -7,6 +7,7 @@ import { getAccess, ownAccess, syncPayment } from "@/lib/billing";
 import { listVideos } from "@/lib/cloudflare";
 import { markExtensionConnected } from "@/lib/db";
 import { readyForDashboard, setupStep } from "@/lib/onboarding";
+import { isAdded } from "@/lib/org-id";
 import { requireSession } from "@/lib/session";
 import { firstName, getTeamContext, markMemberExtensionConnected, teamChoices } from "@/lib/team";
 
@@ -51,11 +52,15 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
     const mine = library?.videos.filter((v) => team.role === "owner" || v.recordedBy === user.id) ?? [];
     if (mine.length) {
       if (team.role === "member") await markMemberExtensionConnected(user.id, team.ownerId);
-      else await markExtensionConnected(user.id);
+      else await markExtensionConnected(team.ownerId);
       redirect(dashboard);
     }
     step = "extension";
   }
+
+  const choices = (await teamChoices(user, true)).map(({ ownerId, label, logo }) => ({ ownerId, label, logo }));
+  // An added organization whose Cloudflare was disconnected: there's only that to connect again.
+  const added = team.role === "owner" && isAdded(team.ownerId) ? (choices.find((c) => c.ownerId === team.ownerId)?.label ?? null) : null;
 
   return (
     <>
@@ -70,7 +75,9 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
             ? "extension"
             : step === "waiting-admin"
               ? "waiting-admin"
-              : (["account", "r2", "connect"] as const).find((s) => s === one(params.step)) ?? "welcome"
+              : added
+                ? "connect"
+                : (["account", "r2", "connect"] as const).find((s) => s === one(params.step)) ?? "welcome"
         }
         user={{ name: user.name, email: user.email }}
         notice={
@@ -85,7 +92,9 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
         member={team.role === "member" ? { admin: firstName(team.owner), ownId: user.id } : null}
         accountName={team.workspace?.cf_account_name ?? null}
         // On someone's team (or several): switch to one that's ready instead of setting up.
-        teams={{ choices: (await teamChoices(user, true)).map(({ ownerId, label }) => ({ ownerId, label })), current: team.ownerId }}
+        org={team.ownerId}
+        added={added}
+        teams={{ choices, current: team.ownerId }}
       />
     </>
   );
