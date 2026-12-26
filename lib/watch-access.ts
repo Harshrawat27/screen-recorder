@@ -71,6 +71,10 @@ export const forgetWatchRules = (space: string, id: string) => {
 const recheck = memo(1000, async (key: string) => {
   rules.clear(key);
   const [space, id] = key.split("/");
+  // The space is remembered for a minute. An older version has no locks, so a copy saved right after
+  // Update would be open for good: ask again.
+  const ws = await getWorkspaceBySpace(space);
+  if (ws && ws.worker_version < WATCH_VERSION) getWorkspaceBySpace.clear(space);
   return watchRules(space, id);
 });
 /** The rules as they are now, for someone who may have just changed them. */

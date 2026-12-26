@@ -1979,7 +1979,9 @@ export function StudioEditor({
     abortRef.current = abort;
     setJob({ kind: "cloud", step: "preparing", progress: 0 });
     try {
-      const res = await fetch("/api/studio/upload", { method: "POST" });
+      // Made from a video in the cloud: the copy goes to the same organization, with the same lock.
+      const from = source.kind === "cloud" ? { headers: { "content-type": "application/json" }, body: JSON.stringify({ space: source.space, id: source.id }) } : {};
+      const res = await fetch("/api/studio/upload", { method: "POST", ...from });
       const data = (await res.json().catch(() => ({}))) as Grant & { error?: string };
       if (!res.ok) throw new Error(data.error || "Couldn't start the upload.");
       if (pet && edits.pet?.show) await import("@/lib/studio/pet").then((m) => m.loadPet());
