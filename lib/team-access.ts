@@ -1,5 +1,6 @@
 // Who can see and change which recordings in a team. Plain functions (no server code), so the
-// dashboard's server pages and its client components share the same rules.
+// dashboard's server pages and its client components share the same rules. `ownerId` here is the
+// admin's account id (Workspace.admin_id), never an organization's id.
 //
 //   The admin (the account owner, who connected Cloudflare) sees and manages everything.
 //   Members see their own recordings, plus teammates' recordings shared with the team, plus

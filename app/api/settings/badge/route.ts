@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { can, ownerAccess, setHideBadge } from "@/lib/plan";
+import { adminOrg } from "@/lib/organizations";
 import { getSession } from "@/lib/session";
 import { planRequired } from "@/lib/plan-response";
 
@@ -7,8 +8,10 @@ import { planRequired } from "@/lib/plan-response";
 export async function POST(request: Request) {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
-  if (!can(await ownerAccess(session.user.id), "hideBadge")) return planRequired();
-  const input = (await request.json().catch(() => ({}))) as { hide?: unknown };
-  await setHideBadge(session.user.id, input.hide === true);
+  const input = (await request.json().catch(() => ({}))) as { hide?: unknown; org?: unknown };
+  const org = await adminOrg(session.user.id, input.org);
+  if (!org) return NextResponse.json({ error: "Only its admin can change this." }, { status: 403 });
+  if (!can(await ownerAccess(org), "hideBadge")) return planRequired();
+  await setHideBadge(org, input.hide === true);
   return NextResponse.json({ ok: true, hide: input.hide === true });
 }

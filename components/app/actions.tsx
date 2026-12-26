@@ -24,11 +24,14 @@ const Context = createContext<Actions>({ newFolder: none, invite: none, importLo
 export const useActions = () => useContext(Context);
 
 export function AppActions({
+  org,
   foldersLocked,
   foldersHint,
   teamLock,
   children,
 }: {
+  /** The organization the dashboard shows. */
+  org: string;
   foldersLocked: boolean;
   foldersHint?: string;
   /** What inviting offers instead, when the plan has no team members. */
@@ -66,7 +69,7 @@ export function AppActions({
           router.refresh();
         }}
       />
-      <InviteDialog open={open === "invite"} onClose={close} />
+      <InviteDialog org={org} open={open === "invite"} onClose={close} />
       {open === "loom" && <LoomImportDialog onClose={close} />}
     </Context.Provider>
   );

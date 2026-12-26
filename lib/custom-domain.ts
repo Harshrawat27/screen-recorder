@@ -1,5 +1,6 @@
-import { type Workspace, ensureSchema, getWorkspaceBySpace, pool } from "@/lib/db";
+import { type Workspace, ensureOrganizations, ensureSchema, getWorkspaceBySpace, pool } from "@/lib/db";
 import { memo } from "@/lib/memo";
+import { isAdded } from "@/lib/org-id";
 
 // Share links on a customer's own domain, e.g. https://videos.acme.com/<id>.
 //
@@ -24,7 +25,7 @@ create unique index if not exists workspace_custom_domain on workspace (custom_d
 
 const globalForDomains = globalThis as unknown as { domainsReady?: Promise<void> };
 async function ensureDomains() {
-  await ensureSchema();
+  await Promise.all([ensureSchema(), ensureOrganizations()]);
   globalForDomains.domainsReady ??= pool.query(SCHEMA).then(() => undefined);
   return globalForDomains.domainsReady.catch((err) => {
     globalForDomains.domainsReady = undefined;
@@ -90,9 +91,13 @@ async function findHostname(domain: string): Promise<Hostname | null> {
 
 // ---- The workspace's domain ------------------------------------------------------------------
 
+/** Where an organization's storage and domain are kept: added ones have a table of their own (lib/db.ts). */
+const tableOf = (orgId: string) => (isAdded(orgId) ? { name: "organization_workspace", id: "org_id" } : { name: "workspace", id: "owner_id" });
+
 async function row(ownerId: string): Promise<DomainRow | null> {
   await ensureDomains();
-  const { rows } = await pool.query<DomainRow>("select custom_domain, custom_domain_cf_id, custom_domain_active from workspace where owner_id = $1", [ownerId]);
+  const t = tableOf(ownerId);
+  const { rows } = await pool.query<DomainRow>(`select custom_domain, custom_domain_cf_id, custom_domain_active from ${t.name} where ${t.id} = $1`, [ownerId]);
   return rows[0] ?? null;
 }
 
@@ -106,8 +111,13 @@ export async function addDomain(ownerId: string, domain: string): Promise<{ erro
   const current = await row(ownerId);
   if (!current) return { error: "Connect Cloudflare first." };
   if (current.custom_domain === domain) return { state: await refreshDomain(ownerId) };
-  const { rows: taken } = await pool.query("select 1 from workspace where custom_domain = $1 and owner_id <> $2", [domain, ownerId]);
-  if (taken.length) return { error: "That domain is already used by another Showthrough account." };
+  const { rows: taken } = await pool.query(
+    `select 1 from workspace where custom_domain = $1 and owner_id <> $2
+     union all
+     select 1 from organization_workspace where custom_domain = $1 and org_id <> $2`,
+    [domain, ownerId],
+  );
+  if (taken.length) return { error: "That domain is already used by another organization." };
 
   const created = await cf<Hostname>("", {
     method: "POST",
@@ -120,8 +130,9 @@ export async function addDomain(ownerId: string, domain: string): Promise<{ erro
     return { error: created.errors[0]?.message ?? "Couldn’t add that domain. Try again." };
   }
   if (current.custom_domain && current.custom_domain_cf_id) await cf(`/${current.custom_domain_cf_id}`, { method: "DELETE" }).catch(() => null);
+  const t = tableOf(ownerId);
   await pool.query(
-    "update workspace set custom_domain = $2, custom_domain_cf_id = $3, custom_domain_active = $4, updated_at = now() where owner_id = $1",
+    `update ${t.name} set custom_domain = $2, custom_domain_cf_id = $3, custom_domain_active = $4, updated_at = now() where ${t.id} = $1`,
     [ownerId, domain, hostname.id, works(hostname)],
   );
   forget();
@@ -137,7 +148,8 @@ export async function refreshDomain(ownerId: string): Promise<DomainState> {
   if (!got?.ok) return { domain: r.custom_domain, active: r.custom_domain_active };
   const active = works(got.result);
   if (active !== r.custom_domain_active) {
-    await pool.query("update workspace set custom_domain_active = $2, updated_at = now() where owner_id = $1", [ownerId, active]);
+    const t = tableOf(ownerId);
+    await pool.query(`update ${t.name} set custom_domain_active = $2, updated_at = now() where ${t.id} = $1`, [ownerId, active]);
     forget();
   }
   return { domain: r.custom_domain, active };
@@ -146,8 +158,9 @@ export async function refreshDomain(ownerId: string): Promise<DomainState> {
 export async function removeDomain(ownerId: string) {
   const r = await row(ownerId);
   if (r?.custom_domain_cf_id) await cf(`/${r.custom_domain_cf_id}`, { method: "DELETE" }).catch((err) => console.error("Could not remove a custom hostname", err));
+  const t = tableOf(ownerId);
   await pool.query(
-    "update workspace set custom_domain = null, custom_domain_cf_id = null, custom_domain_active = false, updated_at = now() where owner_id = $1",
+    `update ${t.name} set custom_domain = null, custom_domain_cf_id = null, custom_domain_active = false, updated_at = now() where ${t.id} = $1`,
     [ownerId],
   );
   forget();
@@ -156,7 +169,12 @@ export async function removeDomain(ownerId: string) {
 /** The space a working custom domain belongs to (for the Worker), or null. Kept a minute. */
 export const spaceForDomain = memo(60_000, async (domain: string): Promise<string | null> => {
   await ensureDomains();
-  const { rows } = await pool.query<{ space: string }>("select space from workspace where custom_domain = $1 and custom_domain_active", [domain]);
+  const { rows } = await pool.query<{ space: string }>(
+    `select space from workspace where custom_domain = $1 and custom_domain_active
+     union all
+     select space from organization_workspace where custom_domain = $1 and custom_domain_active`,
+    [domain],
+  );
   return rows[0]?.space ?? null;
 });
 

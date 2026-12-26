@@ -5,18 +5,36 @@ import { CLOUDFLARE_AUTHORIZE_URL, CLOUDFLARE_CLIENT_ID, CLOUDFLARE_SCOPES, clou
 import { btn } from "@/components/app/ui";
 
 export const OAUTH_STORAGE_KEY = "showthrough:cf-oauth";
+/** What they typed for a new organization, kept in this tab while Cloudflare's screen is open. */
+export const NEW_ORGANIZATION_KEY = "showthrough:new-organization";
 
 function base64url(bytes: Uint8Array) {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
+/**
+ * What a connection is for. Kept in this tab while Cloudflare's screen is open, so coming back
+ * always finishes the organization it was started from, whatever was opened in the meantime.
+ */
+export type ConnectFor = {
+  /** The organization. Nothing: their first one. */
+  org?: string;
+  /** Its name, while it's being added. */
+  name?: string;
+  /** For a new one: the same Cloudflare as `like`, or another. */
+  where?: "same" | "another";
+  like?: string;
+  /** Where to go once it's connected, instead of setup. */
+  next?: string;
+};
+
 /** Starts Cloudflare's "Allow" screen using PKCE (no client secret anywhere). */
-export async function startCloudflareConnect() {
+export async function startCloudflareConnect(what: ConnectFor = {}) {
   if (!CLOUDFLARE_CLIENT_ID) throw new Error("Cloudflare connection isn’t configured yet (missing client ID).");
   const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
   const challenge = base64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
   const state = base64url(crypto.getRandomValues(new Uint8Array(16)));
-  sessionStorage.setItem(OAUTH_STORAGE_KEY, JSON.stringify({ state, verifier }));
+  sessionStorage.setItem(OAUTH_STORAGE_KEY, JSON.stringify({ ...what, state, verifier }));
 
   const url = new URL(CLOUDFLARE_AUTHORIZE_URL);
   url.search = new URLSearchParams({
@@ -31,7 +49,7 @@ export async function startCloudflareConnect() {
   window.location.assign(url.toString());
 }
 
-export function ConnectCloudflareButton({ label = "Connect Cloudflare", size = "md" as "sm" | "md" | "lg" }) {
+export function ConnectCloudflareButton({ org, label = "Connect Cloudflare", size = "md" }: { org: string; label?: string; size?: "sm" | "md" | "lg" }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
@@ -39,7 +57,7 @@ export function ConnectCloudflareButton({ label = "Connect Cloudflare", size = "
     setPending(true);
     setError("");
     try {
-      await startCloudflareConnect();
+      await startCloudflareConnect({ org });
     } catch (err) {
       setError((err as Error).message);
       setPending(false);

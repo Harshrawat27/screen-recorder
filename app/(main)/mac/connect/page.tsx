@@ -19,7 +19,7 @@ export default async function MacConnectPage({ searchParams }: { searchParams: P
   const session = await getSession();
   if (!session) redirect(`/login?next=${encodeURIComponent(`/mac/connect?state=${safeState}`)}`);
   const { user } = session;
-  const { accounts, needsUpdate } = await macAccounts(user, await requestOrigin());
+  const { accounts, needsUpdate, places } = await macAccounts(user, await requestOrigin());
 
   let content;
   if (!safeState) {
@@ -44,7 +44,7 @@ export default async function MacConnectPage({ searchParams }: { searchParams: P
   } else {
     const code = await createHandoff(user.id, accounts);
     const href = `showthrough://connect?code=${encodeURIComponent(code)}&state=${encodeURIComponent(safeState)}`;
-    content = <MacHandoff href={href} places={accounts.map((a) => a.teamName)} />;
+    content = <MacHandoff href={href} places={places} />;
   }
 
   return <FocusPage foot={false}>{content}</FocusPage>;

@@ -47,7 +47,10 @@ npx auth@latest migrate
    - creates the private R2 bucket `showthrough-videos` (or reuses it),
    - deploys the video Worker `showthrough` from `worker/video-worker.mjs`, with the bucket bound and a fresh upload key,
    - registers a workers.dev subdomain if the account has none, and turns it on for the Worker.
-   The token is then dropped. We store only: account id/name, the subdomain ("space"), the Worker URL, the bucket name and the upload key (table `workspace`, created automatically).
+   The token is then dropped. We store only: account id/name, the subdomain ("space"), the Worker URL, the bucket name and the upload key (table `workspace`, or `organization_workspace` for an added organization; created automatically).
+
+   An organization added with the Business plan gets names of its own (`showthrough-halden`, `showthrough-videos-halden`; see `lib/cloudflare-names.ts`), also when it's in the same account as another. They're checked to be free and kept in the database before anything is made, and never change. `lib/cloudflare-connect.ts` has the rules.
+
 3. `/extension/connect` hands the upload settings to the extension (its content script reads them from the page). No keys to copy.
 4. Share links are `/v/<space>/<id>`; video streams from `https://media.showthrough.com/<space>/…` (see `../media-proxy`).
 
@@ -60,3 +63,15 @@ Extra environment variables:
 | `NEXT_PUBLIC_CLOUDFLARE_SCOPES` | Optional. Default `account-settings.read workers-scripts.admin workers-r2.write` |
 
 If Cloudflare rejects a scope name, list the real ones with `GET https://api.cloudflare.com/client/v4/oauth/scopes` and set `NEXT_PUBLIC_CLOUDFLARE_SCOPES`.
+
+## Business plan
+
+The checkout reads its three Dodo products from the environment. Until they're set, nobody is offered Business and "New organization" only shows for people who have it.
+
+| Name | Product |
+| --- | --- |
+| `DODO_BUSINESS_PRODUCT` | Business, $199 |
+| `DODO_BUSINESS_FROM_TEAM_PRODUCT` | From Team to Business, $120 |
+| `DODO_BUSINESS_FROM_INDIVIDUAL_PRODUCT` | From Individual to Business, $160 |
+
+Each one needs a Mac license key in Dodo with its own number of activations: 30, 23 and 27.

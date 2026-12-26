@@ -70,11 +70,23 @@ export function Face({ name, image, size = "md", className = "" }: { name: strin
   );
 }
 
-/** An organization: a rounded square, so people and places never look the same. */
-export function OrgMark({ name, size = "md" }: { name: string; size?: "sm" | "md" | "lg" }) {
-  const box = { sm: "size-5 text-[10px]", md: "size-7 text-xs", lg: "size-9 text-sm" }[size];
+const marks = {
+  sm: "size-5 rounded-[6px] text-[10px]",
+  md: "size-7 rounded-[6px] text-xs",
+  lg: "size-9 rounded-[6px] text-sm",
+  xl: "size-14 rounded-card text-title",
+  "2xl": "size-16 rounded-card text-[22px]",
+} as const;
+
+/** An organization: a rounded square, so people and places never look the same. Its logo, or first letter. */
+export function OrgMark({ name, logo, size = "md", className = "" }: { name: string; logo?: string | null; size?: keyof typeof marks; className?: string }) {
+  if (logo) {
+    // All of the logo, on white (most are drawn for it), with a hairline so a white one has an edge.
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={logo} alt="" className={`${marks[size]} shrink-0 bg-white object-contain outline-1 -outline-offset-1 outline-black/8 dark:outline-white/10 ${className}`} />;
+  }
   return (
-    <span aria-hidden className={`${box} inline-grid shrink-0 place-items-center rounded-[6px] bg-brand font-semibold text-on-brand`}>
+    <span aria-hidden className={`${marks[size]} inline-grid shrink-0 place-items-center bg-brand font-semibold text-on-brand ${className}`}>
       {name.trim().charAt(0).toUpperCase() || "?"}
     </span>
   );

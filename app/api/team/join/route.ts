@@ -1,7 +1,6 @@
-import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
-import { type AcceptResult, CURRENT_TEAM_COOKIE, acceptInvite, getInvite } from "@/lib/team";
+import { type AcceptResult, acceptInvite, getInvite, openTeam } from "@/lib/team";
 
 // POST { token }: join the team behind an invite link. The dashboard then shows that team.
 
@@ -23,6 +22,6 @@ export async function POST(request: Request) {
   const result = await acceptInvite(String(token ?? ""), session.user);
   if (result !== "ok") return NextResponse.json({ error: messages[result], reason: result }, { status: 409 });
   const invite = await getInvite(String(token));
-  if (invite) (await cookies()).set(CURRENT_TEAM_COOKIE, invite.owner.id, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax", httpOnly: true, secure: process.env.NODE_ENV === "production" });
+  if (invite) await openTeam(invite.ownerId);
   return NextResponse.json({ ok: true });
 }

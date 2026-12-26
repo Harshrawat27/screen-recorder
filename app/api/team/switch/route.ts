@@ -1,9 +1,8 @@
-import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
-import { CURRENT_TEAM_COOKIE, teamChoices } from "@/lib/team";
+import { openTeam, teamChoices } from "@/lib/team";
 
-// POST { ownerId }: which team the dashboard shows (their own is their own id).
+// POST { ownerId }: which organization the dashboard shows (their first one is their own id).
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +14,6 @@ export async function POST(request: Request) {
   if (typeof ownerId !== "string" || !choices.some((c) => c.ownerId === ownerId)) {
     return NextResponse.json({ error: "You're not on that team." }, { status: 404 });
   }
-  (await cookies()).set(CURRENT_TEAM_COOKIE, ownerId, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax", httpOnly: true, secure: process.env.NODE_ENV === "production" });
+  await openTeam(ownerId);
   return NextResponse.json({ ok: true });
 }

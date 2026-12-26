@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { AccountMenu } from "@/components/account-menu";
 import { Icon } from "@/components/app/icon";
 import { FolderLinks, NewFolderIcon, PlaceLink, SidebarNav } from "@/components/app/nav";
-import { OrgSwitcher } from "@/components/app/org-switcher";
+import { type OrgChoice, OrgSwitcher } from "@/components/app/org-switcher";
 import { Meter } from "@/components/app/ui";
 import { DashboardSearch } from "@/components/dashboard-search";
 import { NotificationBell } from "@/components/notification-bell";
@@ -34,7 +34,7 @@ export function Sidebar({
 }: {
   user: Me;
   team: TeamContext;
-  choices: { ownerId: string; label: string }[];
+  choices: OrgChoice[];
   update: UpdateInfo;
   adminBehind: boolean;
   /** Set up to record. Before that only On this device works. */
@@ -77,7 +77,7 @@ export function Sidebar({
       </div>
 
       <div className="flex shrink-0 flex-col gap-2">
-        {update && <UpdateBox {...update} />}
+        {update && <UpdateBox org={team.ownerId} {...update} />}
         {adminBehind && (
           <div className="rounded-card border border-line bg-canvas p-3">
             <p className="font-medium">A new version is out</p>
@@ -129,10 +129,12 @@ function Slip({ children, note, warn = false }: { children?: React.ReactNode; no
 async function Storage({ ws }: { ws: Workspace }) {
   const storage = await storageOf(ws);
   if (!storage) return <Slip note="Your videos are kept here." />;
-  const { bytes } = storage;
+  const { bytes, shared } = storage;
   const over = bytes > FREE.storageBytes;
+  const used = over ? `${size(bytes)}, ${money(storageCost(bytes))} a month` : bytes ? `${size(bytes)} of the free 10 GB` : "Nothing used of the free 10 GB";
   return (
-    <Slip note={over ? `${size(bytes)}, ${money(storageCost(bytes))} a month` : bytes ? `${size(bytes)} of the free 10 GB` : "Nothing used of the free 10 GB"}>
+    // The free 10 GB is per Cloudflare account, so organizations in the same one show the same number.
+    <Slip note={shared ? `${used}, shared` : used}>
       <Meter value={over ? 100 : (bytes / FREE.storageBytes) * 100} calm={over} label="Storage used" className="mt-2.5" />
     </Slip>
   );

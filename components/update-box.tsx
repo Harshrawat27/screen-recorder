@@ -8,7 +8,7 @@ import { startCloudflareConnect } from "@/components/connect-cloudflare";
 // "Update ready" in the sidebar. Updating runs Cloudflare's Allow screen again, because we don't
 // keep access to the user's Cloudflare: the server then redeploys their video backend with the
 // new features. Videos and links aren't touched.
-export function UpdateBox({ version, notes, included }: { version: number; notes: string; included: boolean }) {
+export function UpdateBox({ org, version, notes, included }: { org: string; version: number; notes: string; included: boolean }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
@@ -16,7 +16,7 @@ export function UpdateBox({ version, notes, included }: { version: number; notes
     setPending(true);
     setError("");
     try {
-      await startCloudflareConnect();
+      await startCloudflareConnect({ org });
     } catch (err) {
       setError((err as Error).message);
       setPending(false);

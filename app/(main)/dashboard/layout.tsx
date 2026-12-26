@@ -6,6 +6,7 @@ import { AdsConversionEvent, AnalyticsIdentify } from '@/components/analytics';
 import { AppActions } from '@/components/app/actions';
 import { PhoneTabs, PlaceProvider } from '@/components/app/nav';
 import { OrgSwitcher } from '@/components/app/org-switcher';
+import { OrganizationsProvider } from '@/components/app/organizations';
 import { Sidebar } from '@/components/app/sidebar';
 import { TopBar } from '@/components/app/top-bar';
 import { DashboardSearch } from '@/components/dashboard-search';
@@ -17,6 +18,7 @@ import { WORKER_VERSION } from '@/lib/cloudflare';
 import { foldersOf } from '@/lib/dashboard-data';
 import { foldersEnabled } from '@/lib/folders';
 import { markSeen } from '@/lib/last-seen';
+import { newOrganization } from '@/lib/new-organization';
 import { readyForDashboard } from '@/lib/onboarding';
 import { featuresFor, lockOf, ownerAccess } from '@/lib/plan';
 import { requireSession } from '@/lib/session';
@@ -39,8 +41,9 @@ export default async function DashboardLayout({ children, settings }: { children
   const offline = (await headers()).get('x-pathname') === '/dashboard/offline';
   if (!ready && !offline) redirect('/onboarding');
   const member = team.role === 'member';
-  // Their own organization, plus any they're a member of.
-  const choices = (await teamChoices(user, true)).map(({ ownerId, label }) => ({ ownerId, label }));
+  // Their own organizations, plus any they're a member of.
+  const [all, adding] = await Promise.all([teamChoices(user, true), newOrganization(user, team)]);
+  const choices = all.map(({ ownerId, label, logo }) => ({ ownerId, label, logo }));
   // Only the admin can update the video backend (it needs their Cloudflare); members see a note.
   // Free accounts don't see it (paid features need an upgrade, not an update).
   const update = member ? null : availableUpdate(team.workspace, access.viaTeam ? await ownAccess(user) : access);
@@ -56,43 +59,46 @@ export default async function DashboardLayout({ children, settings }: { children
   const people = hasTeam ? teamPeople(team.ownerId).then((all) => all.map(({ id, name }) => ({ id, name }))) : Promise.resolve([]);
 
   return (
-    <VideoUploads locked={!features.upload} connected={Boolean(team.workspace)}>
+    <VideoUploads org={team.ownerId} locked={!features.upload} connected={Boolean(team.workspace)}>
       <AppActions
+        org={team.ownerId}
         foldersLocked={!features.folders}
         foldersHint={foldersEnabled(team.workspace) ? undefined : member ? `${firstName(team.owner)} needs to install an update first` : 'Press Update in the sidebar to use folders'}
         teamLock={teamLock === 'upgrade' ? (isSumoIndividual(plan) ? 'upgrade-appsumo' : 'upgrade') : teamLock && 'team'}
       >
-        <PlaceProvider>
-          <div data-ui='app' className='lg:flex'>
-            <AnalyticsIdentify id={user.id} />
-            {/* Google Ads "Sign-up": only for an account created in the last few minutes, once per browser. */}
-            {Date.now() - new Date(user.createdAt).getTime() < NEW_ACCOUNT_MS && <AdsConversionEvent kind='signup' id={user.id} />}
+        <OrganizationsProvider current={team.ownerId} state={adding}>
+          <PlaceProvider>
+            <div data-ui='app' className='lg:flex'>
+              <AnalyticsIdentify id={user.id} />
+              {/* Google Ads "Sign-up": only for an account created in the last few minutes, once per browser. */}
+              {Date.now() - new Date(user.createdAt).getTime() < NEW_ACCOUNT_MS && <AdsConversionEvent kind='signup' id={user.id} />}
 
-            <Sidebar
-              user={user}
-              team={team}
-              choices={choices}
-              update={update}
-              adminBehind={adminBehind}
-              ready={ready}
-              hasTeam={hasTeam}
-            />
+              <Sidebar
+                user={user}
+                team={team}
+                choices={choices}
+                update={update}
+                adminBehind={adminBehind}
+                ready={ready}
+                hasTeam={hasTeam}
+              />
 
-            <header className='sticky top-0 z-20 flex h-14 items-center gap-1 border-b border-line bg-canvas pl-4 pr-2 lg:hidden'>
-              <OrgSwitcher phone choices={choices} current={team.ownerId} admin={!member} />
-              <span className='flex-1' />
-              <DashboardSearch compact member={member} />
-              <NotificationBell phone />
-            </header>
+              <header className='sticky top-0 z-20 flex h-14 items-center gap-1 border-b border-line bg-canvas pl-4 pr-2 lg:hidden'>
+                <OrgSwitcher phone choices={choices} current={team.ownerId} admin={!member} />
+                <span className='flex-1' />
+                <DashboardSearch compact member={member} />
+                <NotificationBell phone />
+              </header>
 
-            <div className='min-w-0 flex-1 pb-20 lg:pb-0'>
-              <TopBar folders={folders} people={people} admin={!member} />
-              {children}
+              <div className='min-w-0 flex-1 pb-20 lg:pb-0'>
+                <TopBar folders={folders} people={people} admin={!member} />
+                {children}
+              </div>
+              <PhoneTabs me={me} />
+              {settings}
             </div>
-            <PhoneTabs me={me} />
-            {settings}
-          </div>
-        </PlaceProvider>
+          </PlaceProvider>
+        </OrganizationsProvider>
       </AppActions>
     </VideoUploads>
   );

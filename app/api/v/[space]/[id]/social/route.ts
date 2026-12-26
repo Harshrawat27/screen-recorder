@@ -164,24 +164,25 @@ export async function POST(request: Request, { params }: Params) {
   };
   const session = await getSession();
 
+  // On this team: the admin or a member. Whose account the Worker tells about comments and views is
+  // the admin's (ownerId in what it's sent).
+  const onTeam = async () => Boolean(session && (session.user.id === ws.admin_id || (await getMembership(session.user.id, ws.owner_id).catch(() => null))));
+
   // Views: anyone, counted once per browser per half hour. The owner's own plays don't count.
   if (input.action === "view") {
-    // Every play by a signed-in person also goes into their Recent (in their own workspace),
-    // after the answer is sent.
+    // Every play by a signed-in person also goes into their Recent, after the answer is sent: this
+    // organization's if they're in it, otherwise the one they have open.
+    const teammate = session && (await onTeam()) ? viewer(session.user) : null;
     if (session) {
       const viewerId = session.user.id;
       after(async () => {
-        const mine = session.user.id === ws.owner_id ? ws : (await getTeamContext(session.user)).workspace;
+        const mine = teammate ? ws : (await getTeamContext(session.user)).workspace;
         if (personalEnabled(mine)) await addPersonal(mine, viewerId, "recent", ws.space, id).catch(() => {});
       });
     }
     // Someone on this team (the admin or a member) watching: whoever recorded it gets "Rahul
     // watched" (version 7). Outsiders stay anonymous; their first view is announced without a name.
-    const teammate =
-      session && (session.user.id === ws.owner_id || (await getMembership(session.user.id, ws.owner_id).catch(() => null)))
-        ? viewer(session.user)
-        : null;
-    const about = { ownerId: ws.owner_id, viewer: teammate };
+    const about = { ownerId: ws.admin_id, viewer: teammate };
     if (!paid) return NextResponse.json({ counted: false });
     if (await managesVideo(ws, id, session?.user.id)) {
       // Their plays don't count as views, but the admin watching a member's video still tells them.
@@ -212,7 +213,7 @@ export async function POST(request: Request, { params }: Params) {
     if (parentId && ws.worker_version < REPLIES_VERSION) return NextResponse.json({ error: "update" }, { status: 409 });
     const res = await workerCall<{ comment: WorkerComment }>(ws, `${id}/comments`, {
       method: "POST",
-      body: { body, atSec: parentId ? null : typeof input.atSec === "number" ? input.atSec : null, parentId, user: me, ownerId: ws.owner_id },
+      body: { body, atSec: parentId ? null : typeof input.atSec === "number" ? input.atSec : null, parentId, user: me, ownerId: ws.admin_id },
     });
     if (res.status === 404) return NextResponse.json({ error: "no_parent" }, { status: 404 });
     if (!res.ok || !res.data) return NextResponse.json({ error: "failed" }, { status: 502 });
@@ -236,7 +237,7 @@ export async function POST(request: Request, { params }: Params) {
     if (!input.emoji || !EMOJIS.includes(input.emoji)) return NextResponse.json({ error: "bad_reaction" }, { status: 400 });
     const res = await workerCall(ws, `${id}/reactions`, {
       method: "POST",
-      body: { emoji: input.emoji, atSec: typeof input.atSec === "number" ? input.atSec : null, user: me, ownerId: ws.owner_id },
+      body: { emoji: input.emoji, atSec: typeof input.atSec === "number" ? input.atSec : null, user: me, ownerId: ws.admin_id },
     });
     return res.ok ? NextResponse.json({ ok: true }) : NextResponse.json({ error: "failed" }, { status: 502 });
   }

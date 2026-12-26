@@ -11,11 +11,12 @@ import { MEDIA_URL } from "@/lib/config";
 import { foldersOf, libraryOf } from "@/lib/dashboard-data";
 import { foldersEnabled } from "@/lib/folders";
 import { toLibraryVideos, videosBy } from "@/lib/library";
+import { isAdded } from "@/lib/org-id";
 import { getPersonal, personalEnabled } from "@/lib/personal";
 import { ownerFeatures } from "@/lib/plan";
 import { requireSession } from "@/lib/session";
 import { site } from "@/lib/site";
-import { firstName, getTeamContext, teamPeople, teamsEnabled } from "@/lib/team";
+import { firstName, getTeamContext, getTeamName, teamLabel, teamPeople, teamsEnabled } from "@/lib/team";
 
 function Step({ n, done, title, body, children }: { n: number; done: boolean; title: string; body: React.ReactNode; children?: React.ReactNode }) {
   return (
@@ -79,8 +80,11 @@ export async function Library({ params = {} }: { params?: Record<string, string 
   const extension = team.extensionConnected;
   const recorded = videos.length > 0;
   // Someone with recordings always sees them, even if the extension needs connecting again.
-  const setup = !recorded && (!connected || !extension || keyRejected);
+  // An organization someone added opens empty: they've done these steps once already.
+  const added = !member && isAdded(team.ownerId);
+  const setup = !recorded && (!connected || (!extension && !added) || keyRejected);
   const admin = firstName(team.owner);
+  const label = added ? teamLabel(team.owner, await getTeamName(team.ownerId).catch(() => null)) : "";
 
   return (
     <Page>
@@ -105,13 +109,13 @@ export async function Library({ params = {} }: { params?: Record<string, string 
           </Notice>
         )}
         {!setup && keyRejected && !member && (
-          <Notice live alert action={<ConnectCloudflareButton label="Connect again" size="sm" />}>
+          <Notice live alert action={<ConnectCloudflareButton org={team.ownerId} label="Connect again" size="sm" />}>
             Your Cloudflare no longer accepts this connection. Connect it again.
           </Notice>
         )}
         {!setup && !extension && (
           <Notice icon="puzzle" action={<a href="/extension/connect" className={btn("secondary", "sm")}>Connect extension</a>}>
-            The Chrome extension isn&rsquo;t connected.
+            {added ? `The Chrome extension doesn’t save to ${label} yet.` : "The Chrome extension isn’t connected."}
           </Notice>
         )}
         {workspace && !library.reachable && !keyRejected && (
@@ -145,7 +149,7 @@ export async function Library({ params = {} }: { params?: Record<string, string 
                       : "Press Allow on Cloudflare and we set up private storage for your videos in your own account. About 30 seconds."
                 }
               >
-                {keyRejected ? <ConnectCloudflareButton label="Connect again" /> : connected ? <Badge tone="ok">Done</Badge> : <ConnectCloudflareButton />}
+                {keyRejected ? <ConnectCloudflareButton org={team.ownerId} label="Connect again" /> : connected ? <Badge tone="ok">Done</Badge> : <ConnectCloudflareButton org={team.ownerId} />}
               </Step>
             )}
             <Step n={member ? 1 : 2} done={extension} title="Connect the Chrome extension" body={extensionBody}>
@@ -174,7 +178,7 @@ export async function Library({ params = {} }: { params?: Record<string, string 
           {/* The check uses the admin's key in the browser, so it's for the admin only. */}
           {workspace && !member && (
             <div className="mt-8">
-              <ConnectionCheck workerUrl={workspace.worker_url} uploadKey={workspace.upload_key} space={workspace.space} mediaBase={MEDIA_URL} />
+              <ConnectionCheck org={team.ownerId} workerUrl={workspace.worker_url} uploadKey={workspace.upload_key} space={workspace.space} mediaBase={MEDIA_URL} />
             </div>
           )}
         </div>
@@ -187,7 +191,7 @@ export async function Library({ params = {} }: { params?: Record<string, string 
             space={workspace.space}
             watchLater={later?.filter((i) => i.space === workspace.space).map((i) => i.videoId)}
             videos={toLibraryVideos(videos, workspace, user.id, features.comments, features.screenshotDownload, features.editor)}
-            team={people.length > 1 ? { people: people.map(({ id, name, email, image }) => ({ id, name, email, image })), ownerId: team.ownerId } : null}
+            team={people.length > 1 ? { people: people.map(({ id, name, email, image }) => ({ id, name, email, image })), ownerId: team.adminId } : null}
             empty={library.reachable ? <NoVideosYet /> : null}
           />
         )

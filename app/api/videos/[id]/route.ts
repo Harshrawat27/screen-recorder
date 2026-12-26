@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { canManage } from "@/lib/team-access";
-import { getTeamContext, teamsEnabled } from "@/lib/team";
+import { teamFor, teamsEnabled } from "@/lib/team";
 import { FOLDER_ID, foldersEnabled } from "@/lib/folders";
 import { clearSearchCache } from "@/lib/search";
 import { getSession } from "@/lib/session";
@@ -18,26 +18,28 @@ type Params = { params: Promise<{ id: string }> };
  * The workspace a recording is in, if the signed-in person may change it: the admin may change
  * any recording; a team member only the ones they recorded.
  */
-async function ownWorkspace(params: Params["params"]) {
+async function ownWorkspace(params: Params["params"], org?: unknown) {
   const { id } = await params;
   if (!VIDEO_ID.test(id)) return { error: NextResponse.json({ error: "bad_id" }, { status: 400 }) };
   const session = await getSession();
   if (!session) return { error: NextResponse.json({ error: "sign_in" }, { status: 401 }) };
-  const team = await getTeamContext(session.user);
+  const team = await teamFor(session.user, org);
+  if (!team) return { error: NextResponse.json({ error: "not_found" }, { status: 404 }) };
   const ws = team.workspace;
   if (!ws) return { error: NextResponse.json({ error: "not_connected" }, { status: 409 }) };
   if (team.role === "member") {
     const video = await getVideo(ws, id).catch(() => null);
     if (!video) return { error: NextResponse.json({ error: "not_found" }, { status: 404 }) };
-    if (!canManage(video, session.user.id, ws.owner_id)) return { error: NextResponse.json({ error: "not_yours" }, { status: 403 }) };
+    if (!canManage(video, session.user.id, ws.admin_id)) return { error: NextResponse.json({ error: "not_yours" }, { status: 403 }) };
   }
   return { ws, id, ownerId: team.ownerId };
 }
 
 export async function PATCH(request: Request, { params }: Params) {
-  const found = await ownWorkspace(params);
+  // `org`: the organization it's in, from an upload that may finish after they've switched.
+  const input = (await request.json().catch(() => ({}))) as { title?: unknown; folderId?: unknown; visibility?: unknown; sharedWith?: unknown; org?: unknown };
+  const found = await ownWorkspace(params, input.org);
   if ("error" in found) return found.error;
-  const input = (await request.json().catch(() => ({}))) as { title?: unknown; folderId?: unknown; visibility?: unknown; sharedWith?: unknown };
 
   // Who can find it in the team's dashboard.
   if ("visibility" in input) {

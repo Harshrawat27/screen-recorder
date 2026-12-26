@@ -24,7 +24,7 @@ async function load(params: Params["params"]) {
   const ws = await getWorkspaceBySpace(space);
   if (!ws || ws.worker_version < 7 || !(await ownerFeatures(ws.owner_id)).team) return null;
   const video = await getVideo(ws, id).catch(() => null);
-  if (!video || !canManage(video, session.user.id, ws.owner_id)) return null;
+  if (!video || !canManage(video, session.user.id, ws.admin_id)) return null;
   const people = await teamPeople(ws.owner_id);
   if (people.length < 2) return null; // no team yet: nothing to choose
   return { ws, id, video, people };
@@ -40,7 +40,7 @@ export async function GET(_request: Request, { params }: Params) {
     recordedBy: video.recordedBy ?? null,
     visibility: video.visibility ?? "team",
     sharedWith: video.sharedWith ?? [],
-    team: { ownerId: ws.owner_id, people: people.map(({ id, name, email, image }) => ({ id, name, email, image })) },
+    team: { ownerId: ws.admin_id, people: people.map(({ id, name, email, image }) => ({ id, name, email, image })) },
   });
 }
 

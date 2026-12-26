@@ -3,16 +3,12 @@
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { type Names, namesFor, spaceFor, workerUrlFor } from "@/lib/cloudflare-names";
 import { CLOUDFLARE_CLIENT_ID } from "@/lib/config";
 
 const API = process.env.CLOUDFLARE_API_BASE ?? "https://api.cloudflare.com/client/v4";
 const TOKEN_URL = process.env.CLOUDFLARE_TOKEN_URL ?? "https://dash.cloudflare.com/oauth2/token";
-// Tests point this at a local Worker; in production it's the user's workers.dev address.
-const WORKER_URL_TEMPLATE = process.env.WORKER_URL_TEMPLATE ?? "https://showthrough.{space}.workers.dev";
 
-export const SCRIPT_NAME = "showthrough";
-export const BUCKET_NAME = "showthrough-videos";
-export const DATABASE_NAME = "showthrough";
 // The version of worker/video-worker.mjs. Raise it whenever the Worker changes: users on an
 // older version then see "New version available" in the dashboard (see lib/updates.ts).
 export const WORKER_VERSION = 9;
@@ -24,10 +20,16 @@ export class SetupError extends Error {
     message: string,
     public step: string,
     public detail?: string,
+    /** Cloudflare's own error number, and the HTTP status it came with. */
+    public code?: number,
+    public status?: number,
   ) {
     super(message);
   }
 }
+
+/** A name we were about to create is already used in that Cloudflare account. Nothing was changed. */
+export class NameTaken extends Error {}
 
 type CfResponse<T> = { success: boolean; errors?: { code: number; message: string }[]; result: T };
 
@@ -67,9 +69,7 @@ async function cf<T>(token: string, step: string, method: string, url: string, b
   const data = (await res.json().catch(() => ({ success: false, errors: [{ code: res.status, message: `HTTP ${res.status}` }] }))) as CfResponse<T>;
   if (!res.ok || !data.success) {
     const first = data.errors?.[0];
-    const err = new SetupError(friendly(step, first?.code, first?.message), step, first ? `${first.code}: ${first.message}` : `HTTP ${res.status}`);
-    (err as SetupError & { code?: number }).code = first?.code;
-    throw err;
+    throw new SetupError(friendly(step, first?.code, first?.message), step, first ? `${first.code}: ${first.message}` : `HTTP ${res.status}`, first?.code, res.status);
   }
   return data;
 }
@@ -83,6 +83,7 @@ function friendly(step: string, code?: number, message = "") {
   }
   const steps: Record<string, string> = {
     account: "We couldn’t find your Cloudflare account.",
+    names: "We couldn’t check which names are free in your Cloudflare account, so nothing was changed.",
     bucket: "We couldn’t create your video storage.",
     database: "We couldn’t create the database for comments and views.",
     worker: "We couldn’t set up your video backend.",
@@ -95,6 +96,71 @@ function workerSource() {
   return readFileSync(path.join(process.cwd(), "worker/video-worker.mjs"), "utf8");
 }
 
+export type CloudflareAccount = { id: string; name: string };
+
+/** The accounts this Cloudflare login can use. */
+export async function listAccounts(token: string): Promise<CloudflareAccount[]> {
+  const accounts = await cf<CloudflareAccount[]>(token, "account", "GET", "/accounts?per_page=50");
+  if (!accounts.result?.length) throw new SetupError("We couldn’t find a Cloudflare account to use.", "account");
+  return accounts.result;
+}
+
+/**
+ * The account's workers.dev name, or null when it has none yet. `inUse`: we already have links on
+ * it, so it does have one: then an answer we can't read stops the setup. (Making a new name would
+ * change every one of those links.)
+ */
+export async function readSubdomain(token: string, accountId: string, inUse = false): Promise<string | null> {
+  try {
+    const sub = await cf<{ subdomain: string }>(token, "subdomain", "GET", `/accounts/${accountId}/workers/subdomain`);
+    if (sub.result?.subdomain) return sub.result.subdomain;
+  } catch (err) {
+    if (inUse) throw err;
+  }
+  if (inUse) throw new SetupError("We couldn’t read your video address from Cloudflare. Try again in a minute.", "subdomain");
+  return null;
+}
+
+/** New accounts don't have a workers.dev name: make one. */
+async function createSubdomain(token: string, accountId: string): Promise<string> {
+  for (let attempt = 0; ; attempt++) {
+    const candidate = `st-${randomBytes(5).toString("hex")}`;
+    try {
+      const created = await cf<{ subdomain: string }>(token, "subdomain", "PUT", `/accounts/${accountId}/workers/subdomain`, { subdomain: candidate });
+      return created.result?.subdomain ?? candidate;
+    } catch (err) {
+      if (attempt === 2) throw err;
+    }
+  }
+}
+
+/** True when Cloudflare says plainly that it isn't there. Any other trouble stops the setup. */
+async function missing(token: string, url: string, notFound: number): Promise<boolean> {
+  try {
+    await cf(token, "names", "GET", url);
+    return false;
+  } catch (err) {
+    if (err instanceof SetupError && (err.status === 404 || err.code === notFound)) return true;
+    throw err;
+  }
+}
+
+/**
+ * Whether none of these names is used in the account yet. Uploading a Worker replaces whatever has
+ * its name without a warning, so this is asked before anything is created for an added
+ * organization, and a name counts as free only when Cloudflare says so for all three.
+ */
+export async function namesAreFree(token: string, accountId: string, names: Names): Promise<boolean> {
+  const base = `/accounts/${accountId}`;
+  const [noWorker, workers, noBucket, databases] = await Promise.all([
+    missing(token, `${base}/workers/scripts/${names.script}/settings`, 10007),
+    cf<{ id: string }[]>(token, "names", "GET", `${base}/workers/scripts`),
+    missing(token, `${base}/r2/buckets/${names.bucket}`, 10006),
+    cf<{ name: string }[]>(token, "names", "GET", `${base}/d1/database?name=${names.database}`),
+  ]);
+  return noWorker && noBucket && !workers.result?.some((w) => w.id === names.script) && !databases.result?.some((d) => d.name === names.database);
+}
+
 export type Provisioned = {
   accountId: string;
   accountName: string | null;
@@ -104,41 +170,59 @@ export type Provisioned = {
   uploadKey: string;
 };
 
-/** Finds the Showthrough D1 database in the account, or creates it. Returns its id. */
-async function ensureDatabase(token: string, base: string): Promise<string> {
-  const existing = await cf<{ uuid: string; name: string }[]>(token, "database", "GET", `${base}/d1/database?name=${DATABASE_NAME}`);
-  const found = existing.result?.find((db) => db.name === DATABASE_NAME);
+/** Finds the organization's D1 database in the account, or creates it. Returns its id. */
+async function ensureDatabase(token: string, base: string, name: string): Promise<string> {
+  const existing = await cf<{ uuid: string; name: string }[]>(token, "database", "GET", `${base}/d1/database?name=${name}`);
+  const found = existing.result?.find((db) => db.name === name);
   if (found) return found.uuid;
-  const created = await cf<{ uuid: string }>(token, "database", "POST", `${base}/d1/database`, { name: DATABASE_NAME });
+  const created = await cf<{ uuid: string }>(token, "database", "POST", `${base}/d1/database`, { name });
   return created.result.uuid;
 }
 
 /**
- * Creates (or reuses) the bucket and database, deploys the video Worker and turns on its
- * workers.dev address. Running it again updates an existing setup: pass the current upload
- * key so the extension stays connected (it's kept when the Cloudflare account is the same).
+ * Creates (or reuses) one organization's bucket and database, deploys its video Worker and turns
+ * on its workers.dev address. Running it again updates an existing setup: pass the current upload
+ * key so the extension stays connected (only when the Cloudflare account is the same).
+ *
+ * It writes to the names of `slug` and to nothing else, so who may use which names is decided
+ * before calling it (lib/cloudflare-connect.ts). `fresh`: the names were free a moment ago; if the
+ * bucket is there after all, it stops with NameTaken before anything is replaced.
  */
-export async function provision(token: string, current?: { accountId: string; uploadKey: string } | null): Promise<Provisioned> {
-  // 1. Which account
-  const accounts = await cf<{ id: string; name: string }[]>(token, "account", "GET", "/accounts?per_page=50");
-  const account = accounts.result?.[0];
-  if (!account) throw new SetupError("We couldn’t find a Cloudflare account to use.", "account");
+export async function provision(
+  token: string,
+  {
+    account,
+    slug,
+    uploadKey: current,
+    fresh = false,
+    inUse = false,
+  }: {
+    account: CloudflareAccount;
+    slug: string | null;
+    uploadKey: string | null;
+    fresh?: boolean;
+    /** We already have an organization on this Cloudflare account. */
+    inUse?: boolean;
+  },
+): Promise<Provisioned> {
   const base = `/accounts/${account.id}`;
+  const names = namesFor(slug);
 
-  // 2. Private storage (reuse if it already exists)
+  // 1. Private storage (reuse if it already exists)
   try {
-    await cf(token, "bucket", "POST", `${base}/r2/buckets`, { name: BUCKET_NAME });
+    await cf(token, "bucket", "POST", `${base}/r2/buckets`, { name: names.bucket });
   } catch (err) {
-    const e = err as SetupError & { code?: number };
+    const e = err as SetupError;
     if (!(e.code === 10004 || /already exists|already own/i.test(e.detail ?? ""))) throw err;
+    if (fresh) throw new NameTaken(names.bucket);
   }
 
-  // 3. Database for comments, reactions and views (reuse if it already exists)
-  const databaseId = await ensureDatabase(token, base);
+  // 2. Database for comments, reactions and views (reuse if it already exists)
+  const databaseId = await ensureDatabase(token, base, names.database);
 
-  // 4. Video backend Worker with the bucket and database bound. Same account: keep the
-  //    upload key, so the extension keeps working after an update.
-  const uploadKey = current && current.accountId === account.id ? current.uploadKey : randomBytes(32).toString("base64url");
+  // 3. Video backend Worker with the bucket and database bound. An update keeps the upload key,
+  //    so the extension keeps working.
+  const uploadKey = current ?? randomBytes(32).toString("base64url");
   // Version 7: the Inbox Durable Object that pushes notifications to open dashboards. It's created
   // by the first upload that carries its migration; later uploads leave the migration out
   // (Cloudflare refuses to apply the same one twice), so on an update we try with it, then without.
@@ -155,7 +239,7 @@ export async function provision(token: string, current?: { accountId: string; up
             main_module: "worker.mjs",
             compatibility_date: "2025-09-01",
             bindings: [
-              { type: "r2_bucket", name: "VIDEOS", bucket_name: BUCKET_NAME },
+              { type: "r2_bucket", name: "VIDEOS", bucket_name: names.bucket },
               { type: "d1", name: "DB", id: databaseId },
               { type: "secret_text", name: "UPLOAD_KEY", text: uploadKey },
               ...(inbox === "none" ? [] : [{ type: "durable_object_namespace", name: "INBOX", class_name: "Inbox" }]),
@@ -168,7 +252,7 @@ export async function provision(token: string, current?: { accountId: string; up
       ),
     );
     form.append("worker.mjs", new Blob([workerSource()], { type: "application/javascript+module" }), "worker.mjs");
-    return cf(token, "worker", "PUT", `${base}/workers/scripts/${SCRIPT_NAME}`, form);
+    return cf(token, "worker", "PUT", `${base}/workers/scripts/${names.script}`, form);
   };
   const uploadAny = async (inbox: "create" | "keep" | "none") => {
     try {
@@ -194,34 +278,18 @@ export async function provision(token: string, current?: { accountId: string; up
     }
   }
 
-  // 5. The account's workers.dev subdomain (new accounts don't have one yet)
-  let space: string | undefined;
-  try {
-    const sub = await cf<{ subdomain: string }>(token, "subdomain", "GET", `${base}/workers/subdomain`);
-    space = sub.result?.subdomain;
-  } catch {
-    space = undefined;
-  }
-  for (let attempt = 0; !space && attempt < 3; attempt++) {
-    const candidate = `st-${randomBytes(5).toString("hex")}`;
-    try {
-      const created = await cf<{ subdomain: string }>(token, "subdomain", "PUT", `${base}/workers/subdomain`, { subdomain: candidate });
-      space = created.result?.subdomain ?? candidate;
-    } catch (err) {
-      if (attempt === 2) throw err;
-    }
-  }
-  if (!space) throw new SetupError("We couldn’t turn on your video address.", "subdomain");
+  // 4. The account's workers.dev name (new accounts don't have one yet)
+  const subdomain = (await readSubdomain(token, account.id, inUse)) ?? (await createSubdomain(token, account.id));
 
-  // 6. Serve this Worker on workers.dev
-  await cf(token, "subdomain", "POST", `${base}/workers/scripts/${SCRIPT_NAME}/subdomain`, { enabled: true, previews_enabled: false });
+  // 5. Serve this Worker on workers.dev
+  await cf(token, "subdomain", "POST", `${base}/workers/scripts/${names.script}/subdomain`, { enabled: true, previews_enabled: false });
 
   return {
     accountId: account.id,
     accountName: account.name ?? null,
-    space,
-    workerUrl: WORKER_URL_TEMPLATE.replace("{space}", space),
-    bucket: BUCKET_NAME,
+    space: spaceFor(subdomain, slug),
+    workerUrl: workerUrlFor(subdomain, slug),
+    bucket: names.bucket,
     uploadKey,
   };
 }

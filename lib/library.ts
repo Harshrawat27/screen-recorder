@@ -36,7 +36,7 @@ function when(ms: number | null) {
 export function toLibraryVideos(
   videos: VideoSummary[],
   ws: Workspace,
-  viewerId: string = ws.owner_id,
+  viewerId: string = ws.admin_id,
   stats = true,
   downloads = true,
   editing = true,
@@ -63,9 +63,9 @@ export function toLibraryVideos(
     reactions: video.reactions ?? 0,
     stats,
     folderId: video.folderId ?? null,
-    recordedBy: recorderOf(video, ws.owner_id),
-    by: names.get(recorderOf(video, ws.owner_id)),
-    canManage: canManage(video, viewerId, ws.owner_id),
+    recordedBy: recorderOf(video, ws.admin_id),
+    by: names.get(recorderOf(video, ws.admin_id)),
+    canManage: canManage(video, viewerId, ws.admin_id),
     visibility: video.visibility ?? "team",
     sharedWith: video.sharedWith ?? [],
     image: isScreenshot(video) ? `${MEDIA_URL}/${ws.space}/videos/${video.id}/${SHOT_FILE}` : null,
@@ -76,10 +76,10 @@ export function toLibraryVideos(
 
 /** One person's recordings that a viewer is allowed to find in the dashboard. */
 export function videosBy(videos: VideoSummary[], ws: Workspace, personId: string, viewerId: string): VideoSummary[] {
-  return videos.filter((v) => recorderOf(v, ws.owner_id) === personId && canSee(v, viewerId, ws.owner_id));
+  return videos.filter((v) => recorderOf(v, ws.admin_id) === personId && canSee(v, viewerId, ws.admin_id));
 }
 
 /** Every recording a viewer is allowed to find (search, folders). */
 export function visibleTo(videos: VideoSummary[], ws: Workspace, viewerId: string): VideoSummary[] {
-  return videos.filter((v) => canSee(v, viewerId, ws.owner_id));
+  return videos.filter((v) => canSee(v, viewerId, ws.admin_id));
 }

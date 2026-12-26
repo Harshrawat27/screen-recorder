@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { resetAnalytics } from "@/components/analytics";
 import { ConnectCloudflareButton } from "@/components/connect-cloudflare";
-import { OrgSwitcher } from "@/components/app/org-switcher";
+import { type OrgChoice, OrgSwitcher } from "@/components/app/org-switcher";
 import { FocusHead, FocusPage } from "@/components/app/focus";
 import { Icon } from "@/components/app/icon";
 import { Light, Notice, btn } from "@/components/app/ui";
@@ -81,15 +81,21 @@ export function Onboarding({
   notice,
   member,
   accountName,
+  org,
+  added,
   teams,
 }: {
   start: Step;
+  /** The organization being set up. */
+  org: string;
+  /** One they added, whose Cloudflare was disconnected: its name. It only needs connecting. */
+  added: string | null;
   user: { name: string; email: string };
   notice: string | null;
   member: { admin: string; ownId: string } | null;
   accountName: string | null;
   /** Their spaces: their own and any teams they're on. Shown as a switcher when there's more than one. */
-  teams?: { choices: { ownerId: string; label: string }[]; current: string };
+  teams?: { choices: OrgChoice[]; current: string };
 }) {
   const router = useRouter();
   const [step, setStep] = useState<Step>(start);
@@ -108,7 +114,7 @@ export function Onboarding({
 
   const number = STEPS.indexOf(step) + 1;
   const go = (s: Step) => setStep(s);
-  const back = number > 0 && step !== "extension" ? () => go(number === 1 ? "welcome" : STEPS[number - 2]) : null;
+  const back = number > 0 && step !== "extension" && !added ? () => go(number === 1 ? "welcome" : STEPS[number - 2]) : null;
 
   async function signOut() {
     await authClient.signOut();
@@ -223,16 +229,16 @@ export function Onboarding({
       </>
     );
   } else if (step === "connect") {
-    title = "Connect Cloudflare to Showthrough";
+    title = added ? `Connect ${added}’s Cloudflare again` : "Connect Cloudflare to Showthrough";
     body = (
       <>
         <p>
           Press <b className="font-semibold text-text">Connect</b>, then <b className="font-semibold text-text">Authorize</b> on Cloudflare. We set up private storage in your account. It takes about 30 seconds.
         </p>
-        <p className="mt-3 text-small">We use that permission once, to set things up. We never see your videos.</p>
+        <p className="mt-3 text-small">{added ? "Sign in to the same Cloudflare account as before, and its videos and links come back." : "We use that permission once, to set things up. We never see your videos."}</p>
       </>
     );
-    actions = <ConnectCloudflareButton label="Connect" size="lg" />;
+    actions = <ConnectCloudflareButton org={org} label="Connect" size="lg" />;
   } else if (step === "extension") {
     title = "Add the Chrome extension";
     body = (
@@ -312,7 +318,7 @@ export function Onboarding({
     >
       <div className="mx-auto grid w-full max-w-[1104px] items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:gap-14">
         <section className="max-w-[460px]">
-          {number > 0 && !member && (
+          {number > 0 && !member && !added && (
             <div className="mb-5">
               <div aria-hidden className="mb-3 flex max-w-[200px] gap-1.5">
                 {STEPS.map((s, i) => (

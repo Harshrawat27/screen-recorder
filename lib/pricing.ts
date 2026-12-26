@@ -7,6 +7,8 @@
 //   $39  Individual: every feature but team members, 3 Mac licenses
 //   $79  Team: every feature with unlimited team members, 7 Mac licenses
 //   $40  Upgrade: Individual to Team (4 more Mac licenses), offered only to Individual buyers
+//   $199 Business: everything in Team, with unlimited organizations, 30 Mac licenses. Team and
+//        Individual buyers pay only the difference ($120, $160).
 //   $19  Mac: the Mac app only (1 Mac license), sold on /mac. No paid features on the website.
 //
 // Everyone who bought before Individual and Team existed (the $29 and old $39 plans, AppSumo)
@@ -16,9 +18,11 @@
  * "mac_early" and "mac_appsumo": free Mac license keys claimed from the dashboard by people who
  * bought before Mac licenses came with plans ($29 and old $39 buyers, and AppSumo).
  */
-export type TierId = "first20" | "first100" | "launch" | "individual" | "team" | "upgrade" | "mac" | "mac_early" | "mac_appsumo" | "mac_appsumo_ind" | "mac_appsumo_up";
+export type TierId = "first20" | "first100" | "launch" | "individual" | "team" | "upgrade" | BusinessTier | "mac" | "mac_early" | "mac_appsumo" | "mac_appsumo_ind" | "mac_appsumo_up";
+/** Business: the whole price, or the difference for someone who has Team or Individual. */
+export type BusinessTier = "business" | "business_from_team" | "business_from_individual";
 /** The plans on sale now. */
-export type SalePlan = "individual" | "team" | "upgrade" | "mac";
+export type SalePlan = "individual" | "team" | "upgrade" | BusinessTier | "mac";
 
 // The end of Black Friday in US Pacific time. Only the India offer still reads it (it ended with the sale).
 export const EARLY_ENDS = "2026-11-27T23:59:59-08:00";
@@ -31,6 +35,12 @@ export const INDIVIDUAL_PRICE = LIFETIME_PRICE;
 export const TEAM_PRICE = 79;
 /** Individual to Team. */
 export const UPGRADE_PRICE = TEAM_PRICE - INDIVIDUAL_PRICE;
+/** Business: everything in Team, with unlimited organizations. */
+export const BUSINESS_PRICE = 199;
+/** Team (and the early $29 and $39 plans, which have Team's features) to Business. */
+export const BUSINESS_FROM_TEAM_PRICE = BUSINESS_PRICE - TEAM_PRICE;
+/** Individual to Business. */
+export const BUSINESS_FROM_INDIVIDUAL_PRICE = BUSINESS_PRICE - INDIVIDUAL_PRICE;
 /** Mac: the Mac app by itself (/mac). */
 export const MAC_PRICE = 19;
 /** Where the Mac app downloads from (NEXT_PUBLIC_MAC_DOWNLOAD_URL can point it elsewhere). */
@@ -40,9 +50,21 @@ export const MAC_LAUNCH = "2026-12-20T17:00:00+05:30";
 /** The prices shown struck through next to the real ones. */
 export const WAS_PRICE = { individual: 59, team: 99 } as const;
 /** Mac licenses each plan comes with (one license key; this many Macs can use it). */
-export const MACS = { individual: 3, team: 7, upgrade: 4, mac: 1, mac_early: 7, mac_appsumo: 5, mac_appsumo_ind: 3, mac_appsumo_up: 2 } as const;
+const PLAN_MACS = { individual: 3, team: 7, business: 30 };
+export const MACS = {
+  ...PLAN_MACS,
+  upgrade: PLAN_MACS.team - PLAN_MACS.individual,
+  business_from_team: PLAN_MACS.business - PLAN_MACS.team,
+  business_from_individual: PLAN_MACS.business - PLAN_MACS.individual,
+  mac: 1,
+  mac_early: 7,
+  mac_appsumo: 5,
+  mac_appsumo_ind: 3,
+  mac_appsumo_up: 2,
+};
 /** Plans that can't add team members. Every other paid plan can (old ones included). */
 export const NO_TEAM_TIERS: string[] = ["individual", "appsumo_individual"];
+export const BUSINESS_TIERS: string[] = ["business", "business_from_team", "business_from_individual"];
 /** Plans that are only a Mac license: they don't unlock the website's paid features. */
 export const MAC_ONLY_TIERS: string[] = ["mac", "mac_early", "mac_appsumo", "mac_appsumo_ind", "mac_appsumo_up"];
 /** Plans that came without a Mac license, and the free one each can claim: $29 and old $39 buyers 7 Macs, AppSumo 3. */
@@ -69,6 +91,9 @@ export const tiers: Tier[] = [
   { id: "individual", name: "Individual", price: INDIVIDUAL_PRICE, updates: "Lifetime updates", note: "Every feature for one person." },
   { id: "team", name: "Team", price: TEAM_PRICE, updates: "Lifetime updates", note: "Every feature, with your whole team." },
   { id: "upgrade", name: "Upgrade to Team", price: UPGRADE_PRICE, updates: "Lifetime updates", note: "Individual to Team." },
+  { id: "business", name: "Business", price: BUSINESS_PRICE, updates: "Lifetime updates", note: "Everything in Team, with unlimited organizations." },
+  { id: "business_from_team", name: "Upgrade to Business", price: BUSINESS_FROM_TEAM_PRICE, updates: "Lifetime updates", note: "Team to Business." },
+  { id: "business_from_individual", name: "Upgrade to Business", price: BUSINESS_FROM_INDIVIDUAL_PRICE, updates: "Lifetime updates", note: "Individual to Business." },
   { id: "mac", name: "Mac app", price: MAC_PRICE, updates: "Lifetime updates", note: "The Mac app, on one Mac." },
   { id: "mac_early", name: "Mac app (early buyers)", price: 0, updates: "Lifetime updates", note: "Free Mac license for $29 and $39 buyers." },
   { id: "mac_appsumo", name: "Mac app (AppSumo)", price: 0, updates: "Lifetime updates", note: "Free Mac license for AppSumo buyers." },
@@ -93,12 +118,10 @@ export type TierState = "closed" | "open" | "ended" | "later";
 
 export const earlyOpen = (now = Date.now()) => now < Date.parse(EARLY_ENDS);
 
-/** The state of each tier: Individual and Team are on sale; the old ones are closed. */
+/** The state of each tier: Individual, Team and Business are on sale; the old ones are closed. */
 export function tierStates() {
-  return tiers.map((tier) => {
-    const state: TierState = tier.id === "individual" || tier.id === "team" || tier.id === "upgrade" || tier.id === "mac" ? "open" : "closed";
-    return { tier, state };
-  });
+  const open: TierId[] = ["individual", "team", "upgrade", "business", "business_from_team", "business_from_individual", "mac"];
+  return tiers.map((tier) => ({ tier, state: (open.includes(tier.id) ? "open" : "closed") as TierState }));
 }
 
 export const tierOf = (id: TierId) => tiers.find((t) => t.id === id)!;

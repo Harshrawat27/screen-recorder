@@ -65,7 +65,7 @@ function score(title: string, words: string[], phrase: string): number {
 
 /** Version 3 Workers search their own D1. A team member only gets what they're allowed to find. */
 async function searchInD1(ws: Workspace, query: string, limit: number, viewerId?: string): Promise<SearchResults> {
-  const member = Boolean(viewerId && viewerId !== ws.owner_id);
+  const member = Boolean(viewerId && viewerId !== ws.admin_id);
   // Members' results are filtered here, so ask for more than will be shown.
   const url = `${ws.worker_url}/api/search?q=${encodeURIComponent(query)}&limit=${member ? 50 : limit}`;
   const res = await fetch(url, { headers: { authorization: `Bearer ${ws.upload_key}` }, cache: "no-store", signal: AbortSignal.timeout(6000) });
@@ -78,7 +78,7 @@ async function searchInD1(ws: Workspace, query: string, limit: number, viewerId?
     folders: (data.folders ?? []).map((f) => ({ ...f, href: `/dashboard/folders/${f.id}` })),
     videos: data.videos
       .filter((v) => !v.id.startsWith("stcheck"))
-      .filter((v) => !member || canSee(v, viewerId as string, ws.owner_id))
+      .filter((v) => !member || canSee(v, viewerId as string, ws.admin_id))
       .slice(0, limit)
       .map((v) => ({
         id: v.id,

@@ -49,10 +49,10 @@ export async function getVideo(ws: Workspace, id: string): Promise<VideoSummary 
  */
 export async function managesVideo(ws: Workspace, id: string, userId: string | null | undefined): Promise<boolean> {
   if (!userId) return false;
-  if (userId === ws.owner_id) return true;
+  if (userId === ws.admin_id) return true;
   if (ws.worker_version < 7) return false;
   const video = await getVideo(ws, id).catch(() => null);
-  return Boolean(video && canManage(video, userId, ws.owner_id));
+  return Boolean(video && canManage(video, userId, ws.admin_id));
 }
 
 /** Who can find a recording in the dashboard: the whole team, or only chosen members (version 7). */

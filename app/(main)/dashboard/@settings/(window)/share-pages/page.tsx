@@ -21,8 +21,8 @@ export default async function SharePagesPage() {
   const ws = team.workspace;
   // Hiding our name is paid; free accounts see the switch, and turning it off opens the upgrade popup.
   const [hidden, domain, library] = await Promise.all([
-    lockOf(await ownerAccess(team.ownerId), "hideBadge") ? false : getHideBadge(user.id).catch(() => false),
-    getDomain(user.id).catch(() => null),
+    lockOf(await ownerAccess(team.ownerId), "hideBadge") ? false : getHideBadge(team.ownerId).catch(() => false),
+    getDomain(team.ownerId).catch(() => null),
     ws ? libraryOf(ws) : { videos: [] },
   ]);
   // The preview is their own newest video (the ones they recorded have no "recorded by").
@@ -31,12 +31,13 @@ export default async function SharePagesPage() {
     <>
       <Section title="What people see">
         <BadgeSetting
+          org={team.ownerId}
           initialHidden={hidden}
           video={ws && newest ? { title: newest.title || "Untitled recording", thumb: `${MEDIA_URL}/${ws.space}/videos/${newest.id}/${videoFileNames(newest.thumbnail).thumbSmall}` } : null}
         />
       </Section>
       <Section title="Your own domain" note="Links like videos.yourcompany.com/abc instead of showthrough.com.">
-        <DomainSetting initial={domain} target={DOMAIN_TARGET} />
+        <DomainSetting org={team.ownerId} initial={domain} target={DOMAIN_TARGET} />
       </Section>
     </>
   );

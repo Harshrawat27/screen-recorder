@@ -100,7 +100,7 @@ export function RootShell({ lang, locale = 'en', children }: { lang: string; loc
       </head>
       <body className='min-h-screen bg-canvas text-text'>
         <ThemeKeeper />
-        <UpgradeHost />
+        <UpgradeHost business={Boolean(process.env.DODO_BUSINESS_PRODUCT)} />
         {children}
         <VercelAnalytics />
         <ProductAnalytics locale={locale} />

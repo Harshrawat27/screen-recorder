@@ -57,7 +57,7 @@ export default async function TeamMemberPage({ params }: { params: Promise<{ id:
         space={ws.space}
         watchLater={later?.filter((i) => i.space === ws.space).map((i) => i.videoId)}
         videos={toLibraryVideos(videos, ws, user.id, true, features.screenshotDownload, features.editor)}
-        team={{ people: people.map(({ id: pid, name, email, image }) => ({ id: pid, name, email, image })), ownerId: team.ownerId }}
+        team={{ people: people.map(({ id: pid, name, email, image }) => ({ id: pid, name, email, image })), ownerId: team.adminId }}
         empty={
           <Empty icon="video" title="No videos yet">
             {team.role === "owner" ? `${firstName(person)} hasn’t recorded anything yet.` : `${firstName(person)} hasn’t shared any videos with you yet.`}

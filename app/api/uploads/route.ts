@@ -6,22 +6,24 @@ import { requestOrigin } from "@/lib/origin";
 import { ownerFeatures } from "@/lib/plan";
 import { planRequired } from "@/lib/plan-response";
 import { getSession } from "@/lib/session";
-import { getTeamContext, memberKey } from "@/lib/team";
+import { memberKey, teamFor } from "@/lib/team";
 
 // Uploading a video file from the dashboard (paid plan). The browser turns the file into the
 // same streaming pieces a recording is made of and sends them straight to the workspace's own
 // Worker, so video never passes through this website. This route is the gate: it checks the
 // plan (the workspace owner's, like every paid feature) and only then hands out a new video id
-// and where to upload it.
+// and where to upload it. The body says which organization the upload was started in ({ org }).
 
 export const dynamic = "force-dynamic";
 
-export async function POST() {
+export async function POST(request: Request) {
   const session = await getSession();
   if (!session)
     return NextResponse.json({ error: "Sign in to upload." }, { status: 401 });
   const { user } = session;
-  const team = await getTeamContext(user);
+  const { org } = (await request.json().catch(() => ({}))) as { org?: unknown };
+  const team = await teamFor(user, org);
+  if (!team) return NextResponse.json({ error: "You’re not in that organization any more." }, { status: 403 });
   const ws = team.workspace;
   if (!ws) {
     return NextResponse.json(

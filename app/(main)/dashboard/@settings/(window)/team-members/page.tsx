@@ -61,8 +61,8 @@ export default async function MembersPage() {
     requestOrigin(),
     getTeamName(team.ownerId).catch(() => null),
   ]);
-  const count = (id: string) => (ws ? library.videos.filter((v) => recorderOf(v, ws.owner_id) === id && canSee(v, user.id, ws.owner_id)).length : 0);
-  const admin = people.find((p) => p.id === team.ownerId) ?? team.owner;
+  const count = (id: string) => (ws ? library.videos.filter((v) => recorderOf(v, ws.admin_id) === id && canSee(v, user.id, ws.admin_id)).length : 0);
+  const admin = people.find((p) => p.id === team.adminId) ?? team.owner;
   // eslint-disable-next-line react-hooks/purity -- a server component: runs once per request
   const now = Date.now();
 
@@ -73,11 +73,11 @@ export default async function MembersPage() {
           <PersonRow person={admin} you={admin.id === user.id} note="Admin" videos={admin.id === user.id ? null : count(admin.id)} />
           {members.map((m) => (
             <PersonRow key={m.id} person={m} you={m.id === user.id} note={m.extensionConnected ? undefined : "Hasn’t connected the extension"} videos={m.id === user.id ? null : count(m.id)}>
-              {!member && <MemberMenu id={m.id} name={firstName(m)} videos={count(m.id)} />}
+              {!member && <MemberMenu org={team.ownerId} id={m.id} name={firstName(m)} videos={count(m.id)} />}
             </PersonRow>
           ))}
           {invites.map((i) => (
-            <InviteRow key={i.token} invite={{ token: i.token, email: i.email, link: `${origin}/join/${i.token}` }} sent={invited(new Date(i.createdAt), now)} />
+            <InviteRow key={i.token} org={team.ownerId} invite={{ token: i.token, email: i.email, link: `${origin}/join/${i.token}` }} sent={invited(new Date(i.createdAt), now)} />
           ))}
         </Rows>
         {!member && (

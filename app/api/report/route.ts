@@ -61,11 +61,11 @@ export async function POST(request: Request) {
 
   const ws = await getWorkspaceBySpace(space).catch(() => null);
   if (!ws) return done();
-  // Whose extension: the workspace's owner, or a member of their team.
-  const sentId = text(body.userId, 80); // older connections don't know their account id: the owner's
-  const userId = sentId ?? ws.owner_id;
+  // Whose extension: the workspace's admin, or a member of their team.
+  const sentId = text(body.userId, 80); // older connections don't know their account id: the admin's
+  const userId = sentId ?? ws.admin_id;
   let key: string | null = ws.upload_key;
-  if (userId !== ws.owner_id) {
+  if (userId !== ws.admin_id) {
     const membership = await getMembership(userId, ws.owner_id).catch(() => null);
     if (!membership) return done();
     key = membership.member_key;
@@ -103,7 +103,7 @@ export async function POST(request: Request) {
     worker_version: ws.worker_version,
     browser: text(body.browser, 200),
     platform: text(body.platform, 40),
-    team_member: userId !== ws.owner_id,
+    team_member: userId !== ws.admin_id,
     paid,
     verified,
     email: user.email,

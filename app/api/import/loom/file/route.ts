@@ -8,9 +8,9 @@ import { loomImportAccess } from "@/lib/loom-access";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  const access = await loomImportAccess();
+  const input = (await request.json().catch(() => ({}))) as { id?: unknown; org?: unknown };
+  const access = await loomImportAccess(input.org);
   if ("error" in access) return access.error;
-  const input = (await request.json().catch(() => ({}))) as { id?: unknown };
   const id = typeof input.id === "string" && /^[a-f0-9]{32}$/.test(input.id) ? input.id : null;
   if (!id) return NextResponse.json({ error: "bad_id" }, { status: 400 });
   const file = await loomFile(id);

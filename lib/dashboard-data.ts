@@ -3,6 +3,7 @@ import { listVideos } from "@/lib/cloudflare";
 import type { Workspace } from "@/lib/db";
 import { listFolders } from "@/lib/folders";
 import { memo } from "@/lib/memo";
+import { sharingAccount } from "@/lib/organizations";
 import { type Usage, getUsage } from "@/lib/usage";
 
 // What the sidebar and the page both show, asked for once per page load.
@@ -21,4 +22,15 @@ const storage = memo(5 * 60_000, async (id: string): Promise<Usage["storage"]> =
   if ("error" in result) throw new Error(result.error); // not kept: asked again next time
   return result.usage.storage;
 });
-export const storageOf = (ws: Workspace) => (ws.worker_version < 4 ? Promise.resolve(null) : storage(`${ws.worker_url}\n${ws.upload_key}`).catch(() => null));
+const storageOfOne = (ws: Pick<Workspace, "worker_url" | "upload_key" | "worker_version">) => (ws.worker_version < 4 ? Promise.resolve(null) : storage(`${ws.worker_url}\n${ws.upload_key}`).catch(() => null));
+
+/**
+ * What's used of this Cloudflare account's free 10 GB: this organization's storage, plus that of
+ * the admin's other organizations in the same account. Nothing when one of them can't say.
+ */
+export async function storageOf(ws: Workspace): Promise<{ bytes: number; shared: boolean } | null> {
+  const others = await sharingAccount(ws.admin_id, ws.owner_id, ws.cf_account_id).catch(() => []);
+  const all = await Promise.all([ws, ...others].map(storageOfOne));
+  if (all.some((s) => !s)) return null;
+  return { bytes: all.reduce((n, s) => n + (s?.bytes ?? 0), 0), shared: others.length > 0 };
+}

@@ -10,7 +10,7 @@ import { Row, btn, input } from "@/components/app/ui";
 
 const WORD = "disconnect";
 
-export function DisconnectCloudflare({ email, space }: { email: string; space: string }) {
+export function DisconnectCloudflare({ org, email, space }: { org: string; email: string; space: string }) {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
@@ -24,7 +24,7 @@ export function DisconnectCloudflare({ email, space }: { email: string; space: s
     setBusy(true);
     setError("");
     try {
-      const res = await fetch("/api/cloudflare/disconnect", { method: "POST" });
+      const res = await fetch("/api/cloudflare/disconnect", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ org }) });
       if (!res.ok) throw new Error();
       // Tell the extension (if it's installed) to forget this connection too.
       window.postMessage({ type: "showthrough:disconnected", email, space }, window.location.origin);

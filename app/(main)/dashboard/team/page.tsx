@@ -66,8 +66,8 @@ export default async function TeamPage({ searchParams }: PageProps<"/dashboard/t
     personalEnabled(ws) ? getPersonal(ws, user.id, "watch_later") : null,
   ]);
   const others = people.filter((p) => p.id !== user.id);
-  const seen = visibleTo(library.videos, ws, user.id).filter((v) => recorderOf(v, ws.owner_id) !== user.id);
-  const count = (id: string) => seen.filter((v) => recorderOf(v, ws.owner_id) === id).length;
+  const seen = visibleTo(library.videos, ws, user.id).filter((v) => recorderOf(v, ws.admin_id) !== user.id);
+  const count = (id: string) => seen.filter((v) => recorderOf(v, ws.admin_id) === id).length;
 
   if (!others.length) {
     return frame(
@@ -106,7 +106,7 @@ export default async function TeamPage({ searchParams }: PageProps<"/dashboard/t
         space={ws.space}
         watchLater={later?.filter((i) => i.space === ws.space).map((i) => i.videoId)}
         videos={toLibraryVideos(seen, ws, user.id, features.comments, features.screenshotDownload, features.editor, people)}
-        team={{ people: people.map(({ id, name, email, image }) => ({ id, name, email, image })), ownerId: team.ownerId }}
+        team={{ people: people.map(({ id, name, email, image }) => ({ id, name, email, image })), ownerId: team.adminId }}
         empty={
           <Empty icon="video" title="Nothing yet">
             What your team records shows up here.

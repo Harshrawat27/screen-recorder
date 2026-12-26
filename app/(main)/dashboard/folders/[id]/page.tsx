@@ -57,7 +57,7 @@ export default async function FolderPage({ params }: { params: Promise<{ id: str
         space={workspace.space}
         watchLater={later?.filter((i) => i.space === workspace.space).map((i) => i.videoId)}
         videos={toLibraryVideos(videos, workspace, user.id, features.comments, features.screenshotDownload, features.editor, people)}
-        team={people.length > 1 ? { people: people.map(({ id, name, email, image }) => ({ id, name, email, image })), ownerId: team.ownerId } : null}
+        team={people.length > 1 ? { people: people.map(({ id, name, email, image }) => ({ id, name, email, image })), ownerId: team.adminId } : null}
         empty={
           <Empty icon="folder" title="This folder is empty">
             Open the menu on any video and choose Add to folder.

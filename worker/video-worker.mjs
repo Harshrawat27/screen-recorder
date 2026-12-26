@@ -1248,8 +1248,10 @@ const aiKey = (id, file) => `videos/${id}/${file}`;
 async function aiAllowed(env, requestUrl) {
   if (env.AI_ALWAYS) return true; // local tests
   if (aiCheck.allowed !== null && Date.now() - aiCheck.at < AI_CHECK_MS) return aiCheck.allowed;
-  const space = /^showthrough\.([a-z0-9-]+)\.workers\.dev$/.exec(new URL(requestUrl).hostname)?.[1];
-  if (!space) return false;
+  // showthrough.harsh.workers.dev is "harsh"; showthrough-halden.harsh.workers.dev is "harsh--halden".
+  const host = /^showthrough(?:-([a-z0-9-]+))?\.([a-z0-9-]+)\.workers\.dev$/.exec(new URL(requestUrl).hostname);
+  if (!host) return false;
+  const space = host[1] ? `${host[2]}--${host[1]}` : host[2];
   const ts = String(Date.now());
   try {
     const sig = await hmac(env.UPLOAD_KEY, `ai.${space}.${ts}`);

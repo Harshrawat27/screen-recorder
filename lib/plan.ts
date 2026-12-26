@@ -2,6 +2,7 @@ import { cache } from "react";
 import { type Access, ownAccess } from "@/lib/billing";
 import { pool } from "@/lib/db";
 import { memo, purchasesChanged } from "@/lib/memo";
+import { adminOf } from "@/lib/organizations";
 import { getPerson } from "@/lib/team";
 
 // Free and paid plans.
@@ -38,15 +39,18 @@ export const PAID_FEATURES = {
   customDomain: { label: "Share links on your own domain", since: 0 },
   // Needs version 9 of the customer's Worker, which fetches the Loom video for the browser.
   loomImport: { label: "Importing from Loom", since: 9 },
+  // Asked of the person who presses "New organization", not of the organization they're in.
+  organizations: { label: "Unlimited organizations", since: 0 },
 } as const;
 
 export type PaidFeature = keyof typeof PAID_FEATURES;
 export type Features = Record<PaidFeature, boolean>;
 /**
- * Why a feature is locked: on the free plan, paid but this update isn't in their purchase, or
- * team members on the Individual plan (which the $40 upgrade unlocks).
+ * Why a feature is locked: on the free plan, paid but this update isn't in their purchase, team
+ * members on the Individual plan (which the $40 upgrade unlocks), or more organizations on any
+ * plan but Business.
  */
-export type Lock = "plan" | "update" | "upgrade";
+export type Lock = "plan" | "update" | "upgrade" | "business";
 
 export const planOf = (access: Access): "free" | "paid" => (access.paid ? "paid" : "free");
 
@@ -63,6 +67,7 @@ export function lockOf(access: Access, feature: PaidFeature): Lock | null {
   // Individual plan: no team members and no own domain. Every other purchase has both: Team,
   // the upgrade, every plan sold before Individual existed, and all AppSumo codes.
   if ((feature === "team" || feature === "customDomain") && access.teams === false) return "upgrade";
+  if (feature === "organizations" && !access.organizations) return "business";
   const since = PAID_FEATURES[feature].since;
   if (access.free || !access.purchase || since === 0) return null;
   const until = access.purchase.updates_until;
@@ -78,12 +83,13 @@ export function featuresFor(access: Access): Features {
 const FREE: Access = { paid: false, purchase: null, free: false };
 
 /**
- * The plan of whoever owns a workspace (connected its Cloudflare). Asked by every share page,
+ * The plan of an organization: its admin's, which covers all of theirs. Asked by every share page,
  * embed and view count, so it's kept in memory for a minute (lib/memo.ts); a purchase or refund
  * clears it (lib/billing.ts, lib/appsumo.ts).
  */
 export const ownerAccessCache = memo(60_000, async (ownerId: string): Promise<Access> => {
-  const owner = await getPerson(ownerId).catch(() => null);
+  const adminId = await adminOf(ownerId).catch(() => null);
+  const owner = adminId ? await getPerson(adminId).catch(() => null) : null;
   return owner ? ownAccess(owner) : FREE;
 });
 export const ownerAccess = cache((ownerId: string) => ownerAccessCache(ownerId));
@@ -92,7 +98,7 @@ purchasesChanged.listeners.add(() => ownerAccessCache.clear());
 export const ownerFeatures = async (ownerId: string) => featuresFor(await ownerAccess(ownerId));
 
 // ---- Share page settings ----------------------------------------------------------------------
-// Kept per workspace owner, in a table of its own. Paid owners can hide the badge.
+// Kept per organization, in a table of its own. Paid admins can hide the badge.
 
 const SETTINGS_SCHEMA = `
 create table if not exists share_setting (

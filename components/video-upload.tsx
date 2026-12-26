@@ -41,7 +41,7 @@ type Job = {
   /** A Loom import: how many are in so far, and which didn't make it, with the reason. */
   loom?: { imported: number; failed: Failed[] };
 };
-type Queued = { source: Source; folderId: string | null };
+type Queued = { source: Source; folderId: string | null; /** The organization it was added in. */ org: string };
 type Failed = Queued & { error: string };
 
 type Context = {
@@ -54,13 +54,16 @@ const UploadContext = createContext<Context | null>(null);
 
 /**
  * Around the dashboard. `locked`: the workspace owner is on the free plan (the button and drops
- * open the upgrade popup). `connected`: the workspace has Cloudflare connected.
+ * open the upgrade popup). `connected`: the workspace has Cloudflare connected. `org`: the open
+ * organization; what's added goes there, also when they switch while it's still waiting.
  */
 export function VideoUploads({
+  org,
   locked,
   connected,
   children,
 }: {
+  org: string;
   locked: boolean;
   connected: boolean;
   children: React.ReactNode;
@@ -81,7 +84,7 @@ export function VideoUploads({
     let imported = 0;
     const failed: Failed[] = [];
     while (queue.current.length) {
-      const { source: file, folderId } = queue.current.shift()!;
+      const { source: file, folderId, org } = queue.current.shift()!;
       const name = sourceName(file);
       const controller = new AbortController();
       abort.current = controller;
@@ -103,6 +106,7 @@ export function VideoUploads({
               j ? { ...j, phase, progress, waiting: queue.current.length } : j,
             ),
           folderId,
+          org,
         );
         if (fromLoom) imported++;
         setJob({
@@ -123,7 +127,7 @@ export function VideoUploads({
         const error = (err as Error).message || "Upload failed.";
         // One Loom video failing (private now, too old) doesn't stop the rest of an import. The
         // card lists them all at the end.
-        if (fromLoom) failed.push({ source: file, folderId, error });
+        if (fromLoom) failed.push({ source: file, folderId, org, error });
         else queue.current = [];
         setJob({
           name,
@@ -165,10 +169,10 @@ export function VideoUploads({
         });
         return;
       }
-      queue.current.push(...videos.map((source) => ({ source, folderId: null })));
+      queue.current.push(...videos.map((source) => ({ source, folderId: null, org })));
       void run();
     },
-    [locked, connected, run],
+    [org, locked, connected, run],
   );
 
   const importLoom = useCallback(
@@ -193,15 +197,15 @@ export function VideoUploads({
           folderId = body?.folder?.id ?? body?.id ?? null;
         }
       }
-      queue.current.push(...videos.map((source) => ({ source, folderId })));
+      queue.current.push(...videos.map((source) => ({ source, folderId, org })));
       void run();
     },
-    [locked, run],
+    [org, locked, run],
   );
 
   const retry = useCallback(
     (failed: Failed[]) => {
-      queue.current.push(...failed.map(({ source, folderId }) => ({ source, folderId })));
+      queue.current.push(...failed.map(({ source, folderId, org }) => ({ source, folderId, org })));
       void run();
     },
     [run],
