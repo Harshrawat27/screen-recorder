@@ -3,7 +3,7 @@ import { CookieSettingsLink } from "@/components/analytics";
 import { Savings } from "@/components/savings";
 import { CheckIcon, LogoMark, buttonClass } from "@/components/ui";
 import { site } from "@/lib/site";
-import { BUSINESS_PRICE, INDIVIDUAL_PRICE, MACS, TEAM_PRICE, UPGRADE_PRICE, WAS_PRICE } from "@/lib/pricing";
+import { BUSINESS_FROM_INDIVIDUAL_PRICE, BUSINESS_FROM_TEAM_PRICE, BUSINESS_PRICE, INDIVIDUAL_PRICE, MACS, TEAM_PRICE, UPGRADE_PRICE, WAS_PRICE } from "@/lib/pricing";
 import { MacCountdownPill } from "@/components/mac-countdown";
 import { IndiaPricingBanner } from "@/components/india-sale";
 import { type Locale, blogPath, fill, localeNames, localePath, locales, switchHref } from "@/lib/i18n";
@@ -498,7 +498,7 @@ export function Pricing({ notice, locale = "en" }: { sold?: number; price?: numb
           <Link href="/roadmap" className="underline underline-offset-2 hover:text-text">
             {t.updatesLink}
           </Link>
-          {fill(t.updatesAfter, { upgrade: UPGRADE_PRICE, toBusiness: BUSINESS_PRICE - TEAM_PRICE, indBusiness: BUSINESS_PRICE - INDIVIDUAL_PRICE })}
+          {fill(t.updatesAfter, { upgrade: UPGRADE_PRICE, toBusiness: BUSINESS_FROM_TEAM_PRICE, indBusiness: BUSINESS_FROM_INDIVIDUAL_PRICE })}
         </p>
         <p className="mx-auto mt-3 max-w-3xl text-center text-sm leading-relaxed text-faint">{t.footnote}</p>
 
@@ -594,7 +594,7 @@ const faqs: { q: string; a: React.ReactNode; text?: string }[] = [
   },
   {
     q: "Individual, Team or Business?",
-    a: `Individual ($${INDIVIDUAL_PRICE} once) is for one person, with ${MACS.individual} Mac licenses. Team ($${TEAM_PRICE} once) adds unlimited team members in one shared library, share links on your own domain and a choice of who can watch, with ${MACS.team} Mac licenses. Business ($${BUSINESS_PRICE} once) adds unlimited organizations, each with its own logo, custom domain, people and library, with ${MACS.business} Mac licenses. All three include every future update. Move up later and you pay only the difference: $${UPGRADE_PRICE} from Individual to Team, $${BUSINESS_PRICE - TEAM_PRICE} from Team to Business, or $${BUSINESS_PRICE - INDIVIDUAL_PRICE} from Individual to Business.`,
+    a: `Individual ($${INDIVIDUAL_PRICE} once) is for one person, with ${MACS.individual} Mac licenses. Team ($${TEAM_PRICE} once) adds unlimited team members in one shared library, share links on your own domain and a choice of who can watch, with ${MACS.team} Mac licenses. Business ($${BUSINESS_PRICE} once) adds unlimited organizations, each with its own logo, custom domain, people and library, with ${MACS.business} Mac licenses. All three include every future update. Move up later and you pay only the difference: $${UPGRADE_PRICE} from Individual to Team, $${BUSINESS_FROM_TEAM_PRICE} from Team to Business, or $${BUSINESS_FROM_INDIVIDUAL_PRICE} from Individual to Business.`,
   },
   {
     q: "Is it a subscription?",

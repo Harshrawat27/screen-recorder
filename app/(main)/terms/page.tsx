@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { languageAlternates } from "@/lib/i18n";
 import { LegalPage } from "@/components/legal-page";
+import { BUSINESS_FROM_INDIVIDUAL_PRICE, BUSINESS_FROM_TEAM_PRICE, BUSINESS_PRICE, INDIVIDUAL_PRICE, TEAM_PRICE, UPGRADE_PRICE } from "@/lib/pricing";
 import { site } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
 
 export default function Terms() {
   return (
-    <LegalPage title="Terms" updated="20 December 2026" path="/terms">
+    <LegalPage title="Terms" updated="26 December 2026" path="/terms">
       <p>
         These terms cover {site.name}: the website, the dashboard, the share pages and the Chrome extension. By using{" "}
         {site.name} you agree to them. They are short on purpose.
@@ -24,9 +25,12 @@ export default function Terms() {
         {site.name} for as long as the product exists.
       </p>
       <p>
-        Every purchase so far includes every future update: the earlier $29 and $39 plans, Individual ($39), Team ($79) and the upgrade from
-        Individual to Team ($40). Individual is for one person; Team and the earlier plans let you add team members. If this changes for future
-        purchases, the pricing page will say so at the time; whatever you bought keeps working.
+        Every purchase so far includes every future update: the earlier $29 and $39 plans, Individual (${INDIVIDUAL_PRICE}),
+        Team (${TEAM_PRICE}), Business (${BUSINESS_PRICE}) and the upgrades. An upgrade costs only the difference: ${UPGRADE_PRICE} from
+        Individual to Team, ${BUSINESS_FROM_TEAM_PRICE} from Team or an earlier plan to Business, and ${BUSINESS_FROM_INDIVIDUAL_PRICE} from Individual to
+        Business. If you bought on AppSumo, write to us for Business. Individual is for one person; Team and the earlier plans let you add team
+        members; Business also covers every organization you add. If this changes for future purchases, the pricing page will say so at the time;
+        whatever you bought keeps working.
       </p>
       <p>
         {site.name} includes material made by others, such as 3D models, pictures and sounds, licensed to us for use inside {site.name}. You may
@@ -58,7 +62,7 @@ export default function Terms() {
       <p>
         You own your recordings. Don&rsquo;t use {site.name} to record or share anything illegal, anything you
         don&rsquo;t have the right to share, or anyone who hasn&rsquo;t agreed to be recorded where the law requires
-        their consent. Anyone with a share link can watch that video, so share links carefully.
+        their consent. Unless you choose who can watch, anyone with a share link can watch that video, so share links carefully.
       </p>
 
       <h2>Misuse</h2>

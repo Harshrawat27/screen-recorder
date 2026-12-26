@@ -78,7 +78,7 @@ export const teamGuidePages: GuidePage[] = [
     slug: "update-showthrough",
     title: "Update Showthrough",
     nav: "Update Showthrough",
-    description: "Teams need the latest version of your Showthrough video backend. Updating takes about 10 seconds.",
+    description: "Teams and Who can watch need the latest version of your Showthrough video backend. Updating takes about 10 seconds.",
     group: "For the admin",
   },
   {

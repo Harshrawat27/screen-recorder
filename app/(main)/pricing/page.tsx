@@ -5,13 +5,14 @@ import { PricingPage as PricingContent, pricingQuestions } from "@/components/pr
 import { JsonLd } from "@/components/json-ld";
 import { SiteNav } from "@/components/site-nav";
 import { currentOffer } from "@/lib/billing";
+import { BUSINESS_PRICE, INDIVIDUAL_PRICE, TEAM_PRICE } from "@/lib/pricing";
 import { breadcrumbSchema, softwareAppSchema } from "@/lib/schema";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Pricing: free forever, or pay once",
-  description: "Showthrough is free forever: unlimited screen recordings with no time limit. Pay once for more: $39 for you, $79 for your whole team, or $199 for all your organizations. No per-seat fee, no subscription.",
+  description: `Showthrough is free forever: unlimited screen recordings with no time limit. Pay once for more: $${INDIVIDUAL_PRICE} for you, $${TEAM_PRICE} for your whole team, or $${BUSINESS_PRICE} for all your organizations. No per-seat fee, no subscription.`,
   alternates: { canonical: "/pricing", languages: languageAlternates("/pricing") },
 };
 

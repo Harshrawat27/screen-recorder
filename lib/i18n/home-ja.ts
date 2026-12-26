@@ -1,4 +1,5 @@
 import type { HomeCopy } from "@/lib/i18n/home-types";
+import { BUSINESS_FROM_INDIVIDUAL_PRICE, BUSINESS_FROM_TEAM_PRICE, BUSINESS_PRICE, INDIVIDUAL_PRICE, MACS, TEAM_PRICE, UPGRADE_PRICE } from "@/lib/pricing";
 
 export const ja: HomeCopy = {
   meta: {
@@ -193,7 +194,7 @@ export const ja: HomeCopy = {
     },
     {
       q: "Individual、Team、Business、どれを選べばいい？",
-      a: "Individual（39ドルの一回払い）は1人用で、Macライセンスが3台分付きます。Team（79ドルの一回払い）は共有ライブラリにチームメンバーを無制限に招待でき、独自ドメインの共有リンクが使え、動画を見られる人も選べます。Macライセンスは7台分です。Business（199ドルの一回払い）は組織を無制限に作れ、ロゴ、独自ドメイン、メンバー、ライブラリを組織ごとに分けられます。Macライセンスは30台分です。どのプランにも今後のアップデートがすべて含まれます。あとから変えるときに払うのは差額だけで、IndividualからTeamは40ドル、TeamからBusinessは120ドル、IndividualからBusinessは160ドルです。",
+      a: `Individual（${INDIVIDUAL_PRICE}ドルの一回払い）は1人用で、Macライセンスが${MACS.individual}台分付きます。Team（${TEAM_PRICE}ドルの一回払い）は共有ライブラリにチームメンバーを無制限に招待でき、独自ドメインの共有リンクが使え、動画を見られる人も選べます。Macライセンスは${MACS.team}台分です。Business（${BUSINESS_PRICE}ドルの一回払い）は組織を無制限に作れ、ロゴ、独自ドメイン、メンバー、ライブラリを組織ごとに分けられます。Macライセンスは${MACS.business}台分です。どのプランにも今後のアップデートがすべて含まれます。あとから変えるときに払うのは差額だけで、IndividualからTeamは${UPGRADE_PRICE}ドル、TeamからBusinessは${BUSINESS_FROM_TEAM_PRICE}ドル、IndividualからBusinessは${BUSINESS_FROM_INDIVIDUAL_PRICE}ドルです。`,
     },
     {
       q: "サブスクリプションですか？",

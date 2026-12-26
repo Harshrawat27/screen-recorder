@@ -1,4 +1,5 @@
 import type { LegalDoc } from "@/lib/i18n/legal-types";
+import { BUSINESS_FROM_INDIVIDUAL_PRICE, BUSINESS_FROM_TEAM_PRICE, BUSINESS_PRICE, INDIVIDUAL_PRICE, TEAM_PRICE, UPGRADE_PRICE } from "@/lib/pricing";
 
 export const privacyJa: LegalDoc = {
   title: "プライバシーポリシー",
@@ -95,7 +96,7 @@ export const privacyJa: LegalDoc = {
 export const termsJa: LegalDoc = {
   title: "利用規約",
   description: "Showthroughの利用規約：ライセンス、支払い、7日間の返金、あなたのCloudflareアカウント、あなたのコンテンツについて。",
-  updated: "2026年12月20日",
+  updated: "2026年12月26日",
   intro: [
     "この規約は、Showthroughのウェブサイト、ダッシュボード、共有ページ、Chrome拡張機能に適用されます。Showthroughを利用することで、この規約に同意したものとみなされます。あえて短くまとめています。",
   ],
@@ -104,7 +105,7 @@ export const termsJa: LegalDoc = {
       h: "ライセンス",
       p: [
         "Showthroughはサブスクリプションではなく、一回払いの買い切りです。お支払いにより、製品が存在する限り、あなたのチームにShowthroughを利用するライセンスが付与されます。",
-        "これまでのすべての購入には、今後のアップデートがすべて含まれます：以前の29ドル・39ドルのプラン、Individual（39ドル）、Team（79ドル）、IndividualからTeamへのアップグレード（40ドル）。Individualは一人用です。Teamと以前のプランではチームメンバーを追加できます。今後の購入でこれが変わる場合は、その時点で料金ページに記載します。購入済みのものは引き続き使用できます。",
+        `これまでのすべての購入には、今後のアップデートがすべて含まれます：以前の29ドル・39ドルのプラン、Individual（${INDIVIDUAL_PRICE}ドル）、Team（${TEAM_PRICE}ドル）、Business（${BUSINESS_PRICE}ドル）、およびアップグレード。アップグレードで払うのは差額だけです：IndividualからTeamは${UPGRADE_PRICE}ドル、Teamまたは以前のプランからBusinessは${BUSINESS_FROM_TEAM_PRICE}ドル、IndividualからBusinessは${BUSINESS_FROM_INDIVIDUAL_PRICE}ドル。AppSumoで購入された方は、Businessについてご連絡ください。Individualは一人用です。Teamと以前のプランではチームメンバーを追加できます。Businessは、追加したすべての組織にも適用されます。今後の購入でこれが変わる場合は、その時点で料金ページに記載します。購入済みのものは引き続き使用できます。`,
         "Showthroughには、3Dモデル、画像、サウンドなど、Showthrough内で使用するために第三者から私たちにライセンスされた素材が含まれています。これらはShowthroughで作成した動画や画像の中で使用できますが、Showthroughの外で単体として取り出したり、コピー、共有、再利用したりすることはできません。",
       ],
     },
@@ -125,7 +126,7 @@ export const termsJa: LegalDoc = {
     {
       h: "あなたのコンテンツ",
       p: [
-        "録画はあなたのものです。違法なもの、共有する権利のないもの、または法律で同意が必要な場合に録画に同意していない人を、Showthroughで録画・共有しないでください。共有リンクを持っている人は誰でも動画を視聴できるため、リンクの共有には注意してください。",
+        "録画はあなたのものです。違法なもの、共有する権利のないもの、または法律で同意が必要な場合に録画に同意していない人を、Showthroughで録画・共有しないでください。見られる人を選ばないかぎり、共有リンクを持っている人は誰でも動画を視聴できるため、リンクの共有には注意してください。",
       ],
     },
     { h: "不正利用", p: ["この規約に違反したり、Showthroughを使って他人に害を与えたりするアカウントは、停止または削除することがあります。"] },

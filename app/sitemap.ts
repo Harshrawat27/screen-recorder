@@ -26,7 +26,7 @@ const pages: { path: string; updated: string }[] = [
   { path: "/alternatives", updated: "2026-11-22" },
   { path: "/blog", updated: "2026-11-30" },
   { path: "/privacy", updated: "2026-11-29" },
-  { path: "/terms", updated: "2026-11-28" },
+  { path: "/terms", updated: "2026-12-26" },
 ];
 
 // hreflang alternates for a blog post, only when it exists in more than one language.
@@ -45,7 +45,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       ...(translated.includes(page.path) ? { alternates: { languages: languages(page.path) } } : {}),
     })),
     ...otherLocales.flatMap((locale) =>
-      translated.map((path) => ({ url: abs(localePath(locale, path)), lastModified: ["/", "/pricing"].includes(path) ? "2026-12-26" : "2026-11-28", alternates: { languages: languages(path) } })),
+      translated.map((path) => ({ url: abs(localePath(locale, path)), lastModified: ["/", "/pricing", "/terms"].includes(path) ? "2026-12-26" : "2026-11-28", alternates: { languages: languages(path) } })),
     ),
     ...alternatives.map((alt) => ({ url: `${site.url}/alternatives/${alt.slug}`, lastModified: alt.updated })),
     ...guidePages.map((page) => ({ url: `${site.url}${guidePath(page.slug)}`, lastModified: "2026-11-21" })),

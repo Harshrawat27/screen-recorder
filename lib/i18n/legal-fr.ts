@@ -1,4 +1,5 @@
 import type { LegalDoc } from "@/lib/i18n/legal-types";
+import { BUSINESS_FROM_INDIVIDUAL_PRICE, BUSINESS_FROM_TEAM_PRICE, BUSINESS_PRICE, INDIVIDUAL_PRICE, TEAM_PRICE, UPGRADE_PRICE } from "@/lib/pricing";
 
 export const privacyFr: LegalDoc = {
   title: "Politique de confidentialité",
@@ -95,7 +96,7 @@ export const privacyFr: LegalDoc = {
 export const termsFr: LegalDoc = {
   title: "Conditions d’utilisation",
   description: "Les conditions de Showthrough : licence, paiements, remboursement sous 7 jours, votre compte Cloudflare et vos contenus.",
-  updated: "20 décembre 2026",
+  updated: "26 décembre 2026",
   intro: [
     "Ces conditions couvrent Showthrough : le site web, le tableau de bord, les pages de partage et l’extension Chrome. En utilisant Showthrough, vous les acceptez. Elles sont courtes exprès.",
   ],
@@ -104,7 +105,7 @@ export const termsFr: LegalDoc = {
       h: "Votre licence",
       p: [
         "Showthrough est un achat unique, pas un abonnement. Votre paiement donne à votre équipe une licence d’utilisation de Showthrough tant que le produit existe.",
-        "Chaque achat effectué jusqu’ici inclut toutes les mises à jour futures : les anciennes formules à 29 $ et 39 $, Individual (39 $), Team (79 $) et le passage d’Individual à Team (40 $). Individual est pour une personne ; Team et les anciennes formules permettent d’ajouter des membres d’équipe. Si cela change pour les achats futurs, la page des tarifs l’indiquera à ce moment-là ; ce que vous avez acheté continue de fonctionner.",
+        `Chaque achat effectué jusqu’ici inclut toutes les mises à jour futures : les anciennes formules à 29 $ et 39 $, Individual (${INDIVIDUAL_PRICE} $), Team (${TEAM_PRICE} $), Business (${BUSINESS_PRICE} $) et les changements de formule. Pour changer de formule, vous ne payez que la différence : ${UPGRADE_PRICE} $ d’Individual à Team, ${BUSINESS_FROM_TEAM_PRICE} $ de Team ou d’une ancienne formule à Business, et ${BUSINESS_FROM_INDIVIDUAL_PRICE} $ d’Individual à Business. Si vous avez acheté sur AppSumo, écrivez-nous pour Business. Individual est pour une personne ; Team et les anciennes formules permettent d’ajouter des membres d’équipe ; Business couvre aussi chaque organisation que vous ajoutez. Si cela change pour les achats futurs, la page des tarifs l’indiquera à ce moment-là ; ce que vous avez acheté continue de fonctionner.`,
         "Showthrough contient des éléments créés par d’autres, comme des modèles 3D, des images et des sons, qui nous sont concédés sous licence pour être utilisés dans Showthrough. Vous pouvez les utiliser dans les vidéos et les images que vous créez avec Showthrough, mais vous ne pouvez pas les extraire, les copier, les partager ou les réutiliser séparément, en dehors de Showthrough.",
       ],
     },
@@ -125,7 +126,7 @@ export const termsFr: LegalDoc = {
     {
       h: "Vos contenus",
       p: [
-        "Vos enregistrements vous appartiennent. N’utilisez pas Showthrough pour enregistrer ou partager quoi que ce soit d’illégal, quelque chose que vous n’avez pas le droit de partager, ou une personne qui n’a pas accepté d’être enregistrée lorsque la loi exige son consentement. Toute personne disposant d’un lien peut regarder la vidéo : partagez vos liens avec soin.",
+        "Vos enregistrements vous appartiennent. N’utilisez pas Showthrough pour enregistrer ou partager quoi que ce soit d’illégal, quelque chose que vous n’avez pas le droit de partager, ou une personne qui n’a pas accepté d’être enregistrée lorsque la loi exige son consentement. Sauf si vous choisissez qui peut regarder, toute personne disposant d’un lien peut regarder la vidéo : partagez vos liens avec soin.",
       ],
     },
     { h: "Usage abusif", p: ["Nous pouvons suspendre ou fermer un compte qui enfreint ces conditions ou utilise Showthrough pour nuire à autrui."] },

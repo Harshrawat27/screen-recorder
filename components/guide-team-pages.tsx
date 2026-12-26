@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { Do, Lead, Note, Shot, guideLink } from "@/components/guide";
 import { guidePath, teamGuidePages } from "@/lib/guide";
+import { BUSINESS_FROM_INDIVIDUAL_PRICE, BUSINESS_FROM_TEAM_PRICE } from "@/lib/pricing";
 import { site } from "@/lib/site";
+import { PASSWORD_MIN } from "@/lib/watch";
 
 // What each page of the team guide (/guide/team) says. Same rules as the setup guide: one
 // screen per page, a few short actions. Screenshots live in public/guide/team.
@@ -59,8 +61,7 @@ export const teamGuideContent: Record<string, React.ReactNode> = {
   "update-showthrough": (
     <>
       <Lead>
-        Teams, organizations and Who can watch need the latest version of your video backend. If you set up Showthrough recently, you already
-        have it.
+        Teams and Who can watch need the latest version of your video backend. If you set up Showthrough recently, you already have it.
       </Lead>
       <Do>
         <li>
@@ -100,7 +101,7 @@ export const teamGuideContent: Record<string, React.ReactNode> = {
           .
         </li>
         <li>
-          Click <b>Invite</b>, type your teammate&rsquo;s email and click <b>Create invite</b>.
+          Click <b>Invite someone</b>, type your teammate&rsquo;s email and click <b>Create invite</b>.
         </li>
       </Do>
       <Shot
@@ -111,8 +112,8 @@ export const teamGuideContent: Record<string, React.ReactNode> = {
       />
       <Do start={3}>
         <li>
-          The invite appears under <b>Waiting to join</b>. Click <b>Copy link</b> and send it to them on email, Slack or
-          WhatsApp.
+          Click <b>Copy</b> and send them the link on email, Slack or WhatsApp. You can copy it again later: the invite stays in the list
+          until they join.
         </li>
       </Do>
       <Shot
@@ -122,7 +123,7 @@ export const teamGuideContent: Record<string, React.ReactNode> = {
         marks={[{ circle: [68.4, 43.6, 10.4, 12] }, { cursor: [75.9, 51] }]}
       />
       <Note title="Good to know">
-        <p>The link only works for the Google account with that email. Forwarding it to someone else won&rsquo;t let them in.</p>
+        <p>The link only works for that email. Forwarding it to someone else won&rsquo;t let them in.</p>
         <p>No per-seat pricing: invite as many people as you need.</p>
         <p>Sent it to the wrong address? Click Cancel and create a new one.</p>
       </Note>
@@ -178,17 +179,32 @@ export const teamGuideContent: Record<string, React.ReactNode> = {
         <li>
           Type its name. You can add a logo now or later. Click <b>Next</b>.
         </li>
-        <li>Choose where its videos live.</li>
         <li>
-          Click <b>Continue to Cloudflare</b>.
+          Choose where its videos live, then click <b>Continue to Cloudflare</b>.
+        </li>
+        <li>
+          On Cloudflare, click <b>Authorize</b>. After about 30 seconds, you&rsquo;re in the new organization.
         </li>
       </Do>
       <Note title="Where should its videos live?">
         <p>
-          <b className="text-text">The same Cloudflare</b> as the organization you&rsquo;re in: separate storage, one bill.
+          <b className="text-text">The same Cloudflare:</b> separate storage, one bill. They share Cloudflare&rsquo;s free 10 GB.
         </p>
         <p>
           <b className="text-text">Another Cloudflare account:</b> its own storage and its own bill.
+        </p>
+      </Note>
+      <Note title="Not on Business yet?">
+        <p>
+          <b>New organization</b> shows you the upgrade first. You pay only the difference, once: ${BUSINESS_FROM_TEAM_PRICE} from Team or an
+          earlier plan, or ${BUSINESS_FROM_INDIVIDUAL_PRICE} from Individual.
+        </p>
+        <p>
+          Bought on AppSumo? Write to us at{" "}
+          <a href={`mailto:${site.contactEmail}`} className={guideLink}>
+            {site.contactEmail}
+          </a>
+          .
         </p>
       </Note>
       <h2 className="mt-10 text-2xl">Switch</h2>
@@ -196,6 +212,15 @@ export const teamGuideContent: Record<string, React.ReactNode> = {
         <li>Click the organization&rsquo;s name at the top of the sidebar.</li>
         <li>Pick another one. You see its library, people and settings.</li>
       </Do>
+      <Note title="Recording into it">
+        <p>
+          The first time, click <b>Connect extension</b> in its library. After that, pick it in the extension, under{" "}
+          <Link href={team("record-for-your-team")} className={guideLink}>
+            Save to
+          </Link>
+          .
+        </p>
+      </Note>
       <h2 className="mt-10 text-2xl">Change the logo</h2>
       <Do>
         <li>Switch to the organization you want to change.</li>
@@ -203,14 +228,16 @@ export const teamGuideContent: Record<string, React.ReactNode> = {
           Click its name at the top of the sidebar, then <b>Organization settings</b>.
         </li>
         <li>
-          Next to Logo, click <b>Add a logo</b> and choose a file.
+          Next to Logo, click <b>Add a logo</b> or <b>Change</b>, and choose a PNG, JPG or WebP.
         </li>
       </Do>
       <Note title="Good to know">
         <p>Without a logo, we show the first letter of the name.</p>
         <p>You can change the name in the same place. People see it on invites and in emails.</p>
-        <p>One payment covers every organization, and one key covers all your Mac licenses.</p>
-        <p>On Individual or Team? You pay only the difference to move to Business.</p>
+        <p>
+          Each organization has its own people and its own domain. Set them in its settings, under <b>Members</b> and <b>Share pages</b>.
+        </p>
+        <p>One payment covers every organization.</p>
       </Note>
     </>
   ),
@@ -305,7 +332,8 @@ export const teamGuideContent: Record<string, React.ReactNode> = {
       <Lead>Every video starts with a link that anyone can open. You can change that for any video. It comes with the Team and Business plans.</Lead>
       <Do>
         <li>
-          Open the video and click the button at the top left. It opens <b>Who can watch</b>.
+          Open the video and click the button at the top left, next to the arrow. Or in your library, click <b>⋯</b> on the video, then{" "}
+          <b>Who can watch</b>.
         </li>
         <li>Pick one of the three choices below.</li>
         <li>
@@ -315,27 +343,32 @@ export const teamGuideContent: Record<string, React.ReactNode> = {
       <Note title="Anyone with the link">
         <p>No account needed.</p>
         <p>
-          Want a password? Turn on <b>Password</b> and type one. Send it to the people who should watch. To replace it later, click{" "}
-          <b>Change</b>.
+          Want a password? Turn on <b>Password</b> and type one, at least {PASSWORD_MIN} characters. Send it to the people who should watch. To
+          replace it later, click <b>Change</b>.
         </p>
       </Note>
       <Note title="My team">
-        <p>Only people on your team can watch. They sign in first.</p>
+        <p>Everyone in the organization the video is in. They sign in first.</p>
       </Note>
       <Note title="Only people I add">
         <p>
           Type an email and click <b>Add</b>. Each person signs in with that email to watch.
         </p>
         <p>
-          To let in a whole company, type <b>@</b> and its domain, like <b>@acme.com</b>.
+          To let in a whole company, type <b>@</b> and its domain, like <b>@acme.com</b>. This doesn&rsquo;t work for addresses anyone can get,
+          like @gmail.com.
         </p>
         <p>
-          To remove someone, click the <b>×</b> next to them. You can always watch your own video.
+          To remove someone, click the <b>×</b> next to them.
         </p>
       </Note>
       <Note title="Good to know">
+        <p>The admin and whoever recorded the video can always watch it, and only they can change this.</p>
         <p>In your library, a tag on the video shows your choice: Password, My team or People I added.</p>
-        <p>Paste the link to a locked video in a chat and it shows only “Private video”, with no picture.</p>
+        <p>Paste the link to a locked video in a chat and it shows “Private video” and a lock, not the title or a picture of the video.</p>
+        <p>
+          If it says <b>Update first</b>, click <b>Update</b>. It takes about 10 seconds, and your videos and links stay as they are.
+        </p>
         <p>Someone can&rsquo;t get in? Check that you added the email they sign in with.</p>
       </Note>
     </>

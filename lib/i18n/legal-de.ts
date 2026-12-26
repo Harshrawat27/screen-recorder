@@ -1,4 +1,5 @@
 import type { LegalDoc } from "@/lib/i18n/legal-types";
+import { BUSINESS_FROM_INDIVIDUAL_PRICE, BUSINESS_FROM_TEAM_PRICE, BUSINESS_PRICE, INDIVIDUAL_PRICE, TEAM_PRICE, UPGRADE_PRICE } from "@/lib/pricing";
 
 export const privacyDe: LegalDoc = {
   title: "Datenschutz",
@@ -95,7 +96,7 @@ export const privacyDe: LegalDoc = {
 export const termsDe: LegalDoc = {
   title: "Nutzungsbedingungen",
   description: "Die Bedingungen für Showthrough: Lizenz, Zahlungen, 7-Tage-Rückerstattung, dein Cloudflare-Konto und deine Inhalte.",
-  updated: "20. Dezember 2026",
+  updated: "26. Dezember 2026",
   intro: [
     "Diese Bedingungen gelten für Showthrough: die Website, das Dashboard, die Teilen-Seiten und die Chrome-Erweiterung. Mit der Nutzung von Showthrough stimmst du ihnen zu. Sie sind mit Absicht kurz.",
   ],
@@ -104,7 +105,7 @@ export const termsDe: LegalDoc = {
       h: "Deine Lizenz",
       p: [
         "Showthrough ist ein einmaliger Kauf, kein Abo. Deine Zahlung gibt deinem Team eine Lizenz, Showthrough zu nutzen, solange es das Produkt gibt.",
-        "Jeder bisherige Kauf enthält alle künftigen Updates: die früheren Pläne zu 29 $ und 39 $, Individual (39 $), Team (79 $) und das Upgrade von Individual auf Team (40 $). Individual ist für eine Person; mit Team und den früheren Plänen kannst du Teammitglieder hinzufügen. Ändert sich das für künftige Käufe, steht es zu diesem Zeitpunkt auf der Preisseite; was du gekauft hast, funktioniert weiter.",
+        `Jeder bisherige Kauf enthält alle künftigen Updates: die früheren Pläne zu 29 $ und 39 $, Individual (${INDIVIDUAL_PRICE} $), Team (${TEAM_PRICE} $), Business (${BUSINESS_PRICE} $) und die Upgrades. Ein Upgrade kostet nur die Differenz: ${UPGRADE_PRICE} $ von Individual zu Team, ${BUSINESS_FROM_TEAM_PRICE} $ von Team oder einem früheren Plan zu Business und ${BUSINESS_FROM_INDIVIDUAL_PRICE} $ von Individual zu Business. Hast du über AppSumo gekauft, schreib uns für Business. Individual ist für eine Person; mit Team und den früheren Plänen kannst du Teammitglieder hinzufügen; Business gilt auch für jede Organisation, die du hinzufügst. Ändert sich das für künftige Käufe, steht es zu diesem Zeitpunkt auf der Preisseite; was du gekauft hast, funktioniert weiter.`,
         "Showthrough enthält Material von anderen, etwa 3D-Modelle, Bilder und Töne, das uns für die Nutzung in Showthrough lizenziert wurde. Du darfst es in den Videos und Bildern verwenden, die du mit Showthrough erstellst, aber du darfst nichts davon für sich allein außerhalb von Showthrough herauslösen, kopieren, weitergeben oder wiederverwenden.",
       ],
     },
@@ -125,7 +126,7 @@ export const termsDe: LegalDoc = {
     {
       h: "Deine Inhalte",
       p: [
-        "Deine Aufnahmen gehören dir. Nutze Showthrough nicht, um etwas Illegales aufzunehmen oder zu teilen, etwas, das du nicht teilen darfst, oder Personen, die einer Aufnahme nicht zugestimmt haben, wo das Gesetz ihre Zustimmung verlangt. Jeder mit einem Link kann das Video ansehen, teile Links also mit Bedacht.",
+        "Deine Aufnahmen gehören dir. Nutze Showthrough nicht, um etwas Illegales aufzunehmen oder zu teilen, etwas, das du nicht teilen darfst, oder Personen, die einer Aufnahme nicht zugestimmt haben, wo das Gesetz ihre Zustimmung verlangt. Solange du nicht bestimmst, wer zuschauen kann, kann jeder mit einem Link das Video ansehen. Teile Links also mit Bedacht.",
       ],
     },
     { h: "Missbrauch", p: ["Wir können ein Konto sperren oder schließen, das gegen diese Bedingungen verstößt oder Showthrough nutzt, um anderen zu schaden."] },

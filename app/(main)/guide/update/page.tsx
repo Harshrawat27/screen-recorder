@@ -5,7 +5,7 @@ import { SiteFooter } from "@/components/home-sections";
 import { SiteNav } from "@/components/site-nav";
 import { buttonClass } from "@/components/ui";
 
-// One page, linked from "How it works" in the dashboard's "New version available" box. Explains
+// One page, linked from "How it works" in the dashboard's "Update ready" box. Explains
 // why Cloudflare asks again (we don't keep access) and the four short steps of an update.
 
 export const metadata: Metadata = {
@@ -59,8 +59,8 @@ export default function UpdateGuidePage() {
         <Step n={1} title="Press Update">
           <Do>
             <li>
-              Open your <Link href="/dashboard" className="underline underline-offset-2">dashboard</Link>. When there&rsquo;s a new version, a{" "}
-              <b>New version available</b> box at the bottom of the sidebar lists what&rsquo;s new.
+              Open your <Link href="/dashboard" className="underline underline-offset-2">dashboard</Link>. When there&rsquo;s a new version, an{" "}
+              <b>Update ready</b> box at the bottom of the sidebar lists what&rsquo;s new.
             </li>
             <li>
               Press <b>Update to version …</b>
@@ -104,8 +104,8 @@ export default function UpdateGuidePage() {
 
         <Note title="Good to know">
           <p>
-            <b className="text-text">On a team?</b> Only the admin (whoever connected Cloudflare) updates. Members see &ldquo;Ask your admin to
-            update&rdquo; and don&rsquo;t need to do anything.
+            <b className="text-text">On a team?</b> Only the admin (whoever connected Cloudflare) updates. Members see &ldquo;A new version
+            is out&rdquo; and only need to ask the admin.
           </p>
           <p>
             <b className="text-text">No time right now?</b> Your current version keeps working. Update whenever suits you.

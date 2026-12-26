@@ -5,7 +5,7 @@ import { CheckIcon, LogoMark, buttonClass } from "@/components/ui";
 import { type Locale, fill } from "@/lib/i18n";
 import { homeCopy } from "@/lib/i18n/home";
 import { money, pricingPageCopy } from "@/lib/i18n/pricing-page";
-import { BUSINESS_PRICE, INDIVIDUAL_PRICE, MACS, TEAM_PRICE, UPGRADE_PRICE } from "@/lib/pricing";
+import { BUSINESS_FROM_INDIVIDUAL_PRICE, BUSINESS_FROM_TEAM_PRICE, BUSINESS_PRICE, INDIVIDUAL_PRICE, MACS, TEAM_PRICE, UPGRADE_PRICE } from "@/lib/pricing";
 import { site } from "@/lib/site";
 
 // The full pricing page (/pricing and /de, /fr, /ja): the plans, every difference between them,
@@ -19,8 +19,8 @@ function values(locale: Locale) {
     team: money(locale, TEAM_PRICE),
     business: money(locale, BUSINESS_PRICE),
     upgrade: money(locale, UPGRADE_PRICE),
-    toBusiness: money(locale, BUSINESS_PRICE - TEAM_PRICE),
-    indBusiness: money(locale, BUSINESS_PRICE - INDIVIDUAL_PRICE),
+    toBusiness: money(locale, BUSINESS_FROM_TEAM_PRICE),
+    indBusiness: money(locale, BUSINESS_FROM_INDIVIDUAL_PRICE),
     indMacs: MACS.individual,
     teamMacs: MACS.team,
     businessMacs: MACS.business,

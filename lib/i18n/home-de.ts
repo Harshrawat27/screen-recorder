@@ -1,4 +1,5 @@
 import type { HomeCopy } from "@/lib/i18n/home-types";
+import { BUSINESS_FROM_INDIVIDUAL_PRICE, BUSINESS_FROM_TEAM_PRICE, BUSINESS_PRICE, INDIVIDUAL_PRICE, MACS, TEAM_PRICE, UPGRADE_PRICE } from "@/lib/pricing";
 
 export const de: HomeCopy = {
   meta: {
@@ -193,7 +194,7 @@ export const de: HomeCopy = {
     },
     {
       q: "Individual, Team oder Business?",
-      a: "Individual (einmalig 39 $) ist für eine Person, mit 3 Mac-Lizenzen. Team (einmalig 79 $) fügt unbegrenzt viele Teammitglieder in einer gemeinsamen Bibliothek und Teilen-Links auf deiner eigenen Domain hinzu, und du bestimmst, wer zuschauen kann. Dazu gehören 7 Mac-Lizenzen. Business (einmalig 199 $) fügt unbegrenzt viele Organisationen hinzu, jede mit eigenem Logo, eigener Domain, eigenen Mitgliedern und eigener Bibliothek. Dazu gehören 30 Mac-Lizenzen. Alle drei enthalten alle künftigen Updates. Wechselst du später, zahlst du nur die Differenz: 40 $ von Individual zu Team, 120 $ von Team zu Business oder 160 $ von Individual zu Business.",
+      a: `Individual (einmalig ${INDIVIDUAL_PRICE} $) ist für eine Person, mit ${MACS.individual} Mac-Lizenzen. Team (einmalig ${TEAM_PRICE} $) fügt unbegrenzt viele Teammitglieder in einer gemeinsamen Bibliothek und Teilen-Links auf deiner eigenen Domain hinzu, und du bestimmst, wer zuschauen kann. Dazu gehören ${MACS.team} Mac-Lizenzen. Business (einmalig ${BUSINESS_PRICE} $) fügt unbegrenzt viele Organisationen hinzu, jede mit eigenem Logo, eigener Domain, eigenen Mitgliedern und eigener Bibliothek. Dazu gehören ${MACS.business} Mac-Lizenzen. Alle drei enthalten alle künftigen Updates. Wechselst du später, zahlst du nur die Differenz: ${UPGRADE_PRICE} $ von Individual zu Team, ${BUSINESS_FROM_TEAM_PRICE} $ von Team zu Business oder ${BUSINESS_FROM_INDIVIDUAL_PRICE} $ von Individual zu Business.`,
     },
     {
       q: "Ist es ein Abo?",
