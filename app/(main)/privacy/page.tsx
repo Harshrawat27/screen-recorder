@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function Privacy() {
   return (
-    <LegalPage title="Privacy" updated="29 November 2026" path="/privacy">
+    <LegalPage title="Privacy" updated="26 December 2026" path="/privacy">
       <p>
         {site.name} is a screen recorder (a website and a Chrome extension) built so that your recordings live in your
         own Cloudflare account, not ours. This page explains what we keep, what passes through our services, and what
@@ -22,8 +22,9 @@ export default function Privacy() {
       <h2>What we store about you</h2>
       <ul>
         <li>
-          <strong>Your account:</strong> your name, email address and profile photo from Google, so you can sign in. Our
-          sign-in system also keeps the sign-in details Google gives it, used only to sign you in.
+          <strong>Your account:</strong> your name, email address and profile photo, so you can sign in. They come from
+          Google, or from you if you sign in with an email code. Our sign-in system also keeps the sign-in details Google
+          gives it, used only to sign you in.
         </li>
         <li>
           <strong>A sign-in cookie</strong> that keeps you signed in on our website.
@@ -37,6 +38,10 @@ export default function Privacy() {
           bucket and the address of the small video app (a Cloudflare Worker) set up in your account, and the upload key
           for that app. The upload key lets the extension upload recordings and lets your dashboard list them. It works
           only with that video app and its storage, not with the rest of your Cloudflare account.
+        </li>
+        <li>
+          <strong>Your organizations:</strong> their names and logos, who is in them, the email addresses you invite, and
+          your own domain for share links if you add one.
         </li>
         <li>When you connected the Chrome extension to your account.</li>
       </ul>
@@ -66,7 +71,31 @@ export default function Privacy() {
           Comments, reactions and view counts are stored in the video owner&rsquo;s Cloudflare account (in a database
           created during setup), not on our servers.
         </li>
-        <li>Anyone with a share link can watch that video. Only share links with people you want to see it.</li>
+        <li>
+          Unless you choose who can watch, anyone with a share link can watch that video. Only share links with people you
+          want to see it.
+        </li>
+      </ul>
+
+      <h2>Who can watch</h2>
+      <ul>
+        <li>
+          With Team and Business, you can set a password, or let in only your team or only people you add. Your choice, the
+          emails and companies you add, and the password are stored in your Cloudflare account, not on our servers. The
+          password is stored scrambled (as a hash), so nobody can read it there.
+        </li>
+        <li>
+          When someone opens a video that&rsquo;s only for a team or for certain people, our server checks the account they
+          signed in with. We don&rsquo;t keep a record of these checks.
+        </li>
+        <li>
+          Our server checks the password you type and doesn&rsquo;t keep it. If it&rsquo;s right, we set a cookie for 24
+          hours, so you don&rsquo;t have to type it again.
+        </li>
+        <li>
+          To stop people guessing passwords, wrong tries are counted in the video owner&rsquo;s Cloudflare, with a code made
+          from the visitor&rsquo;s IP address. The address itself isn&rsquo;t saved.
+        </li>
       </ul>
 
       <h2>Comments, reactions and views</h2>
@@ -82,12 +111,16 @@ export default function Privacy() {
         </li>
         <li>You can delete your own comments, and the video owner can delete any comment on their videos.</li>
         <li>
-          If you have a {site.name} workspace, the last 25 videos you watched and the videos you save to Watch later
-          are kept in your own Cloudflare database, so you can find them again. We don&rsquo;t keep them.
+          If you have a {site.name} organization or are in one, the last 25 videos you watched and the videos you save to
+          Watch later are kept in that organization&rsquo;s Cloudflare, so you can find them again. We don&rsquo;t keep them.
         </li>
         <li>
           To count views, we set a cookie for 30 minutes after someone plays a video, so the same browser isn&rsquo;t
-          counted twice. View counts are just numbers; we don&rsquo;t record who watched.
+          counted twice. View counts are just numbers.
+        </li>
+        <li>
+          If you&rsquo;re signed in and watch a video from your own team, whoever recorded it can see that you watched. This
+          is kept in the team&rsquo;s Cloudflare. For everyone else, we don&rsquo;t record who watched.
         </li>
       </ul>
 
@@ -145,14 +178,16 @@ export default function Privacy() {
           settings at the bottom of any page, then Decline, and the PostHog and Google Ads cookies are removed.
         </li>
         <li>
-          People watching a share link don&rsquo;t need an account. Like any website, our hosting providers (Vercel and
-          Cloudflare) process basic request details, such as IP addresses, to deliver the page and the video.
+          People watching a share link don&rsquo;t need an account, unless the video is only for a team or for certain
+          people. Like any website, our hosting providers (Vercel and Cloudflare) process basic request details, such as IP
+          addresses, to deliver the page and the video.
         </li>
       </ul>
 
       <h2>Services we use</h2>
       <ul>
         <li>Google, to sign you in, and Google Ads, to measure our ads, as described above.</li>
+        <li>Brevo, to send sign-in codes and team invites by email. It receives the email address and the message.</li>
         <li>Dodo Payments, to process payments. It receives your name and email for checkout and receipts.</li>
         <li>Vercel, to host our website and database.</li>
         <li>PostHog, for website analytics, as described above.</li>

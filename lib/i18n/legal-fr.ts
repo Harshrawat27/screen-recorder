@@ -5,7 +5,7 @@ export const privacyFr: LegalDoc = {
   title: "Politique de confidentialité",
   description:
     "Ce que Showthrough conserve, ce qu’il ne voit jamais, et comment fonctionnent l’analyse et les cookies. Vos vidéos restent dans votre propre compte Cloudflare, pas sur nos serveurs.",
-  updated: "29 novembre 2026",
+  updated: "26 décembre 2026",
   intro: [
     "Showthrough est un enregistreur d’écran (un site web et une extension Chrome) conçu pour que vos enregistrements restent dans votre propre compte Cloudflare, pas dans le nôtre. Cette page explique ce que nous conservons, ce qui transite par nos services et ce que l’extension fait sur votre ordinateur.",
   ],
@@ -13,10 +13,11 @@ export const privacyFr: LegalDoc = {
     {
       h: "Ce que nous conservons sur vous",
       ul: [
-        "**Votre compte :** votre nom, votre adresse e-mail et votre photo de profil Google, pour vous connecter. Notre système de connexion conserve aussi les informations de connexion fournies par Google, utilisées uniquement pour vous connecter.",
+        "**Votre compte :** votre nom, votre adresse e-mail et votre photo de profil, pour vous connecter. Ils viennent de Google, ou de vous si vous vous connectez avec un code reçu par e-mail. Notre système de connexion conserve aussi les informations de connexion fournies par Google, utilisées uniquement pour vous connecter.",
         "**Un cookie de connexion** qui vous garde connecté sur notre site.",
         "**Votre achat :** votre offre, le montant et la devise payés, la date et l’identifiant de paiement de notre prestataire. Nous ne voyons et ne conservons jamais vos informations de carte.",
         "**Votre connexion Cloudflare :** l’identifiant et le nom de votre compte Cloudflare, le nom du bucket de stockage et l’adresse de la petite app vidéo (un Cloudflare Worker) installée dans votre compte, ainsi que la clé d’envoi de cette app. Cette clé permet à l’extension d’envoyer les enregistrements et à votre tableau de bord de les lister. Elle ne fonctionne qu’avec cette app vidéo et son stockage, pas avec le reste de votre compte Cloudflare.",
+        "**Vos organisations :** leurs noms et logos, qui en fait partie, les adresses e-mail que vous invitez et votre propre domaine pour les liens de partage si vous en ajoutez un.",
         "La date à laquelle vous avez connecté l’extension Chrome à votre compte.",
       ],
     },
@@ -34,7 +35,16 @@ export const privacyFr: LegalDoc = {
         "Quand vous ouvrez votre tableau de bord, notre serveur demande à votre app vidéo la liste de vos vidéos (titres, dates et durées) pour vous l’afficher. Nous ne conservons pas cette liste.",
         "Nous ne copions, ne conservons, ne regardons ni n’analysons vos vidéos.",
         "Les commentaires, réactions et nombres de vues sont stockés dans le compte Cloudflare du propriétaire de la vidéo (dans une base de données créée pendant l’installation), pas sur nos serveurs.",
-        "Toute personne disposant d’un lien de partage peut regarder la vidéo. Ne partagez les liens qu’avec les personnes concernées.",
+        "Sauf si vous choisissez qui peut regarder, toute personne disposant d’un lien de partage peut regarder la vidéo. Ne partagez les liens qu’avec les personnes concernées.",
+      ],
+    },
+    {
+      h: "Qui peut regarder",
+      ul: [
+        "Avec Team et Business, vous pouvez définir un mot de passe, ou laisser entrer seulement votre équipe ou seulement les personnes que vous ajoutez. Votre choix, les e-mails et entreprises ajoutés et le mot de passe sont stockés dans votre compte Cloudflare, pas sur nos serveurs. Le mot de passe y est stocké sous forme brouillée (un hash) : personne ne peut l’y lire.",
+        "Quand quelqu’un ouvre une vidéo réservée à une équipe ou à certaines personnes, notre serveur vérifie le compte avec lequel cette personne est connectée. Nous ne gardons pas de trace de ces vérifications.",
+        "Notre serveur vérifie le mot de passe saisi et ne le garde pas. S’il est correct, nous plaçons un cookie pendant 24 heures, pour que vous n’ayez pas à le saisir de nouveau.",
+        "Pour empêcher de deviner les mots de passe, les essais erronés sont comptés dans le Cloudflare du propriétaire de la vidéo, avec un code créé à partir de l’adresse IP du visiteur. L’adresse elle-même n’est pas enregistrée.",
       ],
     },
     {
@@ -43,8 +53,9 @@ export const privacyFr: LegalDoc = {
         "Vous devez vous connecter pour commenter ou réagir. Votre commentaire ou réaction est enregistré dans le Cloudflare du propriétaire de la vidéo avec votre nom, votre photo de profil et un identifiant de compte Showthrough, pour qu’il sache de qui il vient. Toute personne pouvant ouvrir la vidéo voit votre nom, votre photo et vos commentaires.",
         "Notre serveur transmet votre commentaire au Cloudflare du propriétaire et vérifie que vous êtes connecté ; il n’en garde pas de copie.",
         "Vous pouvez supprimer vos propres commentaires, et le propriétaire de la vidéo peut supprimer n’importe quel commentaire sur ses vidéos.",
-        "Si vous avez un espace de travail Showthrough, les 25 dernières vidéos regardées et vos vidéos « À regarder plus tard » sont conservées dans votre propre base de données Cloudflare, pour que vous les retrouviez. Nous ne les conservons pas.",
-        "Pour compter les vues, nous plaçons un cookie pendant 30 minutes après la lecture d’une vidéo, afin que le même navigateur ne soit pas compté deux fois. Les vues ne sont que des nombres ; nous n’enregistrons pas qui a regardé.",
+        "Si vous avez une organisation Showthrough ou faites partie d’une organisation, les 25 dernières vidéos regardées et vos vidéos « À regarder plus tard » sont conservées dans le Cloudflare de cette organisation, pour que vous les retrouviez. Nous ne les conservons pas.",
+        "Pour compter les vues, nous plaçons un cookie pendant 30 minutes après la lecture d’une vidéo, afin que le même navigateur ne soit pas compté deux fois. Les vues ne sont que des nombres.",
+        "Si vous êtes connecté et regardez une vidéo de votre propre équipe, la personne qui l’a enregistrée peut voir que vous l’avez regardée. Cette information est conservée dans le Cloudflare de l’équipe. Pour toutes les autres personnes, nous n’enregistrons pas qui a regardé.",
       ],
     },
     {
@@ -69,13 +80,14 @@ export const privacyFr: LegalDoc = {
         "Quand vous vous connectez, nous relions ces visites à votre compte Showthrough via un identifiant interne, jamais votre e-mail. Nous notons aussi quand vous achetez, connectez Cloudflare et connectez l’extension, pour voir où les gens bloquent.",
         "PostHog et la balise Google Ads ne fonctionnent pas sur les pages de vidéos partagées : les personnes qui regardent vos enregistrements ne sont pas suivies.",
         "Les visiteurs en Europe (UE, EEE, Royaume-Uni et Suisse) sont d’abord consultés, et PostHog et la balise Google Ads ne se chargent que s’ils choisissent « Autoriser ». Les autres peuvent les désactiver à tout moment : choisissez « Paramètres des cookies » en bas de n’importe quelle page, puis « Refuser », et les cookies de PostHog et de Google Ads sont supprimés.",
-        "Les personnes qui regardent un lien de partage n’ont pas besoin de compte. Comme pour tout site, nos hébergeurs (Vercel et Cloudflare) traitent des informations de base sur les requêtes, comme les adresses IP, pour livrer la page et la vidéo.",
+        "Les personnes qui regardent un lien de partage n’ont pas besoin de compte, sauf si la vidéo est réservée à une équipe ou à certaines personnes. Comme pour tout site, nos hébergeurs (Vercel et Cloudflare) traitent des informations de base sur les requêtes, comme les adresses IP, pour livrer la page et la vidéo.",
       ],
     },
     {
       h: "Les services que nous utilisons",
       ul: [
         "Google, pour vous connecter, et Google Ads, pour mesurer nos annonces (voir ci-dessus).",
+        "Brevo, pour envoyer par e-mail les codes de connexion et les invitations d’équipe. Il reçoit l’adresse e-mail et le message.",
         "Dodo Payments, pour les paiements. Il reçoit votre nom et votre e-mail pour le paiement et les reçus.",
         "Vercel, pour héberger notre site et notre base de données.",
         "PostHog, pour l’analyse du site, comme décrit ci-dessus.",

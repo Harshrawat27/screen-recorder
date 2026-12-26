@@ -5,7 +5,7 @@ export const privacyDe: LegalDoc = {
   title: "Datenschutz",
   description:
     "Was Showthrough speichert, was es nie sieht und wie Analyse und Cookies funktionieren. Deine Videos bleiben in deinem eigenen Cloudflare-Konto, nicht auf unseren Servern.",
-  updated: "29. November 2026",
+  updated: "26. Dezember 2026",
   intro: [
     "Showthrough ist ein Bildschirmrekorder (eine Website und eine Chrome-Erweiterung), der so gebaut ist, dass deine Aufnahmen in deinem eigenen Cloudflare-Konto liegen, nicht in unserem. Diese Seite erklärt, was wir speichern, was durch unsere Dienste läuft und was die Erweiterung auf deinem Computer tut.",
   ],
@@ -13,10 +13,11 @@ export const privacyDe: LegalDoc = {
     {
       h: "Was wir über dich speichern",
       ul: [
-        "**Dein Konto:** dein Name, deine E-Mail-Adresse und dein Profilbild von Google, damit du dich anmelden kannst. Unser Anmeldesystem speichert außerdem die Anmeldedaten, die Google ihm gibt, und nutzt sie nur für die Anmeldung.",
+        "**Dein Konto:** dein Name, deine E-Mail-Adresse und dein Profilbild, damit du dich anmelden kannst. Sie kommen von Google oder von dir, wenn du dich mit einem Code per E-Mail anmeldest. Unser Anmeldesystem speichert außerdem die Anmeldedaten, die Google ihm gibt, und nutzt sie nur für die Anmeldung.",
         "**Ein Anmelde-Cookie**, das dich auf unserer Website angemeldet hält.",
         "**Dein Kauf:** dein Plan, der gezahlte Betrag und die Währung, das Datum und die Zahlungs-ID unseres Zahlungsanbieters. Deine Kartendaten sehen oder speichern wir nie.",
         "**Deine Cloudflare-Verbindung:** deine Cloudflare-Konto-ID und der Name, der Name des Speicher-Buckets und die Adresse der kleinen Video-App (ein Cloudflare Worker) in deinem Konto sowie der Upload-Schlüssel für diese App. Mit dem Schlüssel lädt die Erweiterung Aufnahmen hoch und dein Dashboard listet sie auf. Er funktioniert nur mit dieser Video-App und ihrem Speicher, nicht mit dem Rest deines Cloudflare-Kontos.",
+        "**Deine Organisationen:** ihre Namen und Logos, wer dazugehört, die E-Mail-Adressen, die du einlädst, und deine eigene Domain für Links, falls du eine hinzufügst.",
         "Wann du die Chrome-Erweiterung mit deinem Konto verbunden hast.",
       ],
     },
@@ -34,7 +35,16 @@ export const privacyDe: LegalDoc = {
         "Wenn du dein Dashboard öffnest, fragt unser Server deine Video-App nach der Liste deiner Videos (Titel, Datum und Länge), um sie dir anzuzeigen. Diese Liste behalten wir nicht.",
         "Wir kopieren, speichern, sehen oder analysieren deine Videos nicht.",
         "Kommentare, Reaktionen und Aufrufzahlen werden im Cloudflare-Konto der Person gespeichert, der das Video gehört (in einer bei der Einrichtung erstellten Datenbank), nicht auf unseren Servern.",
-        "Jeder mit einem Link kann das Video ansehen. Teile Links nur mit Personen, die es sehen sollen.",
+        "Solange du nicht bestimmst, wer zuschauen kann, kann jeder mit einem Link das Video ansehen. Teile Links nur mit Personen, die es sehen sollen.",
+      ],
+    },
+    {
+      h: "Wer zuschauen kann",
+      ul: [
+        "Mit Team und Business kannst du ein Passwort festlegen oder nur dein Team oder nur Personen zulassen, die du hinzufügst. Deine Auswahl, die hinzugefügten E-Mail-Adressen und Unternehmen und das Passwort werden in deinem Cloudflare-Konto gespeichert, nicht auf unseren Servern. Vom Passwort wird nur ein Hash gespeichert, sodass es dort niemand lesen kann.",
+        "Wenn jemand ein Video öffnet, das nur für ein Team oder für bestimmte Personen ist, prüft unser Server das Konto, mit dem die Person angemeldet ist. Diese Prüfungen speichern wir nicht.",
+        "Unser Server prüft das eingegebene Passwort und behält es nicht. Ist es richtig, setzen wir für 24 Stunden ein Cookie, damit du es nicht noch einmal eingeben musst.",
+        "Damit niemand Passwörter erraten kann, werden falsche Versuche im Cloudflare der Person gezählt, der das Video gehört, mit einem Code, der aus der IP-Adresse gebildet wird. Die Adresse selbst wird nicht gespeichert.",
       ],
     },
     {
@@ -43,8 +53,9 @@ export const privacyDe: LegalDoc = {
         "Zum Kommentieren oder Reagieren musst du dich anmelden. Dein Kommentar oder deine Reaktion wird im Cloudflare der Person gespeichert, der das Video gehört, zusammen mit deinem Namen, Profilbild und einer Showthrough-Konto-ID, damit sie sieht, von wem er stammt. Jeder, der das Video öffnen kann, sieht deinen Namen, dein Foto und deine Kommentare.",
         "Unser Server leitet deinen Kommentar an das Cloudflare der Person weiter, der das Video gehört, und prüft, ob du angemeldet bist; eine Kopie behält er nicht.",
         "Du kannst deine eigenen Kommentare löschen, und die Person, der das Video gehört, kann jeden Kommentar zu ihren Videos löschen.",
-        "Wenn du einen Showthrough-Arbeitsbereich hast, werden die letzten 25 Videos, die du angesehen hast, und deine „Später ansehen“-Videos in deiner eigenen Cloudflare-Datenbank gespeichert, damit du sie wiederfindest. Wir behalten sie nicht.",
-        "Um Aufrufe zu zählen, setzen wir nach dem Abspielen eines Videos für 30 Minuten ein Cookie, damit derselbe Browser nicht doppelt gezählt wird. Aufrufzahlen sind nur Zahlen; wir speichern nicht, wer zugeschaut hat.",
+        "Wenn du eine Showthrough-Organisation hast oder zu einer gehörst, werden die letzten 25 Videos, die du angesehen hast, und deine „Später ansehen“-Videos im Cloudflare dieser Organisation gespeichert, damit du sie wiederfindest. Wir behalten sie nicht.",
+        "Um Aufrufe zu zählen, setzen wir nach dem Abspielen eines Videos für 30 Minuten ein Cookie, damit derselbe Browser nicht doppelt gezählt wird. Aufrufzahlen sind nur Zahlen.",
+        "Wenn du angemeldet bist und ein Video aus deinem eigenen Team ansiehst, kann die Person, die es aufgenommen hat, sehen, dass du zugeschaut hast. Das wird im Cloudflare des Teams gespeichert. Bei allen anderen speichern wir nicht, wer zugeschaut hat.",
       ],
     },
     {
@@ -69,13 +80,14 @@ export const privacyDe: LegalDoc = {
         "Wenn du dich anmeldest, verknüpfen wir diese Besuche über eine interne ID mit deinem Showthrough-Konto, nie über deine E-Mail-Adresse. Wir vermerken außerdem, wann du kaufst, Cloudflare verbindest und die Erweiterung verbindest, damit wir sehen, wo Menschen hängen bleiben.",
         "PostHog und das Google-Ads-Tag laufen nicht auf geteilten Videoseiten, Personen, die deine Aufnahmen ansehen, werden also nicht erfasst.",
         "Besucher in Europa (EU, EWR, Vereinigtes Königreich und Schweiz) werden zuerst gefragt, und PostHog und das Google-Ads-Tag laden nur, wenn sie „Zulassen“ wählen. Alle anderen können beides jederzeit abschalten: Wähle „Cookie-Einstellungen“ unten auf jeder Seite und dann „Ablehnen“, und die Cookies von PostHog und Google Ads werden entfernt.",
-        "Wer einen Link ansieht, braucht kein Konto. Wie bei jeder Website verarbeiten unsere Hosting-Anbieter (Vercel und Cloudflare) grundlegende Anfragedaten wie IP-Adressen, um die Seite und das Video auszuliefern.",
+        "Wer einen Link ansieht, braucht kein Konto, außer das Video ist nur für ein Team oder für bestimmte Personen. Wie bei jeder Website verarbeiten unsere Hosting-Anbieter (Vercel und Cloudflare) grundlegende Anfragedaten wie IP-Adressen, um die Seite und das Video auszuliefern.",
       ],
     },
     {
       h: "Dienste, die wir nutzen",
       ul: [
         "Google, für die Anmeldung, und Google Ads, um unsere Anzeigen zu messen (siehe oben).",
+        "Brevo, um Anmeldecodes und Team-Einladungen per E-Mail zu senden. Es erhält die E-Mail-Adresse und die Nachricht.",
         "Dodo Payments, für Zahlungen. Es erhält deinen Namen und deine E-Mail-Adresse für Bezahlung und Belege.",
         "Vercel, für unsere Website und Datenbank.",
         "PostHog, für die Website-Analyse wie oben beschrieben.",

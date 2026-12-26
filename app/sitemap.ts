@@ -25,7 +25,7 @@ const pages: { path: string; updated: string }[] = [
   { path: "/about", updated: "2026-11-22" },
   { path: "/alternatives", updated: "2026-11-22" },
   { path: "/blog", updated: "2026-11-30" },
-  { path: "/privacy", updated: "2026-11-29" },
+  { path: "/privacy", updated: "2026-12-26" },
   { path: "/terms", updated: "2026-12-26" },
 ];
 
