@@ -63,7 +63,8 @@ export function MobileMenu({
       {open && (
         <div
           id="mobile-menu"
-          className="absolute inset-x-0 top-full mt-2 rounded-[24px] border border-line bg-surface p-2 shadow-[0_16px_40px_-16px_rgb(0_0_0/0.25)]"
+          // The navbar stays put while the page scrolls, so a menu taller than the window scrolls by itself.
+          className="absolute inset-x-0 top-full mt-2 max-h-[calc(100dvh-77px-var(--promo-h,0px))] overflow-y-auto overscroll-contain rounded-[24px] border border-line bg-surface p-2 shadow-[0_16px_40px_-16px_rgb(0_0_0/0.25)]"
         >
           <ul className="flex flex-col text-[16px]">
             {links.map((link) => (

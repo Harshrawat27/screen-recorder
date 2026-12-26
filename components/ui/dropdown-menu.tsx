@@ -36,11 +36,12 @@ function DropdownMenuContent({
 }: MenuPrimitive.Popup.Props & Pick<MenuPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset">) {
   return (
     <MenuPrimitive.Portal>
-      <MenuPrimitive.Positioner className="isolate z-50 outline-none" align={align} alignOffset={alignOffset} side={side} sideOffset={sideOffset}>
+      <MenuPrimitive.Positioner className="isolate z-50 outline-none" align={align} alignOffset={alignOffset} side={side} sideOffset={sideOffset} collisionPadding={8} sticky>
         <MenuPrimitive.Popup
           data-slot="dropdown-menu-content"
+          // Never taller than the space next to its button, or than the window: a long menu scrolls.
           className={cn(
-            "z-50 min-w-48 transition-[opacity,scale] duration-150 ease-out data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 max-h-(--available-height) origin-(--transform-origin) overflow-y-auto rounded-card bg-surface p-1 text-text shadow-pop outline-none",
+            "z-50 min-w-48 transition-[opacity,scale] duration-150 ease-out data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 max-h-[min(var(--available-height),calc(100dvh-1rem))] origin-(--transform-origin) overflow-y-auto overscroll-contain rounded-card bg-surface p-1 text-text shadow-pop outline-none",
             className,
           )}
           {...props}

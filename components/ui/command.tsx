@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 const join = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(" ");
 
 function Command({ className, ...props }: React.ComponentProps<typeof CommandPrimitive>) {
-  return <CommandPrimitive data-slot="command" className={join("flex size-full flex-col overflow-hidden bg-surface text-text", className)} {...props} />;
+  return <CommandPrimitive data-slot="command" className={join("flex min-h-0 w-full flex-col overflow-hidden bg-surface text-text", className)} {...props} />;
 }
 
 function CommandDialog({
@@ -34,7 +34,8 @@ function CommandDialog({
       <DialogContent
         showCloseButton={showCloseButton}
         flush
-        className={join("top-[14vh]! max-w-[560px]! translate-y-0!", className)}
+        // It hangs from the top, so what's left under it is all the height it gets.
+        className={join("top-[14dvh]! max-h-[calc(86dvh-1rem)]! max-w-[560px]! translate-y-0!", className)}
       >
         <DialogHeader className="sr-only">
           <DialogTitle>{title}</DialogTitle>
@@ -63,7 +64,7 @@ function CommandList({ className, ...props }: React.ComponentProps<typeof Comman
   return (
     <CommandPrimitive.List
       data-slot="command-list"
-      className={join("max-h-[min(420px,60vh)] scroll-py-2 overflow-y-auto overflow-x-hidden p-2", className)}
+      className={join("max-h-[420px] min-h-0 scroll-py-2 overflow-y-auto overflow-x-hidden p-2", className)}
       {...props}
     />
   );

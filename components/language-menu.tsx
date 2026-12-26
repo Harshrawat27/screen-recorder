@@ -51,7 +51,7 @@ export function LanguageMenu({ locale, wide = false }: { locale: Locale; wide?: 
         <span className="hidden xl:inline">{locale.toUpperCase()}</span>
       </button>
       {open && (
-        <ul className="absolute right-0 top-full z-50 mt-2 w-44 rounded-2xl border border-line bg-surface p-1.5 text-[15px] shadow-[0_16px_40px_-16px_rgb(0_0_0/0.25)]">
+        <ul className="absolute right-0 top-full z-50 mt-2 max-h-[calc(100dvh-77px-var(--promo-h,0px))] w-44 overflow-y-auto overscroll-contain rounded-2xl border border-line bg-surface p-1.5 text-[15px] shadow-[0_16px_40px_-16px_rgb(0_0_0/0.25)]">
           {locales.map((l) => (
             <li key={l}>
               <a

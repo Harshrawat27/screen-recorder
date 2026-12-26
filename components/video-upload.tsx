@@ -315,7 +315,7 @@ export function VideoUploads({
         </div>
       )}
       {job && (
-        <div role="status" className="fixed inset-x-3 bottom-20 z-30 mx-auto max-w-[360px] rounded-card bg-surface p-4 shadow-pop sm:left-auto sm:right-5 lg:bottom-5">
+        <div role="status" className="fixed inset-x-3 bottom-20 z-30 mx-auto max-h-[calc(100dvh-6rem)] max-w-[360px] overflow-y-auto rounded-card bg-surface p-4 shadow-pop sm:left-auto sm:right-5 lg:bottom-5">
           <div className="flex items-start gap-3">
             <p className="min-w-0 flex-1">
               <span className="block font-semibold">{heading}</span>

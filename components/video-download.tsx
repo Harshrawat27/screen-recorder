@@ -89,7 +89,7 @@ export function VideoDownloads({ children }: { children: React.ReactNode }) {
     <DownloadContext.Provider value={start}>
       {children}
       {job && (
-        <div role="status" className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-sm rounded-card bg-surface p-4 text-text shadow-pop sm:left-auto sm:right-5 sm:bottom-5">
+        <div role="status" className="fixed inset-x-4 bottom-4 z-50 mx-auto max-h-[calc(100dvh-2rem)] max-w-sm overflow-y-auto rounded-card bg-surface p-4 text-text shadow-pop sm:left-auto sm:right-5 sm:bottom-5">
           <div className="flex items-start justify-between gap-3">
             <p className="min-w-0">
               <span className="block font-semibold">{job.error ? "Download failed" : job.done ? "Downloaded" : "Getting your MP4 ready"}</span>

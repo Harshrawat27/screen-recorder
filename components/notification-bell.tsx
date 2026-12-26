@@ -254,9 +254,9 @@ export function NotificationBell({ phone = false }: { phone?: boolean }) {
       <Popover.Portal>
         {/* The bell sits in a bar that stays at the top while the page scrolls, so the panel is placed
             relative to the window ("fixed"): it doesn't have to be moved on every scroll, which made it shake. */}
-        <Popover.Positioner side='bottom' align={phone ? 'end' : 'start'} sideOffset={6} positionMethod='fixed' className='z-[200]'>
-          <Popover.Popup className='w-[min(420px,calc(100vw-24px))] origin-[var(--transform-origin)] overflow-hidden rounded-card bg-surface shadow-pop outline-none transition duration-150 data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0'>
-            <div className='border-b border-line px-4 pt-3'>
+        <Popover.Positioner side='bottom' align={phone ? 'end' : 'start'} sideOffset={6} collisionPadding={8} positionMethod='fixed' className='z-[200]'>
+          <Popover.Popup className='flex max-h-(--available-height) w-[min(420px,calc(100vw-24px))] flex-col origin-[var(--transform-origin)] overflow-hidden rounded-card bg-surface shadow-pop outline-none transition duration-150 data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0'>
+            <div className='shrink-0 border-b border-line px-4 pt-3'>
               <Popover.Title className='text-heading'>Notifications</Popover.Title>
               <div role='tablist' aria-label='Show' className='mt-3 flex gap-5'>
                 {TABS.map((t) => (
@@ -275,11 +275,11 @@ export function NotificationBell({ phone = false }: { phone?: boolean }) {
               </div>
             </div>
             {items.length === 0 ? (
-              <p className='mx-auto max-w-[320px] text-pretty px-5 py-12 text-center text-muted'>
+              <p className='mx-auto min-h-0 max-w-[320px] overflow-y-auto text-pretty px-5 py-12 text-center text-muted'>
                 {all.length === 0 || tab === 'all' ? emptyText(data) : EMPTY[tab]}
               </p>
             ) : (
-              <ul className='max-h-[min(460px,70dvh)] overflow-y-auto overscroll-contain p-1'>
+              <ul className='max-h-[460px] min-h-0 overflow-y-auto overscroll-contain p-1'>
                 {items.map((n) => (
                   <li key={n.id}>
                     <Link

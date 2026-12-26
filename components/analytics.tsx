@@ -276,7 +276,7 @@ export function Analytics({ locale = "en" }: { locale?: Locale } = {}) {
     <div
       role="dialog"
       aria-label={t.settings}
-      className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-md rounded-card border border-line bg-surface p-4 text-sm shadow-pop sm:left-auto sm:right-5 sm:bottom-5"
+      className="fixed inset-x-3 bottom-3 z-50 mx-auto max-h-[calc(100dvh-1.5rem)] max-w-md overflow-y-auto rounded-card border border-line bg-surface p-4 text-sm shadow-pop sm:left-auto sm:right-5 sm:bottom-5"
     >
       <p className="leading-relaxed text-muted">
         {t.text}{" "}
