@@ -79,7 +79,7 @@ const en: PricingPageCopy = {
       rows: [
         { label: "Comments, reactions and views", cells: [false, true, true, true] },
         { label: "Live notifications", cells: [false, true, true, true] },
-        { label: "AI captions, titles and summaries", cells: [false, true, true, true] },
+        // Paused while they're polished (lib/plan.ts, AI_PAUSED): { label: "AI captions, titles and summaries", cells: [false, true, true, true] },
         { label: "Edit, trim and cut videos", cells: [false, true, true, true] },
         { label: "Upload your own videos", cells: [false, true, true, true] },
         { label: "Folders and buttons under videos", cells: [false, true, true, true] },
@@ -189,7 +189,7 @@ const de: PricingPageCopy = {
       rows: [
         { label: "Kommentare, Reaktionen und Aufrufe", cells: [false, true, true, true] },
         { label: "Live-Benachrichtigungen", cells: [false, true, true, true] },
-        { label: "KI-Untertitel, -Titel und -Zusammenfassungen", cells: [false, true, true, true] },
+        // Paused while they're polished (lib/plan.ts, AI_PAUSED): { label: "KI-Untertitel, -Titel und -Zusammenfassungen", cells: [false, true, true, true] },
         { label: "Videos bearbeiten, kürzen und schneiden", cells: [false, true, true, true] },
         { label: "Eigene Videos hochladen", cells: [false, true, true, true] },
         { label: "Ordner und Buttons unter Videos", cells: [false, true, true, true] },
@@ -299,7 +299,7 @@ const fr: PricingPageCopy = {
       rows: [
         { label: "Commentaires, réactions et vues", cells: [false, true, true, true] },
         { label: "Notifications en direct", cells: [false, true, true, true] },
-        { label: "Sous-titres, titres et résumés par IA", cells: [false, true, true, true] },
+        // Paused while they're polished (lib/plan.ts, AI_PAUSED): { label: "Sous-titres, titres et résumés par IA", cells: [false, true, true, true] },
         { label: "Montage : couper et raccourcir", cells: [false, true, true, true] },
         { label: "Importer vos vidéos", cells: [false, true, true, true] },
         { label: "Dossiers et boutons sous les vidéos", cells: [false, true, true, true] },
@@ -409,7 +409,7 @@ const ja: PricingPageCopy = {
       rows: [
         { label: "コメント、リアクション、再生数", cells: [false, true, true, true] },
         { label: "リアルタイム通知", cells: [false, true, true, true] },
-        { label: "AIによる字幕、タイトル、要約", cells: [false, true, true, true] },
+        // Paused while they're polished (lib/plan.ts, AI_PAUSED): { label: "AIによる字幕、タイトル、要約", cells: [false, true, true, true] },
         { label: "動画の編集・トリミング・カット", cells: [false, true, true, true] },
         { label: "手持ちの動画をアップロード", cells: [false, true, true, true] },
         { label: "フォルダと動画下のボタン", cells: [false, true, true, true] },

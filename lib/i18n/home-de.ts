@@ -58,7 +58,7 @@ export const de: HomeCopy = {
     },
     price: {
       title: "Kostenlos, dann einmal zahlen",
-      body: "Kostenlos aufnehmen und teilen, für immer. Einmalig {price} $ schaltet Kommentare, KI und mehr frei; einmalig {team} $ für dein ganzes Team. Keine Lizenzen pro Person, kein Abo.",
+      body: "Kostenlos aufnehmen und teilen, für immer. Einmalig {price} $ schaltet Kommentare, Bearbeitung und mehr frei; einmalig {team} $ für dein ganzes Team. Keine Lizenzen pro Person, kein Abo.",
     },
     bubble: { title: "Kamerablase", body: "Zeig dein Gesicht in der Ecke, damit es sich wie ein Gespräch anfühlt." },
     viewer: { title: "Jeder kann zuschauen", body: "Zuschauer öffnen einfach den Link. Er läuft in jedem Browser und auf jedem Handy, ohne Konto." },
@@ -129,7 +129,7 @@ export const de: HomeCopy = {
       "Alles aus Kostenlos",
       "Kommentare, Reaktionen und Aufrufzahlen bei jedem Video",
       "Live-Benachrichtigungen, wenn jemand zuschaut, kommentiert oder reagiert",
-      "KI-Untertitel, -Titel und -Zusammenfassungen",
+      // Paused while they're polished (lib/plan.ts, AI_PAUSED): "KI-Untertitel, -Titel und -Zusammenfassungen",
       "Ordner und Buttons unter deinen Videos (Termin buchen, Dokument öffnen)",
       "Videos bearbeiten, eigene hochladen, Teilen-Seiten ohne „Recorded with Showthrough“",
     ],
@@ -211,7 +211,7 @@ export const de: HomeCopy = {
   ],
   cta: {
     title: "Kostenlos aufnehmen. Ohne Limits.",
-    body: "Unbegrenzt viele Videos, kein Zeitlimit, für immer kostenlos. Kommentare, KI und mehr gewünscht? Zahl einmalig {price} $ oder {team} $ für dein ganzes Team, mit allen künftigen Updates.",
+    body: "Unbegrenzt viele Videos, kein Zeitlimit, für immer kostenlos. Kommentare, Bearbeitung und mehr gewünscht? Zahl einmalig {price} $ oder {team} $ für dein ganzes Team, mit allen künftigen Updates.",
     start: "Kostenlos starten",
     buy: "Für {price} $ kaufen",
   },

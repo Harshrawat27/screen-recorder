@@ -59,7 +59,7 @@ export const en: HomeCopy = {
     },
     price: {
       title: "Free, then pay once",
-      body: "Record and share free, forever. ${price} once adds comments, AI and more; ${team} once brings your whole team. No seats, no subscription.",
+      body: "Record and share free, forever. ${price} once adds comments, editing and more; ${team} once brings your whole team. No seats, no subscription.",
     },
     bubble: { title: "Camera bubble", body: "Put your face in the corner so it feels like a conversation." },
     viewer: { title: "Anyone can watch", body: "Viewers just open the link. It plays in any browser, on any phone, without an account." },
@@ -130,7 +130,7 @@ export const en: HomeCopy = {
       "Everything in Free",
       "Comments, reactions and view counts on every video",
       "Live notifications when someone watches, comments or reacts",
-      "AI captions, titles and summaries",
+      // Paused while they're polished (lib/plan.ts, AI_PAUSED): "AI captions, titles and summaries",
       "Folders, and buttons under your videos (book a call, open a doc)",
       "Edit videos, upload your own, share pages without “Recorded with Showthrough”",
     ],
@@ -167,7 +167,7 @@ export const en: HomeCopy = {
   faqs: [],
   cta: {
     title: "Record free. No limits.",
-    body: "Unlimited videos, no time limit, free forever. Want comments, AI and more? Pay ${price} once, or ${team} for your whole team, with every future update.",
+    body: "Unlimited videos, no time limit, free forever. Want comments, editing and more? Pay ${price} once, or ${team} for your whole team, with every future update.",
     start: "Start free",
     buy: "Buy for ${price}",
   },
