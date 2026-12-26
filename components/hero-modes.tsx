@@ -253,8 +253,8 @@ const MODES: {
       },
       {
         icon: I.lock,
-        title: 'Choose who sees it.',
-        body: 'Share a video with the whole team or only the people you pick.',
+        title: 'Choose who can watch.',
+        body: 'Set a password, or let in only your team or only people you add. Comes with Team and Business.',
       },
       {
         icon: I.folder,

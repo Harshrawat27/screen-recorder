@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Pricing: free forever, or pay once",
-  description: "Showthrough is free forever: unlimited screen recordings with no time limit. Pay once for every feature: $39 for you, or $79 for your whole team. No per-seat fee, no subscription.",
+  description: "Showthrough is free forever: unlimited screen recordings with no time limit. Pay once for more: $39 for you, $79 for your whole team, or $199 for all your organizations. No per-seat fee, no subscription.",
   alternates: { canonical: "/pricing", languages: languageAlternates("/pricing") },
 };
 

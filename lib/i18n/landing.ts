@@ -21,7 +21,7 @@ export type LandingCopy = {
     features: [string, string][];
     download: string;
     button: string;
-    note: string; // {mac}: the Mac app's own price; {ind} and {team}: Macs with Individual and Team
+    note: string; // {mac}: the Mac app's own price; {ind}, {team} and {business}: Macs with each plan
     soon: string;
     available: string;
     live: string;
@@ -46,7 +46,7 @@ const en: LandingCopy = {
         ["Live notifications.", "Know the moment someone watches, comments or reacts."],
         ["Anyone can watch.", "Viewers open the link in any browser or phone, no account."],
         ["Your whole team.", "One shared library everyone records into, no per-seat pricing."],
-        ["Choose who sees it.", "Share a video with the whole team or only the people you pick."],
+        ["Choose who can watch.", "Set a password, or let in only your team or only people you add. Comes with Team and Business."],
         ["Folders.", "Keep clients and projects apart."],
         ["Buttons under videos.", "Book a call, open a doc or try your product."],
         ["Upload your own videos.", "Add MP4s you already have and share them like recordings."],
@@ -149,7 +149,7 @@ const en: LandingCopy = {
     ],
     download: "Download for Mac",
     button: "See the Mac app",
-    note: "${mac} once on its own, or included: {ind} Macs with Individual, {team} with Team.",
+    note: "${mac} once on its own, or included: {ind} Macs with Individual, {team} with Team, {business} with Business.",
     soon: "Coming soon",
     available: "Available now",
     live: "The Mac app is live",
@@ -174,7 +174,7 @@ const de: LandingCopy = {
         ["Live-Benachrichtigungen.", "Erfahre sofort, wenn jemand zuschaut, kommentiert oder reagiert."],
         ["Jeder kann zuschauen.", "Zuschauer öffnen den Link in jedem Browser oder auf dem Handy, ohne Konto."],
         ["Dein ganzes Team.", "Eine gemeinsame Bibliothek, in die alle aufnehmen, ohne Preis pro Person."],
-        ["Wähle, wer es sieht.", "Teile ein Video mit dem ganzen Team oder nur mit ausgewählten Personen."],
+        ["Bestimme, wer zuschauen kann.", "Mit Passwort, nur dein Team oder nur Personen, die du hinzufügst. In Team und Business enthalten."],
         ["Ordner.", "Halte Kunden und Projekte getrennt."],
         ["Buttons unter Videos.", "Termin buchen, Dokument öffnen oder dein Produkt testen."],
         ["Eigene Videos hochladen.", "Füge vorhandene MP4s hinzu und teile sie wie Aufnahmen."],
@@ -277,7 +277,7 @@ const de: LandingCopy = {
     ],
     download: "Für Mac laden",
     button: "Zur Mac-App",
-    note: "Einzeln einmalig {mac} $, oder inklusive: {ind} Macs mit Individual, {team} mit Team.",
+    note: "Einzeln einmalig {mac} $, oder inklusive: {ind} Macs mit Individual, {team} mit Team, {business} mit Business.",
     soon: "Demnächst",
     available: "Jetzt verfügbar",
     live: "Die Mac-App ist da",
@@ -302,7 +302,7 @@ const fr: LandingCopy = {
         ["Notifications en direct.", "Sachez dès que quelqu’un regarde, commente ou réagit."],
         ["Tout le monde peut regarder.", "Le lien s’ouvre dans n’importe quel navigateur ou téléphone, sans compte."],
         ["Toute votre équipe.", "Une bibliothèque partagée où tout le monde enregistre, sans prix par personne."],
-        ["Choisissez qui la voit.", "Partagez une vidéo avec toute l’équipe ou seulement avec les personnes choisies."],
+        ["Choisissez qui peut regarder.", "Avec un mot de passe, seulement votre équipe, ou seulement les personnes que vous ajoutez. Inclus dans Team et Business."],
         ["Dossiers.", "Séparez clients et projets."],
         ["Boutons sous les vidéos.", "Réserver un appel, ouvrir un document ou essayer votre produit."],
         ["Importez vos vidéos.", "Ajoutez les MP4 que vous avez déjà et partagez-les comme vos enregistrements."],
@@ -405,7 +405,7 @@ const fr: LandingCopy = {
     ],
     download: "Télécharger pour Mac",
     button: "Voir l’app Mac",
-    note: "{mac} $ une fois seule, ou inclus : {ind} Mac avec Individual, {team} avec Team.",
+    note: "{mac} $ une fois seule, ou inclus : {ind} Mac avec Individual, {team} avec Team, {business} avec Business.",
     soon: "Bientôt",
     available: "Disponible",
     live: "L’app Mac est disponible",
@@ -430,7 +430,7 @@ const ja: LandingCopy = {
         ["リアルタイム通知。", "誰かが見た・コメントした・リアクションした瞬間にわかります。"],
         ["誰でも視聴できる。", "リンクはどのブラウザやスマホでも開け、アカウントは不要です。"],
         ["チーム全員で。", "全員が録画する共有ライブラリ。人数課金はありません。"],
-        ["見せる相手を選べる。", "チーム全員か、選んだ人だけに動画を共有。"],
+        ["見られる人を選べる。", "パスワード付き、チームだけ、追加した人だけ。TeamとBusinessで使えます。"],
         ["フォルダ。", "クライアントやプロジェクトごとに整理。"],
         ["動画の下にボタン。", "打ち合わせ予約、資料を開く、製品を試すなど。"],
         ["手持ちの動画をアップロード。", "すでにあるMP4を追加して、録画と同じように共有。"],
@@ -533,7 +533,7 @@ const ja: LandingCopy = {
     ],
     download: "Mac版をダウンロード",
     button: "Macアプリを見る",
-    note: "単体なら${mac}（1回のみ）。Individualには{ind}台分、Teamには{team}台分が含まれます。",
+    note: "単体なら${mac}（1回のみ）。Individualには{ind}台分、Teamには{team}台分、Businessには{business}台分が含まれます。",
     soon: "近日公開",
     available: "公開中",
     live: "Macアプリ公開中",

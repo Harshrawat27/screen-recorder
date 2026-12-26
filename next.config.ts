@@ -40,7 +40,10 @@ const nextConfig: NextConfig = {
     ];
   },
   async redirects() {
-    return [{ source: "/guide/add-card", destination: "/guide/turn-on-r2", permanent: true }];
+    return [
+      { source: "/guide/add-card", destination: "/guide/turn-on-r2", permanent: true },
+      { source: "/guide/team/who-can-see", destination: "/guide/team/who-can-watch", permanent: true },
+    ];
   },
   // The video Worker source is read at runtime and uploaded to the user's Cloudflare.
   outputFileTracingIncludes: {

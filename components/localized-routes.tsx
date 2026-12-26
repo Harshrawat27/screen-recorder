@@ -4,7 +4,7 @@ import { LocalizedGuide, LocalizedHome, LocalizedLegal, LocalizedPricing } from 
 import { pricingQuestions } from "@/components/pricing-page";
 import { fill } from "@/lib/i18n";
 import { money, pricingPageCopy } from "@/lib/i18n/pricing-page";
-import { INDIVIDUAL_PRICE, TEAM_PRICE } from "@/lib/pricing";
+import { BUSINESS_PRICE, INDIVIDUAL_PRICE, TEAM_PRICE } from "@/lib/pricing";
 import { breadcrumbSchema } from "@/lib/schema";
 import { RootShell, baseMetadata } from "@/app/root-shell";
 import { currentOffer } from "@/lib/billing";
@@ -62,7 +62,7 @@ export async function HomeRoute({ locale }: { locale: OtherLocale }) {
 
 export function pricingMetadata(locale: OtherLocale): Metadata {
   const t = pricingPageCopy(locale).meta;
-  return localizedMetadata(locale, "/pricing", t.title, fill(t.description, { ind: money(locale, INDIVIDUAL_PRICE), team: money(locale, TEAM_PRICE) }));
+  return localizedMetadata(locale, "/pricing", t.title, fill(t.description, { ind: money(locale, INDIVIDUAL_PRICE), team: money(locale, TEAM_PRICE), business: money(locale, BUSINESS_PRICE) }));
 }
 
 export async function PricingRoute({ locale }: { locale: OtherLocale }) {

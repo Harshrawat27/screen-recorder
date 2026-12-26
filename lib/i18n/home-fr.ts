@@ -95,7 +95,7 @@ export const fr: HomeCopy = {
   },
   pricing: {
     title: "Gratuit pour toujours. Payez une fois pour plus.",
-    body: "Loom facture chaque personne, chaque mois. Showthrough est gratuit pour enregistrer et partager, sans limite. Payez une fois pour toutes les fonctionnalités : pour vous seul, ou pour toute votre équipe.",
+    body: "Loom facture chaque personne, chaque mois. Showthrough est gratuit pour enregistrer et partager, sans limite. Payez une fois pour plus : pour vous seul, pour toute votre équipe ou pour toutes vos organisations.",
     free: "Gratuit",
     forever: "Pour toujours",
     noCard: "sans carte bancaire",
@@ -111,15 +111,18 @@ export const fr: HomeCopy = {
     ],
     paidHeading: "Payant : un seul paiement, à vous pour toujours",
     teamEverything: "Tout ce qui est dans Individual",
+    businessEverything: "Tout ce qui est dans Team",
     savingsTitle: "Combien votre équipe économise par rapport à Loom",
     tiers: {
-      individual: { name: "Individual", updates: "Toutes les mises à jour futures", note: "Toutes les fonctionnalités, pour une personne." },
-      team: { name: "Team", updates: "Toutes les mises à jour futures", note: "Toutes les fonctionnalités, pour toute votre équipe." },
+      individual: { name: "Individual", updates: "Toutes les mises à jour futures", note: "Commentaires, montage et plus, pour une personne." },
+      team: { name: "Team", updates: "Toutes les mises à jour futures", note: "Toutes les fonctionnalités vidéo, pour toute votre équipe." },
+      business: { name: "Business" },
     },
     badges: { open: "Disponible", closed: "Fermé", ended: "Terminé", later: "Bientôt" },
     once: "une fois",
     buy: "Acheter pour {price} $",
     buyTeam: "Acheter Team pour {price} $",
+    buyBusiness: "Acheter Business pour {price} $",
     paidIncludes: "La version payante inclut",
     included: [
       "Tout ce qui est dans Gratuit",
@@ -133,6 +136,13 @@ export const fr: HomeCopy = {
       "Invitez toute votre équipe, sans prix par personne",
       "Une bibliothèque partagée où tout le monde enregistre",
       "Des liens de partage sur votre propre domaine",
+      "Choisissez qui peut regarder : avec un mot de passe, seulement votre équipe, ou seulement les personnes que vous ajoutez",
+    ],
+    businessIncluded: [
+      "Organisations illimitées",
+      "Un logo propre à chacune",
+      "Un domaine propre à chacune",
+      "Des membres et une bibliothèque propres à chacune",
     ],
     macs: "{n} licences Mac pour l’app Mac",
     launch: { in: "L’app Mac arrive dans", live: "L’app Mac est disponible", d: " j", h: " h", m: " min", s: " s" },
@@ -140,7 +150,7 @@ export const fr: HomeCopy = {
     launchNote: "Jusqu’au 31 décembre. Ensuite {was} $.",
     updatesBefore: "",
     updatesLink: "Toutes les mises à jour futures",
-    updatesAfter: " sont incluses dans les deux formules, à vie. Commencez avec Individual et ajoutez votre équipe plus tard pour {upgrade} $.",
+    updatesAfter: " sont incluses dans chaque formule payante, à vie. Si vous changez de formule plus tard, vous ne payez que la différence : {upgrade} $ d’Individual à Team, {toBusiness} $ de Team à Business, {indBusiness} $ d’Individual à Business.",
     footnote:
       "Gratuit pour toujours ou un paiement unique : jamais d’abonnement. Le stockage Cloudflare est gratuit jusqu’à 10 Go ; au-delà, Cloudflare facture votre compte environ 0,015 $ par Go et par mois.",
   },
@@ -175,19 +185,19 @@ export const fr: HomeCopy = {
     },
     {
       q: "Qui peut regarder mes vidéos ?",
-      a: "Toute personne à qui vous envoyez le lien. Les spectateurs n’ont pas besoin de compte. Les liens protégés par mot de passe et les liens privés sont sur la feuille de route.",
+      a: "Toute personne à qui vous envoyez le lien, sans compte. Avec Team et Business, vous pouvez aussi choisir qui peut regarder : avec un mot de passe, seulement votre équipe, ou seulement les personnes que vous ajoutez, par e-mail ou toute une entreprise.",
     },
     {
       q: "Est-ce que ça marche sur Windows et Chromebook ?",
       a: "Oui. Showthrough est une extension Chrome, elle fonctionne partout où Chrome tourne : Mac, Windows, Linux et ChromeOS.",
     },
     {
-      q: "Individual ou Team ?",
-      a: "Individual (39 $ une fois) donne toutes les fonctionnalités à une personne, avec 3 licences Mac. Team (79 $ une fois) ajoute des membres d’équipe illimités dans une bibliothèque partagée et des liens de partage sur votre propre domaine, avec 7 licences Mac. Les deux incluent toutes les mises à jour futures. Commencez avec Individual et passez à Team plus tard pour 40 $.",
+      q: "Individual, Team ou Business ?",
+      a: "Individual (39 $ une fois) est pour une personne, avec 3 licences Mac. Team (79 $ une fois) ajoute des membres d’équipe illimités dans une bibliothèque partagée, des liens de partage sur votre propre domaine et le choix de qui peut regarder, avec 7 licences Mac. Business (199 $ une fois) ajoute des organisations illimitées, chacune avec son logo, son domaine, ses membres et sa bibliothèque, avec 30 licences Mac. Les trois incluent toutes les mises à jour futures. Si vous changez de formule plus tard, vous ne payez que la différence : 40 $ d’Individual à Team, 120 $ de Team à Business ou 160 $ d’Individual à Business.",
     },
     {
       q: "Est-ce un abonnement ?",
-      a: "Non. Showthrough est gratuit pour toujours, et les deux formules payantes sont un paiement unique. Team couvre toutes les personnes que vous invitez, sans prix par personne. Le seul autre coût possible est le stockage Cloudflare au-delà des 10 Go gratuits, facturé via votre propre compte Cloudflare.",
+      a: "Non. Showthrough est gratuit pour toujours, et chaque formule payante est un paiement unique. Team couvre toutes les personnes que vous invitez, sans prix par personne. Le seul autre coût possible est le stockage Cloudflare au-delà des 10 Go gratuits, facturé via votre propre compte Cloudflare.",
     },
     {
       q: "Puis-je être remboursé ?",

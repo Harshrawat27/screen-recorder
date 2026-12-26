@@ -14,7 +14,7 @@ export const teamGuideContent: Record<string, React.ReactNode> = {
     <>
       <Lead>
         Invite your team to record into your Showthrough. Everyone signs in with their own Google account, and every video is
-        saved in your Cloudflare. Teams are on the paid plan, and one payment covers everyone.
+        saved in your Cloudflare. Teams come with the Team and Business plans, and one payment covers everyone.
       </Lead>
       <Note title="Who does what">
         <p>
@@ -58,7 +58,10 @@ export const teamGuideContent: Record<string, React.ReactNode> = {
 
   "update-showthrough": (
     <>
-      <Lead>Teams need the latest version of your video backend. If you set up Showthrough recently, you already have it.</Lead>
+      <Lead>
+        Teams, organizations and Who can watch need the latest version of your video backend. If you set up Showthrough recently, you already
+        have it.
+      </Lead>
       <Do>
         <li>
           Open your{" "}
@@ -68,14 +71,14 @@ export const teamGuideContent: Record<string, React.ReactNode> = {
           .
         </li>
         <li>
-          If you see <b>Update ready</b> at the bottom of the sidebar, click <b>Update to version 7</b>.
+          If you see <b>Update ready</b> at the bottom of the sidebar, click <b>Update to version …</b>
         </li>
         <li>On Cloudflare, click Authorize, like when you first connected.</li>
       </Do>
       <Shot
         src="team/update-box"
         width={600} height={620}
-        alt="The sidebar box saying a new version is available, with the Update to version 7 button"
+        alt="The sidebar box saying a new version is available, with the Update button"
         marks={[{ circle: [9, 43.3, 67, 10.3] }, { cursor: [57.2, 49.7] }]}
       />
       <Note title="Is anything changed?">
@@ -153,6 +156,61 @@ export const teamGuideContent: Record<string, React.ReactNode> = {
       <Note title="What happens when you remove someone">
         <p>They lose access right away: no more recording into your Cloudflare, and your library disappears from their account.</p>
         <p>Everything they recorded stays in your library, and its links keep working.</p>
+      </Note>
+    </>
+  ),
+
+  organizations: (
+    <>
+      <Lead>
+        Work with several companies or clients? Give each one its own organization, with its own logo, custom domain, people and library. It
+        comes with the{" "}
+        <Link href="/pricing" className={guideLink}>
+          Business plan
+        </Link>
+        , and you can add as many as you like.
+      </Lead>
+      <h2 className="mt-10 text-2xl">Create one</h2>
+      <Do>
+        <li>
+          Click your organization&rsquo;s name at the top of the sidebar, then <b>New organization</b>.
+        </li>
+        <li>
+          Type its name. You can add a logo now or later. Click <b>Next</b>.
+        </li>
+        <li>Choose where its videos live.</li>
+        <li>
+          Click <b>Continue to Cloudflare</b>.
+        </li>
+      </Do>
+      <Note title="Where should its videos live?">
+        <p>
+          <b className="text-text">The same Cloudflare</b> as the organization you&rsquo;re in: separate storage, one bill.
+        </p>
+        <p>
+          <b className="text-text">Another Cloudflare account:</b> its own storage and its own bill.
+        </p>
+      </Note>
+      <h2 className="mt-10 text-2xl">Switch</h2>
+      <Do>
+        <li>Click the organization&rsquo;s name at the top of the sidebar.</li>
+        <li>Pick another one. You see its library, people and settings.</li>
+      </Do>
+      <h2 className="mt-10 text-2xl">Change the logo</h2>
+      <Do>
+        <li>Switch to the organization you want to change.</li>
+        <li>
+          Click its name at the top of the sidebar, then <b>Organization settings</b>.
+        </li>
+        <li>
+          Next to Logo, click <b>Add a logo</b> and choose a file.
+        </li>
+      </Do>
+      <Note title="Good to know">
+        <p>Without a logo, we show the first letter of the name.</p>
+        <p>You can change the name in the same place. People see it on invites and in emails.</p>
+        <p>One payment covers every organization, and one key covers all your Mac licenses.</p>
+        <p>On Individual or Team? You pay only the difference to move to Business.</p>
       </Note>
     </>
   ),
@@ -242,36 +300,43 @@ export const teamGuideContent: Record<string, React.ReactNode> = {
     </>
   ),
 
-  "who-can-see": (
+  "who-can-watch": (
     <>
-      <Lead>By default, everyone on the team can find your videos in their library. You can change that for any video.</Lead>
+      <Lead>Every video starts with a link that anyone can open. You can change that for any video. It comes with the Team and Business plans.</Lead>
       <Do>
         <li>
-          Hover a video, click <b>⋯</b>, then <b>Who can see this</b>.
+          Open the video and click the button at the top left. It opens <b>Who can watch</b>.
         </li>
-      </Do>
-      <Shot
-        src="team/share-menu"
-        width={1280} height={1080}
-        alt="A video's menu with Who can see this"
-        marks={[{ circle: [40.6, 74.1, 27.8, 6.7] }, { cursor: [60.6, 78.3] }]}
-      />
-      <Do start={2}>
-        <li>
-          Pick <b>Everyone on the team</b>, or <b>Only people I choose</b> and tick who should see it.
-        </li>
+        <li>Pick one of the three choices below.</li>
         <li>
           Click <b>Save</b>.
         </li>
       </Do>
-      <Shot src="team/share-dialog" width={1056} height={984} alt="Who can see this: Everyone on the team, or Only people I choose" />
-      <Note title="Good to know">
+      <Note title="Anyone with the link">
+        <p>No account needed.</p>
         <p>
-          You can also change it on the video&rsquo;s own page, at the top: click <b>Everyone on the team can find it</b>.
+          Want a password? Turn on <b>Password</b> and type one. Send it to the people who should watch. To replace it later, click{" "}
+          <b>Change</b>.
         </p>
-        <p>Your admin can always see every video in their Cloudflare.</p>
-        <p>This only changes who finds it in the dashboard. Anyone you send the link to can still watch it.</p>
-        <p>You can change this for videos you recorded. Your admin can change it for any video.</p>
+      </Note>
+      <Note title="My team">
+        <p>Only people on your team can watch. They sign in first.</p>
+      </Note>
+      <Note title="Only people I add">
+        <p>
+          Type an email and click <b>Add</b>. Each person signs in with that email to watch.
+        </p>
+        <p>
+          To let in a whole company, type <b>@</b> and its domain, like <b>@acme.com</b>.
+        </p>
+        <p>
+          To remove someone, click the <b>×</b> next to them. You can always watch your own video.
+        </p>
+      </Note>
+      <Note title="Good to know">
+        <p>In your library, a tag on the video shows your choice: Password, My team or People I added.</p>
+        <p>Paste the link to a locked video in a chat and it shows only “Private video”, with no picture.</p>
+        <p>Someone can&rsquo;t get in? Check that you added the email they sign in with.</p>
       </Note>
     </>
   ),

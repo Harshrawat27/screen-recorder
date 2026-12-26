@@ -6,7 +6,7 @@ import { ClipCard, ClipSection, EditorTour, ModeShowcase } from "@/components/ma
 import { macAsset } from "@/lib/mac-assets";
 import { AppleIcon, SiteNav } from "@/components/site-nav";
 import { CheckIcon, buttonClass } from "@/components/ui";
-import { INDIVIDUAL_PRICE, MACS, MAC_DOWNLOAD_URL, MAC_PRICE, TEAM_PRICE } from "@/lib/pricing";
+import { BUSINESS_PRICE, INDIVIDUAL_PRICE, MACS, MAC_DOWNLOAD_URL, MAC_PRICE, TEAM_PRICE } from "@/lib/pricing";
 import { breadcrumbSchema } from "@/lib/schema";
 import { site } from "@/lib/site";
 
@@ -101,26 +101,26 @@ const faqs: { group: string; items: [string, React.ReactNode, string][] }[] = [
     items: [
       [`What does $${MAC_PRICE} get me?`, `The Mac app on ${MACS.mac} Mac, with every future update. You pay once. There is no subscription.`, `The Mac app on ${MACS.mac} Mac, with every future update. One payment, no subscription.`],
       [
-        "I already bought Individual or Team. Do I need this?",
+        "I already bought Individual, Team or Business. Do I need this?",
         <>
-          No. Individual comes with {MACS.individual} Mac licenses and Team with {MACS.team}. Your keys are under{" "}
+          No. Individual comes with {MACS.individual} Mac licenses, Team with {MACS.team} and Business with {MACS.business}. Your keys are under{" "}
           <Link href="/dashboard/mac" className="underline underline-offset-2">
             Mac licenses
           </Link>{" "}
           in your dashboard.
         </>,
-        `No. Individual comes with ${MACS.individual} Mac licenses and Team with ${MACS.team}.`,
+        `No. Individual comes with ${MACS.individual} Mac licenses, Team with ${MACS.team} and Business with ${MACS.business}.`,
       ],
       [
         "Does it unlock the paid features on the website?",
         <>
           No, this plan is the Mac app only. Comments, view counts, folders, teams and the rest come with{" "}
           <Link href="/pricing" className="underline underline-offset-2">
-            Individual (${INDIVIDUAL_PRICE}) or Team (${TEAM_PRICE})
+            Individual (${INDIVIDUAL_PRICE}), Team (${TEAM_PRICE}) or Business (${BUSINESS_PRICE})
           </Link>
           , which also include Mac licenses.
         </>,
-        `No, this plan is the Mac app only. Those come with Individual ($${INDIVIDUAL_PRICE}) or Team ($${TEAM_PRICE}), which also include Mac licenses.`,
+        `No, this plan is the Mac app only. Those come with Individual ($${INDIVIDUAL_PRICE}), Team ($${TEAM_PRICE}) or Business ($${BUSINESS_PRICE}), which also include Mac licenses.`,
       ],
       ["Can I move it to a new Mac?", "Yes. Moving to a new Mac frees the license up for it.", "Yes. Moving to a new Mac frees the license up."],
     ],
@@ -359,9 +359,9 @@ export default async function MacPage({ searchParams }: PageProps<"/mac">) {
           <p className="mx-auto mt-8 max-w-md text-center text-[15px] text-muted">
             Want comments, view counts and teams on the website too?{" "}
             <Link href="/pricing" className="font-medium text-text underline underline-offset-2">
-              Individual (${INDIVIDUAL_PRICE}) and Team (${TEAM_PRICE})
+              Individual (${INDIVIDUAL_PRICE}), Team (${TEAM_PRICE}) and Business (${BUSINESS_PRICE})
             </Link>{" "}
-            include {MACS.individual} and {MACS.team} Mac licenses.
+            include {MACS.individual}, {MACS.team} and {MACS.business} Mac licenses.
           </p>
         </section>
 

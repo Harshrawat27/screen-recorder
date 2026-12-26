@@ -95,7 +95,7 @@ export const ja: HomeCopy = {
   },
   pricing: {
     title: "ずっと無料。もっと使うなら一回払い。",
-    body: "Loomは一人ごとに毎月課金されます。Showthroughは録画も共有も無料で、制限もありません。一度払えばすべての機能が使えます。個人でも、チーム全員でも。",
+    body: "Loomは一人ごとに毎月課金されます。Showthroughは録画も共有も無料で、制限もありません。もっと使うなら一回払い。個人でも、チーム全員でも、すべての組織でも。",
     free: "無料",
     forever: "ずっと",
     noCard: "クレジットカード不要",
@@ -111,15 +111,18 @@ export const ja: HomeCopy = {
     ],
     paidHeading: "有料：一度払えばずっと使える",
     teamEverything: "Individualのすべて",
+    businessEverything: "Teamのすべて",
     savingsTitle: "Loomと比べてチームが節約できる金額",
     tiers: {
-      individual: { name: "Individual", updates: "今後のアップデートすべて", note: "すべての機能を、一人で。" },
-      team: { name: "Team", updates: "今後のアップデートすべて", note: "すべての機能を、チーム全員で。" },
+      individual: { name: "Individual", updates: "今後のアップデートすべて", note: "コメントや編集などを、一人で。" },
+      team: { name: "Team", updates: "今後のアップデートすべて", note: "すべての動画機能を、チーム全員で。" },
+      business: { name: "Business" },
     },
     badges: { open: "販売中", closed: "終了", ended: "終了", later: "予定" },
     once: "一回払い",
     buy: "${price}で購入",
     buyTeam: "Teamを${price}で購入",
+    buyBusiness: "Businessを${price}で購入",
     paidIncludes: "有料プランの内容",
     included: [
       "無料プランのすべて",
@@ -133,6 +136,13 @@ export const ja: HomeCopy = {
       "チーム全員を招待、人数課金なし",
       "全員が録画する共有ライブラリ",
       "独自ドメインの共有リンク",
+      "見られる人を選べる：パスワード付き、チームだけ、追加した人だけ",
+    ],
+    businessIncluded: [
+      "組織は無制限",
+      "組織ごとに別のロゴ",
+      "組織ごとに別の独自ドメイン",
+      "メンバーとライブラリも組織ごと",
     ],
     macs: "Macアプリ用ライセンス{n}台分",
     launch: { in: "Macアプリ公開まで", live: "Macアプリ公開中", d: "日", h: "時間", m: "分", s: "秒" },
@@ -140,7 +150,7 @@ export const ja: HomeCopy = {
     launchNote: "12月31日まで。その後は${was}。",
     updatesBefore: "",
     updatesLink: "今後のアップデート",
-    updatesAfter: "はどちらのプランにもずっと含まれます。Individualから始めて、あとから${upgrade}でチームを追加できます。",
+    updatesAfter: "はすべての有料プランにずっと含まれます。あとから上のプランに変えても、払うのは差額だけ。IndividualからTeamは${upgrade}、TeamからBusinessは${toBusiness}、IndividualからBusinessは${indBusiness}です。",
     footnote:
       "ずっと無料か、一回払いのみ。サブスクは一切ありません。Cloudflareのストレージは10GBまで無料。それを超えると、Cloudflareからあなたのアカウントに1GBあたり月約0.015ドルが請求されます。",
   },
@@ -175,19 +185,19 @@ export const ja: HomeCopy = {
     },
     {
       q: "誰が動画を見られますか？",
-      a: "リンクを送った相手なら誰でも。視聴者にアカウントは不要です。パスワード付きリンクと非公開リンクはロードマップに入っています。",
+      a: "リンクを送った相手なら誰でも、アカウントなしで見られます。TeamとBusinessでは、見られる人を選ぶこともできます。パスワードを付ける、チームだけにする、追加した人だけにする（メールアドレスごと、または会社全体）の3つから選べます。",
     },
     {
       q: "WindowsやChromebookでも使えますか？",
       a: "はい。ShowthroughはChrome拡張機能なので、Chromeが動く環境ならMac、Windows、Linux、ChromeOSのどれでも使えます。",
     },
     {
-      q: "IndividualとTeam、どちらを選べばいい？",
-      a: "Individual（39ドルの一回払い）は一人ですべての機能を使え、Macライセンスが3台分付きます。Team（79ドルの一回払い）は共有ライブラリにチームメンバーを無制限に招待でき、独自ドメインの共有リンクも使えます。Macライセンスは7台分です。どちらも今後のアップデートがすべて含まれます。Individualから始めて、あとから40ドルでTeamに切り替えることもできます。",
+      q: "Individual、Team、Business、どれを選べばいい？",
+      a: "Individual（39ドルの一回払い）は1人用で、Macライセンスが3台分付きます。Team（79ドルの一回払い）は共有ライブラリにチームメンバーを無制限に招待でき、独自ドメインの共有リンクが使え、動画を見られる人も選べます。Macライセンスは7台分です。Business（199ドルの一回払い）は組織を無制限に作れ、ロゴ、独自ドメイン、メンバー、ライブラリを組織ごとに分けられます。Macライセンスは30台分です。どのプランにも今後のアップデートがすべて含まれます。あとから変えるときに払うのは差額だけで、IndividualからTeamは40ドル、TeamからBusinessは120ドル、IndividualからBusinessは160ドルです。",
     },
     {
       q: "サブスクリプションですか？",
-      a: "いいえ。Showthroughはずっと無料で、有料プランはどちらも一回払いです。Teamなら招待した全員が対象で、人数課金はありません。それ以外にかかる可能性があるのは、無料の10GBを超えた分のCloudflareストレージ料金だけで、あなた自身のCloudflareアカウントから請求されます。",
+      a: "いいえ。Showthroughはずっと無料で、有料プランはすべて一回払いです。Teamなら招待した全員が対象で、人数課金はありません。それ以外にかかる可能性があるのは、無料の10GBを超えた分のCloudflareストレージ料金だけで、あなた自身のCloudflareアカウントから請求されます。",
     },
     {
       q: "返金はできますか？",

@@ -1,9 +1,10 @@
 import type { Locale } from "@/lib/i18n";
 
 // The pricing page (/pricing, /de/pricing, /fr/pricing, /ja/pricing) in every language.
-// Placeholders, filled in by components/pricing-page.tsx: {ind} {team} {upgrade} are prices
-// (written the way the language writes money), {indMacs} {teamMacs} {upgradeMacs} are numbers
-// of Mac licenses, {email} is the contact address. A cell of true/false is a check or a dash.
+// Placeholders, filled in by components/pricing-page.tsx: {ind} {team} {business} are prices
+// (written the way the language writes money), {upgrade} {toBusiness} {indBusiness} are what moving
+// up costs (Individual to Team, Team to Business, Individual to Business), {indMacs} {teamMacs}
+// {businessMacs} are numbers of Mac licenses, {email} is the contact address. A cell of true/false is a check or a dash.
 
 type Cell = string | boolean;
 
@@ -13,10 +14,10 @@ export type PricingPageCopy = {
   h1: string;
   intro: string;
   compareTitle: string;
-  plans: { free: string; individual: string; team: string };
+  plans: { free: string; individual: string; team: string; business: string };
   startFree: string;
   buy: string; // {price}
-  groups: { group: string; rows: { label: string; cells: [Cell, Cell, Cell] }[] }[];
+  groups: { group: string; rows: { label: string; cells: [Cell, Cell, Cell, Cell] }[] }[];
   yes: string;
   no: string;
   payTitle: string;
@@ -44,54 +45,64 @@ export const money = (locale: Locale, n: number) => (locale === "de" || locale =
 const en: PricingPageCopy = {
   meta: {
     title: "Pricing: free forever, or pay once",
-    description: "Showthrough is free forever: unlimited screen recordings with no time limit. Pay once for every feature: {ind} for you, or {team} for your whole team. No per-seat fee, no subscription.",
+    description: "Showthrough is free forever: unlimited screen recordings with no time limit. Pay once for more: {ind} for you, {team} for your whole team, or {business} for all your organizations. No per-seat fee, no subscription.",
   },
   pill: "Pricing",
   h1: "Pay once. Keep it for good.",
-  intro: "Free forever to record and share. Pay once for every feature: {ind} for you, or {team} for your whole team. Every future update included.",
+  intro: "Free forever to record and share. Pay once for more: {ind} for you, {team} for your whole team, or {business} for all your organizations. Every future update included.",
   compareTitle: "Compare every plan.",
-  plans: { free: "Free", individual: "Individual", team: "Team" },
+  plans: { free: "Free", individual: "Individual", team: "Team", business: "Business" },
   startFree: "Start free",
   buy: "Buy for {price}",
   groups: [
     {
       group: "The plan",
       rows: [
-        { label: "Price", cells: ["$0", "{ind} once", "{team} once"] },
-        { label: "How long it lasts", cells: ["Forever", "Forever", "Forever"] },
-        { label: "Every future update", cells: [true, true, true] },
-        { label: "People", cells: ["You", "You", "Your whole team"] },
+        { label: "Price", cells: ["$0", "{ind} once", "{team} once", "{business} once"] },
+        { label: "How long it lasts", cells: ["Forever", "Forever", "Forever", "Forever"] },
+        { label: "Every future update", cells: [true, true, true, true] },
+        { label: "People", cells: ["You", "You", "Your whole team", "Everyone, in every organization"] },
       ],
     },
     {
       group: "Recording and sharing",
       rows: [
-        { label: "Recordings", cells: ["Unlimited, any length", "Unlimited, any length", "Unlimited, any length"] },
-        { label: "Instant, Studio and Screenshot modes", cells: [true, true, true] },
-        { label: "Share link the moment you stop", cells: [true, true, true] },
-        { label: "Download as MP4", cells: [true, true, true] },
-        { label: "Where videos live", cells: ["Your Cloudflare", "Your Cloudflare", "Your Cloudflare"] },
+        { label: "Recordings", cells: ["Unlimited, any length", "Unlimited, any length", "Unlimited, any length", "Unlimited, any length"] },
+        { label: "Instant, Studio and Screenshot modes", cells: [true, true, true, true] },
+        { label: "Share link the moment you stop", cells: [true, true, true, true] },
+        { label: "Download as MP4", cells: [true, true, true, true] },
+        { label: "Where videos live", cells: ["Your Cloudflare", "Your Cloudflare", "Your Cloudflare", "Your Cloudflare"] },
       ],
     },
     {
       group: "Paid features",
       rows: [
-        { label: "Comments, reactions and views", cells: [false, true, true] },
-        { label: "Live notifications", cells: [false, true, true] },
-        { label: "AI captions, titles and summaries", cells: [false, true, true] },
-        { label: "Edit, trim and cut videos", cells: [false, true, true] },
-        { label: "Upload your own videos", cells: [false, true, true] },
-        { label: "Folders and buttons under videos", cells: [false, true, true] },
-        { label: "Hide “Recorded with Showthrough”", cells: [false, true, true] },
+        { label: "Comments, reactions and views", cells: [false, true, true, true] },
+        { label: "Live notifications", cells: [false, true, true, true] },
+        { label: "AI captions, titles and summaries", cells: [false, true, true, true] },
+        { label: "Edit, trim and cut videos", cells: [false, true, true, true] },
+        { label: "Upload your own videos", cells: [false, true, true, true] },
+        { label: "Folders and buttons under videos", cells: [false, true, true, true] },
+        { label: "Hide “Recorded with Showthrough”", cells: [false, true, true, true] },
       ],
     },
     {
       group: "Team and Mac",
       rows: [
-        { label: "Team members", cells: [false, false, "Unlimited"] },
-        { label: "Shared library", cells: [false, false, true] },
-        { label: "Share links on your own domain", cells: [false, false, true] },
-        { label: "Mac licenses for the Mac app", cells: [false, "{indMacs}", "{teamMacs}"] },
+        { label: "Team members", cells: [false, false, "Unlimited", "Unlimited"] },
+        { label: "Shared library", cells: [false, false, true, true] },
+        { label: "Choose who can watch: with a password, only your team, or only people you add", cells: [false, false, true, true] },
+        { label: "Share links on your own domain", cells: [false, false, true, true] },
+        { label: "Mac licenses for the Mac app", cells: [false, "{indMacs}", "{teamMacs}", "{businessMacs}"] },
+      ],
+    },
+    {
+      group: "Organizations",
+      rows: [
+        { label: "Unlimited organizations", cells: [false, false, false, true] },
+        { label: "A separate logo for each", cells: [false, false, false, true] },
+        { label: "A separate custom domain for each", cells: [false, false, false, true] },
+        { label: "Separate people and library for each", cells: [false, false, false, true] },
       ],
     },
   ],
@@ -108,7 +119,7 @@ const en: PricingPageCopy = {
   whereTitle: "Every computer. Every viewer.",
   where: [
     { name: "Chrome extension", where: "Mac, Windows, Linux and ChromeOS", soon: false },
-    { name: "Mac app", where: "{indMacs} Macs on Individual, {teamMacs} on Team", soon: false },
+    { name: "Mac app", where: "{indMacs} Macs on Individual, {teamMacs} on Team, {businessMacs} on Business", soon: false },
     { name: "Watching", where: "Any browser or phone, no account", soon: false },
   ],
   now: "Available now",
@@ -126,13 +137,15 @@ const en: PricingPageCopy = {
   savingsTitle: "What your team saves compared to Loom",
   faqTitle: "Questions. Answered.",
   faq: [
-    ["Is it really a one-time payment?", "Yes. Pay {ind} or {team} once and keep it for good, with every future update. There’s no subscription and nothing renews."],
-    ["What’s the difference between Individual and Team?", "Both have every recording and video feature. Individual is for one person and comes with {indMacs} Mac licenses. Team adds unlimited team members in one shared library, share links on your own domain, and {teamMacs} Mac licenses."],
-    ["Can I move from Individual to Team later?", "Yes. Pay {upgrade} once, from Billing or the team page, and your team turns on straight away. You also get {upgradeMacs} more Mac licenses."],
+    ["Is it really a one-time payment?", "Yes. Pay {ind}, {team} or {business} once and keep it for good, with every future update. There’s no subscription and nothing renews."],
+    ["What’s the difference between Individual, Team and Business?", "Individual is for one person and comes with {indMacs} Mac licenses. Team adds unlimited team members in one shared library, share links on your own domain, a choice of who can watch, and {teamMacs} Mac licenses. Business adds unlimited organizations, each with its own logo, custom domain, people and library, and {businessMacs} Mac licenses."],
+    ["Can I move to a bigger plan later?", "Yes, and you pay only the difference, once: {upgrade} from Individual to Team, {toBusiness} from Team to Business, or {indBusiness} from Individual to Business. You also get more Mac licenses: {teamMacs} in all with Team, {businessMacs} in all with Business."],
+    ["Can I choose who can watch a video?", "Yes, with Team and Business. Set a password, or let in only your team, or only people you add, by email or a whole company. Otherwise anyone with the link can watch, without an account."],
+    ["What is an organization?", "A company, brand or client with its own logo, custom domain, people and library. With Business you can have as many as you like and switch between them."],
     ["What counts as a Mac license?", "One Mac with the Showthrough app activated on it. Deactivate a Mac to move its license to a new one. The Chrome extension doesn’t use licenses: it works on any computer."],
     ["Where do I get the Mac app?", "Download it from showthrough.com/mac and enter your license key. A key comes with every paid plan at no extra cost."],
     ["I bought before Individual and Team existed. What do I have?", "Everything you had, including team members and share links on your own domain. Your Mac licenses are in your dashboard, under Mac licenses."],
-    ["Do people on my team pay anything?", "No. On Team, everyone you invite records into your shared library at no extra cost."],
+    ["Do people on my team pay anything?", "No. On Team and Business, everyone you invite records into your shared library at no extra cost."],
     ["Will Cloudflare charge me?", "Not for most people. Cloudflare’s free plan includes 10 GB of storage. Past that, Cloudflare bills your own account about $0.015 per GB a month. We never charge for storage."],
     ["Can I get a refund?", "Yes, within 7 days of buying. Email {email} from the address you bought with."],
   ],
@@ -142,54 +155,64 @@ const en: PricingPageCopy = {
 const de: PricingPageCopy = {
   meta: {
     title: "Preise: für immer kostenlos oder einmal zahlen",
-    description: "Showthrough ist für immer kostenlos: unbegrenzt viele Bildschirmaufnahmen ohne Zeitlimit. Zahl einmal für alle Funktionen: {ind} für dich oder {team} für dein ganzes Team. Kein Preis pro Person, kein Abo.",
+    description: "Showthrough ist für immer kostenlos: unbegrenzt viele Bildschirmaufnahmen ohne Zeitlimit. Zahl einmal für mehr: {ind} für dich, {team} für dein ganzes Team oder {business} für alle deine Organisationen. Kein Preis pro Person, kein Abo.",
   },
   pill: "Preise",
   h1: "Einmal zahlen. Für immer behalten.",
-  intro: "Aufnehmen und teilen ist für immer kostenlos. Zahl einmal für alle Funktionen: {ind} für dich oder {team} für dein ganzes Team. Alle künftigen Updates inklusive.",
+  intro: "Aufnehmen und teilen ist für immer kostenlos. Zahl einmal für mehr: {ind} für dich, {team} für dein ganzes Team oder {business} für alle deine Organisationen. Alle künftigen Updates inklusive.",
   compareTitle: "Alle Pläne im Vergleich.",
-  plans: { free: "Kostenlos", individual: "Individual", team: "Team" },
+  plans: { free: "Kostenlos", individual: "Individual", team: "Team", business: "Business" },
   startFree: "Kostenlos starten",
   buy: "Für {price} kaufen",
   groups: [
     {
       group: "Der Plan",
       rows: [
-        { label: "Preis", cells: ["0 $", "{ind} einmalig", "{team} einmalig"] },
-        { label: "Wie lange er gilt", cells: ["Für immer", "Für immer", "Für immer"] },
-        { label: "Alle künftigen Updates", cells: [true, true, true] },
-        { label: "Personen", cells: ["Du", "Du", "Dein ganzes Team"] },
+        { label: "Preis", cells: ["0 $", "{ind} einmalig", "{team} einmalig", "{business} einmalig"] },
+        { label: "Wie lange er gilt", cells: ["Für immer", "Für immer", "Für immer", "Für immer"] },
+        { label: "Alle künftigen Updates", cells: [true, true, true, true] },
+        { label: "Personen", cells: ["Du", "Du", "Dein ganzes Team", "Alle, in jeder Organisation"] },
       ],
     },
     {
       group: "Aufnehmen und teilen",
       rows: [
-        { label: "Aufnahmen", cells: ["Unbegrenzt, jede Länge", "Unbegrenzt, jede Länge", "Unbegrenzt, jede Länge"] },
-        { label: "Instant-, Studio- und Screenshot-Modus", cells: [true, true, true] },
-        { label: "Link zum Teilen, sobald du stoppst", cells: [true, true, true] },
-        { label: "Als MP4 herunterladen", cells: [true, true, true] },
-        { label: "Wo die Videos liegen", cells: ["Dein Cloudflare", "Dein Cloudflare", "Dein Cloudflare"] },
+        { label: "Aufnahmen", cells: ["Unbegrenzt, jede Länge", "Unbegrenzt, jede Länge", "Unbegrenzt, jede Länge", "Unbegrenzt, jede Länge"] },
+        { label: "Instant-, Studio- und Screenshot-Modus", cells: [true, true, true, true] },
+        { label: "Link zum Teilen, sobald du stoppst", cells: [true, true, true, true] },
+        { label: "Als MP4 herunterladen", cells: [true, true, true, true] },
+        { label: "Wo die Videos liegen", cells: ["Dein Cloudflare", "Dein Cloudflare", "Dein Cloudflare", "Dein Cloudflare"] },
       ],
     },
     {
       group: "Bezahlte Funktionen",
       rows: [
-        { label: "Kommentare, Reaktionen und Aufrufe", cells: [false, true, true] },
-        { label: "Live-Benachrichtigungen", cells: [false, true, true] },
-        { label: "KI-Untertitel, -Titel und -Zusammenfassungen", cells: [false, true, true] },
-        { label: "Videos bearbeiten, kürzen und schneiden", cells: [false, true, true] },
-        { label: "Eigene Videos hochladen", cells: [false, true, true] },
-        { label: "Ordner und Buttons unter Videos", cells: [false, true, true] },
-        { label: "„Recorded with Showthrough“ ausblenden", cells: [false, true, true] },
+        { label: "Kommentare, Reaktionen und Aufrufe", cells: [false, true, true, true] },
+        { label: "Live-Benachrichtigungen", cells: [false, true, true, true] },
+        { label: "KI-Untertitel, -Titel und -Zusammenfassungen", cells: [false, true, true, true] },
+        { label: "Videos bearbeiten, kürzen und schneiden", cells: [false, true, true, true] },
+        { label: "Eigene Videos hochladen", cells: [false, true, true, true] },
+        { label: "Ordner und Buttons unter Videos", cells: [false, true, true, true] },
+        { label: "„Recorded with Showthrough“ ausblenden", cells: [false, true, true, true] },
       ],
     },
     {
       group: "Team und Mac",
       rows: [
-        { label: "Teammitglieder", cells: [false, false, "Unbegrenzt"] },
-        { label: "Gemeinsame Bibliothek", cells: [false, false, true] },
-        { label: "Teilen-Links auf deiner eigenen Domain", cells: [false, false, true] },
-        { label: "Mac-Lizenzen für die Mac-App", cells: [false, "{indMacs}", "{teamMacs}"] },
+        { label: "Teammitglieder", cells: [false, false, "Unbegrenzt", "Unbegrenzt"] },
+        { label: "Gemeinsame Bibliothek", cells: [false, false, true, true] },
+        { label: "Bestimmen, wer zuschauen kann: mit Passwort, nur dein Team oder nur Personen, die du hinzufügst", cells: [false, false, true, true] },
+        { label: "Teilen-Links auf deiner eigenen Domain", cells: [false, false, true, true] },
+        { label: "Mac-Lizenzen für die Mac-App", cells: [false, "{indMacs}", "{teamMacs}", "{businessMacs}"] },
+      ],
+    },
+    {
+      group: "Organisationen",
+      rows: [
+        { label: "Unbegrenzt viele Organisationen", cells: [false, false, false, true] },
+        { label: "Ein eigenes Logo für jede", cells: [false, false, false, true] },
+        { label: "Eine eigene Domain für jede", cells: [false, false, false, true] },
+        { label: "Eigene Mitglieder und eine eigene Bibliothek für jede", cells: [false, false, false, true] },
       ],
     },
   ],
@@ -206,7 +229,7 @@ const de: PricingPageCopy = {
   whereTitle: "Jeder Computer. Alle Zuschauer.",
   where: [
     { name: "Chrome-Erweiterung", where: "Mac, Windows, Linux und ChromeOS", soon: false },
-    { name: "Mac-App", where: "{indMacs} Macs mit Individual, {teamMacs} mit Team", soon: false },
+    { name: "Mac-App", where: "{indMacs} Macs mit Individual, {teamMacs} mit Team, {businessMacs} mit Business", soon: false },
     { name: "Ansehen", where: "Jeder Browser oder jedes Handy, ohne Konto", soon: false },
   ],
   now: "Jetzt verfügbar",
@@ -224,13 +247,15 @@ const de: PricingPageCopy = {
   savingsTitle: "So viel spart dein Team im Vergleich zu Loom",
   faqTitle: "Fragen. Beantwortet.",
   faq: [
-    ["Ist es wirklich eine einmalige Zahlung?", "Ja. Zahl einmal {ind} oder {team} und behalte es für immer, mit allen künftigen Updates. Es gibt kein Abo und nichts verlängert sich."],
-    ["Was ist der Unterschied zwischen Individual und Team?", "Beide haben alle Aufnahme- und Videofunktionen. Individual ist für eine Person und enthält {indMacs} Mac-Lizenzen. Team fügt unbegrenzt viele Teammitglieder in einer gemeinsamen Bibliothek und Teilen-Links auf deiner eigenen Domain hinzu und enthält {teamMacs} Mac-Lizenzen."],
-    ["Kann ich später von Individual zu Team wechseln?", "Ja. Zahl einmal {upgrade} über die Abrechnung oder die Team-Seite, und dein Team ist sofort freigeschaltet. Dazu bekommst du {upgradeMacs} weitere Mac-Lizenzen."],
+    ["Ist es wirklich eine einmalige Zahlung?", "Ja. Zahl einmal {ind}, {team} oder {business} und behalte es für immer, mit allen künftigen Updates. Es gibt kein Abo und nichts verlängert sich."],
+    ["Was ist der Unterschied zwischen Individual, Team und Business?", "Individual ist für eine Person und enthält {indMacs} Mac-Lizenzen. Team fügt unbegrenzt viele Teammitglieder in einer gemeinsamen Bibliothek und Teilen-Links auf deiner eigenen Domain hinzu, du bestimmst, wer zuschauen kann, und es enthält {teamMacs} Mac-Lizenzen. Business fügt unbegrenzt viele Organisationen hinzu, jede mit eigenem Logo, eigener Domain, eigenen Mitgliedern und eigener Bibliothek, und enthält {businessMacs} Mac-Lizenzen."],
+    ["Kann ich später in einen größeren Plan wechseln?", "Ja, und du zahlst nur einmal die Differenz: {upgrade} von Individual zu Team, {toBusiness} von Team zu Business oder {indBusiness} von Individual zu Business. Du bekommst auch mehr Mac-Lizenzen: insgesamt {teamMacs} mit Team, insgesamt {businessMacs} mit Business."],
+    ["Kann ich bestimmen, wer ein Video ansehen kann?", "Ja, mit Team und Business. Leg ein Passwort fest oder lass nur dein Team zuschauen oder nur Personen, die du hinzufügst, per E-Mail oder gleich eine ganze Firma. Sonst kann jeder mit dem Link zuschauen, ohne Konto."],
+    ["Was ist eine Organisation?", "Eine Firma, eine Marke oder ein Kunde mit eigenem Logo, eigener Domain, eigenen Mitgliedern und eigener Bibliothek. Mit Business kannst du beliebig viele haben und zwischen ihnen wechseln."],
     ["Was zählt als Mac-Lizenz?", "Ein Mac, auf dem die Showthrough-App aktiviert ist. Deaktiviere einen Mac, um seine Lizenz auf einen neuen zu übertragen. Die Chrome-Erweiterung braucht keine Lizenz: Sie läuft auf jedem Computer."],
     ["Wo bekomme ich die Mac-App?", "Lade sie auf showthrough.com/mac herunter und gib deinen Lizenzschlüssel ein. Ein Schlüssel ist in jedem bezahlten Plan ohne Aufpreis enthalten."],
     ["Ich habe gekauft, bevor es Individual und Team gab. Was habe ich?", "Alles, was du hattest, auch Teammitglieder und Teilen-Links auf deiner eigenen Domain. Deine Mac-Lizenzen findest du im Dashboard unter Mac-Lizenzen."],
-    ["Zahlen die Personen in meinem Team etwas?", "Nein. Mit Team nehmen alle, die du einlädst, ohne Aufpreis in deine gemeinsame Bibliothek auf."],
+    ["Zahlen die Personen in meinem Team etwas?", "Nein. Mit Team und Business nehmen alle, die du einlädst, ohne Aufpreis in deine gemeinsame Bibliothek auf."],
     ["Berechnet mir Cloudflare etwas?", "Für die meisten nicht. Der kostenlose Plan von Cloudflare enthält 10 GB Speicher. Darüber hinaus berechnet Cloudflare deinem eigenen Konto etwa 0,015 $ pro GB im Monat. Wir berechnen nie etwas für Speicher."],
     ["Kann ich mein Geld zurückbekommen?", "Ja, innerhalb von 7 Tagen nach dem Kauf. Schreib an {email} von der Adresse, mit der du gekauft hast."],
   ],
@@ -240,54 +265,64 @@ const de: PricingPageCopy = {
 const fr: PricingPageCopy = {
   meta: {
     title: "Tarifs : gratuit pour toujours, ou un seul paiement",
-    description: "Showthrough est gratuit pour toujours : enregistrements d’écran illimités, sans limite de durée. Payez une fois pour toutes les fonctionnalités : {ind} pour vous, ou {team} pour toute votre équipe. Pas de prix par personne, pas d’abonnement.",
+    description: "Showthrough est gratuit pour toujours : enregistrements d’écran illimités, sans limite de durée. Payez une fois pour plus : {ind} pour vous, {team} pour toute votre équipe ou {business} pour toutes vos organisations. Pas de prix par personne, pas d’abonnement.",
   },
   pill: "Tarifs",
   h1: "Payez une fois. Gardez-le pour de bon.",
-  intro: "Enregistrer et partager reste gratuit pour toujours. Payez une fois pour toutes les fonctionnalités : {ind} pour vous, ou {team} pour toute votre équipe. Toutes les mises à jour futures incluses.",
+  intro: "Enregistrer et partager reste gratuit pour toujours. Payez une fois pour plus : {ind} pour vous, {team} pour toute votre équipe ou {business} pour toutes vos organisations. Toutes les mises à jour futures incluses.",
   compareTitle: "Comparez les formules.",
-  plans: { free: "Gratuit", individual: "Individual", team: "Team" },
+  plans: { free: "Gratuit", individual: "Individual", team: "Team", business: "Business" },
   startFree: "Commencer gratuitement",
   buy: "Acheter pour {price}",
   groups: [
     {
       group: "La formule",
       rows: [
-        { label: "Prix", cells: ["0 $", "{ind} une fois", "{team} une fois"] },
-        { label: "Durée", cells: ["Pour toujours", "Pour toujours", "Pour toujours"] },
-        { label: "Toutes les mises à jour futures", cells: [true, true, true] },
-        { label: "Personnes", cells: ["Vous", "Vous", "Toute votre équipe"] },
+        { label: "Prix", cells: ["0 $", "{ind} une fois", "{team} une fois", "{business} une fois"] },
+        { label: "Durée", cells: ["Pour toujours", "Pour toujours", "Pour toujours", "Pour toujours"] },
+        { label: "Toutes les mises à jour futures", cells: [true, true, true, true] },
+        { label: "Personnes", cells: ["Vous", "Vous", "Toute votre équipe", "Tout le monde, dans chaque organisation"] },
       ],
     },
     {
       group: "Enregistrer et partager",
       rows: [
-        { label: "Enregistrements", cells: ["Illimités, toute durée", "Illimités, toute durée", "Illimités, toute durée"] },
-        { label: "Modes Instant, Studio et Capture", cells: [true, true, true] },
-        { label: "Lien de partage dès l’arrêt", cells: [true, true, true] },
-        { label: "Téléchargement en MP4", cells: [true, true, true] },
-        { label: "Où sont les vidéos", cells: ["Votre Cloudflare", "Votre Cloudflare", "Votre Cloudflare"] },
+        { label: "Enregistrements", cells: ["Illimités, toute durée", "Illimités, toute durée", "Illimités, toute durée", "Illimités, toute durée"] },
+        { label: "Modes Instant, Studio et Capture", cells: [true, true, true, true] },
+        { label: "Lien de partage dès l’arrêt", cells: [true, true, true, true] },
+        { label: "Téléchargement en MP4", cells: [true, true, true, true] },
+        { label: "Où sont les vidéos", cells: ["Votre Cloudflare", "Votre Cloudflare", "Votre Cloudflare", "Votre Cloudflare"] },
       ],
     },
     {
       group: "Fonctionnalités payantes",
       rows: [
-        { label: "Commentaires, réactions et vues", cells: [false, true, true] },
-        { label: "Notifications en direct", cells: [false, true, true] },
-        { label: "Sous-titres, titres et résumés par IA", cells: [false, true, true] },
-        { label: "Montage : couper et raccourcir", cells: [false, true, true] },
-        { label: "Importer vos vidéos", cells: [false, true, true] },
-        { label: "Dossiers et boutons sous les vidéos", cells: [false, true, true] },
-        { label: "Masquer « Recorded with Showthrough »", cells: [false, true, true] },
+        { label: "Commentaires, réactions et vues", cells: [false, true, true, true] },
+        { label: "Notifications en direct", cells: [false, true, true, true] },
+        { label: "Sous-titres, titres et résumés par IA", cells: [false, true, true, true] },
+        { label: "Montage : couper et raccourcir", cells: [false, true, true, true] },
+        { label: "Importer vos vidéos", cells: [false, true, true, true] },
+        { label: "Dossiers et boutons sous les vidéos", cells: [false, true, true, true] },
+        { label: "Masquer « Recorded with Showthrough »", cells: [false, true, true, true] },
       ],
     },
     {
       group: "Équipe et Mac",
       rows: [
-        { label: "Membres d’équipe", cells: [false, false, "Illimités"] },
-        { label: "Bibliothèque partagée", cells: [false, false, true] },
-        { label: "Liens de partage sur votre propre domaine", cells: [false, false, true] },
-        { label: "Licences Mac pour l’app Mac", cells: [false, "{indMacs}", "{teamMacs}"] },
+        { label: "Membres d’équipe", cells: [false, false, "Illimités", "Illimités"] },
+        { label: "Bibliothèque partagée", cells: [false, false, true, true] },
+        { label: "Choisir qui peut regarder : avec un mot de passe, seulement votre équipe, ou seulement les personnes que vous ajoutez", cells: [false, false, true, true] },
+        { label: "Liens de partage sur votre propre domaine", cells: [false, false, true, true] },
+        { label: "Licences Mac pour l’app Mac", cells: [false, "{indMacs}", "{teamMacs}", "{businessMacs}"] },
+      ],
+    },
+    {
+      group: "Organisations",
+      rows: [
+        { label: "Organisations illimitées", cells: [false, false, false, true] },
+        { label: "Un logo propre à chacune", cells: [false, false, false, true] },
+        { label: "Un domaine propre à chacune", cells: [false, false, false, true] },
+        { label: "Des membres et une bibliothèque propres à chacune", cells: [false, false, false, true] },
       ],
     },
   ],
@@ -304,7 +339,7 @@ const fr: PricingPageCopy = {
   whereTitle: "Chaque ordinateur. Chaque spectateur.",
   where: [
     { name: "Extension Chrome", where: "Mac, Windows, Linux et ChromeOS", soon: false },
-    { name: "App Mac", where: "{indMacs} Mac avec Individual, {teamMacs} avec Team", soon: false },
+    { name: "App Mac", where: "{indMacs} Mac avec Individual, {teamMacs} avec Team, {businessMacs} avec Business", soon: false },
     { name: "Visionnage", where: "N’importe quel navigateur ou téléphone, sans compte", soon: false },
   ],
   now: "Disponible",
@@ -322,13 +357,15 @@ const fr: PricingPageCopy = {
   savingsTitle: "Ce que votre équipe économise par rapport à Loom",
   faqTitle: "Vos questions. Nos réponses.",
   faq: [
-    ["Est-ce vraiment un paiement unique ?", "Oui. Payez {ind} ou {team} une fois et gardez-le pour de bon, avec toutes les mises à jour futures. Pas d’abonnement, rien ne se renouvelle."],
-    ["Quelle différence entre Individual et Team ?", "Les deux ont toutes les fonctionnalités d’enregistrement et de vidéo. Individual est pour une personne et inclut {indMacs} licences Mac. Team ajoute des membres d’équipe illimités dans une bibliothèque partagée et des liens de partage sur votre propre domaine, et inclut {teamMacs} licences Mac."],
-    ["Puis-je passer d’Individual à Team plus tard ?", "Oui. Payez {upgrade} une fois, depuis la facturation ou la page équipe, et votre équipe est activée tout de suite. Vous recevez aussi {upgradeMacs} licences Mac en plus."],
+    ["Est-ce vraiment un paiement unique ?", "Oui. Payez {ind}, {team} ou {business} une fois et gardez-le pour de bon, avec toutes les mises à jour futures. Pas d’abonnement, rien ne se renouvelle."],
+    ["Quelle différence entre Individual, Team et Business ?", "Individual est pour une personne et inclut {indMacs} licences Mac. Team ajoute des membres d’équipe illimités dans une bibliothèque partagée, des liens de partage sur votre propre domaine et le choix de qui peut regarder, et inclut {teamMacs} licences Mac. Business ajoute des organisations illimitées, chacune avec son logo, son domaine, ses membres et sa bibliothèque, et inclut {businessMacs} licences Mac."],
+    ["Puis-je passer à une formule supérieure plus tard ?", "Oui, et vous ne payez que la différence, une seule fois : {upgrade} d’Individual à Team, {toBusiness} de Team à Business ou {indBusiness} d’Individual à Business. Vous recevez aussi plus de licences Mac : {teamMacs} en tout avec Team, {businessMacs} en tout avec Business."],
+    ["Puis-je choisir qui peut regarder une vidéo ?", "Oui, avec Team et Business. Ajoutez un mot de passe, ou n’autorisez que votre équipe, ou seulement les personnes que vous ajoutez, par e-mail ou toute une entreprise. Sinon, toute personne qui a le lien peut regarder, sans compte."],
+    ["Qu’est-ce qu’une organisation ?", "Une entreprise, une marque ou un client avec son logo, son domaine, ses membres et sa bibliothèque. Avec Business, vous pouvez en avoir autant que vous voulez et passer de l’une à l’autre."],
     ["Qu’est-ce qu’une licence Mac ?", "Un Mac sur lequel l’app Showthrough est activée. Désactivez un Mac pour transférer sa licence sur un nouveau. L’extension Chrome n’utilise pas de licence : elle fonctionne sur tout ordinateur."],
     ["Où télécharger l’app Mac ?", "Sur showthrough.com/mac, puis saisissez votre clé de licence. Une clé est incluse dans chaque formule payante sans supplément."],
     ["J’ai acheté avant Individual et Team. Qu’est-ce que j’ai ?", "Tout ce que vous aviez, y compris les membres d’équipe et les liens de partage sur votre propre domaine. Vos licences Mac sont dans votre tableau de bord, sous Licences Mac."],
-    ["Les membres de mon équipe paient-ils quelque chose ?", "Non. Avec Team, chaque personne invitée enregistre dans votre bibliothèque partagée sans frais supplémentaires."],
+    ["Les membres de mon équipe paient-ils quelque chose ?", "Non. Avec Team et Business, chaque personne invitée enregistre dans votre bibliothèque partagée sans frais supplémentaires."],
     ["Cloudflare va-t-il me facturer ?", "Pas pour la plupart des gens. L’offre gratuite de Cloudflare inclut 10 Go de stockage. Au-delà, Cloudflare facture votre propre compte environ 0,015 $ par Go et par mois. Nous ne facturons jamais le stockage."],
     ["Puis-je être remboursé ?", "Oui, dans les 7 jours suivant l’achat. Écrivez à {email} depuis l’adresse utilisée pour l’achat."],
   ],
@@ -338,54 +375,64 @@ const fr: PricingPageCopy = {
 const ja: PricingPageCopy = {
   meta: {
     title: "料金：ずっと無料、または一回払い",
-    description: "Showthroughはずっと無料。画面録画は無制限で、時間制限もありません。一回払いですべての機能が使えます：個人なら{ind}、チーム全員なら{team}。人数課金もサブスクもありません。",
+    description: "Showthroughはずっと無料。画面録画は無制限で、時間制限もありません。もっと使うなら一回払い：個人なら{ind}、チーム全員なら{team}、すべての組織なら{business}。人数課金もサブスクもありません。",
   },
   pill: "料金",
   h1: "一回払いで、ずっと使える。",
-  intro: "録画と共有はずっと無料。一回払いですべての機能が使えます：個人なら{ind}、チーム全員なら{team}。今後のアップデートもすべて込みです。",
+  intro: "録画と共有はずっと無料。もっと使うなら一回払い：個人なら{ind}、チーム全員なら{team}、すべての組織なら{business}。今後のアップデートもすべて込みです。",
   compareTitle: "すべてのプランを比較",
-  plans: { free: "無料", individual: "Individual", team: "Team" },
+  plans: { free: "無料", individual: "Individual", team: "Team", business: "Business" },
   startFree: "無料で始める",
   buy: "{price}で購入",
   groups: [
     {
       group: "プラン",
       rows: [
-        { label: "価格", cells: ["$0", "{ind}（一回払い）", "{team}（一回払い）"] },
-        { label: "利用期間", cells: ["ずっと", "ずっと", "ずっと"] },
-        { label: "今後のアップデートすべて", cells: [true, true, true] },
-        { label: "利用人数", cells: ["あなた", "あなた", "チーム全員"] },
+        { label: "価格", cells: ["$0", "{ind}（一回払い）", "{team}（一回払い）", "{business}（一回払い）"] },
+        { label: "利用期間", cells: ["ずっと", "ずっと", "ずっと", "ずっと"] },
+        { label: "今後のアップデートすべて", cells: [true, true, true, true] },
+        { label: "利用人数", cells: ["あなた", "あなた", "チーム全員", "すべての組織の全員"] },
       ],
     },
     {
       group: "録画と共有",
       rows: [
-        { label: "録画", cells: ["無制限、長さ自由", "無制限、長さ自由", "無制限、長さ自由"] },
-        { label: "Instant・Studio・Screenshotモード", cells: [true, true, true] },
-        { label: "止めた瞬間に共有リンク", cells: [true, true, true] },
-        { label: "MP4でダウンロード", cells: [true, true, true] },
-        { label: "動画の保存先", cells: ["あなたのCloudflare", "あなたのCloudflare", "あなたのCloudflare"] },
+        { label: "録画", cells: ["無制限、長さ自由", "無制限、長さ自由", "無制限、長さ自由", "無制限、長さ自由"] },
+        { label: "Instant・Studio・Screenshotモード", cells: [true, true, true, true] },
+        { label: "止めた瞬間に共有リンク", cells: [true, true, true, true] },
+        { label: "MP4でダウンロード", cells: [true, true, true, true] },
+        { label: "動画の保存先", cells: ["あなたのCloudflare", "あなたのCloudflare", "あなたのCloudflare", "あなたのCloudflare"] },
       ],
     },
     {
       group: "有料機能",
       rows: [
-        { label: "コメント、リアクション、再生数", cells: [false, true, true] },
-        { label: "リアルタイム通知", cells: [false, true, true] },
-        { label: "AIによる字幕、タイトル、要約", cells: [false, true, true] },
-        { label: "動画の編集・トリミング・カット", cells: [false, true, true] },
-        { label: "手持ちの動画をアップロード", cells: [false, true, true] },
-        { label: "フォルダと動画下のボタン", cells: [false, true, true] },
-        { label: "「Recorded with Showthrough」を非表示", cells: [false, true, true] },
+        { label: "コメント、リアクション、再生数", cells: [false, true, true, true] },
+        { label: "リアルタイム通知", cells: [false, true, true, true] },
+        { label: "AIによる字幕、タイトル、要約", cells: [false, true, true, true] },
+        { label: "動画の編集・トリミング・カット", cells: [false, true, true, true] },
+        { label: "手持ちの動画をアップロード", cells: [false, true, true, true] },
+        { label: "フォルダと動画下のボタン", cells: [false, true, true, true] },
+        { label: "「Recorded with Showthrough」を非表示", cells: [false, true, true, true] },
       ],
     },
     {
       group: "チームとMac",
       rows: [
-        { label: "チームメンバー", cells: [false, false, "無制限"] },
-        { label: "共有ライブラリ", cells: [false, false, true] },
-        { label: "独自ドメインの共有リンク", cells: [false, false, true] },
-        { label: "Macアプリのライセンス", cells: [false, "{indMacs}", "{teamMacs}"] },
+        { label: "チームメンバー", cells: [false, false, "無制限", "無制限"] },
+        { label: "共有ライブラリ", cells: [false, false, true, true] },
+        { label: "見られる人を選ぶ：パスワード付き、チームだけ、追加した人だけ", cells: [false, false, true, true] },
+        { label: "独自ドメインの共有リンク", cells: [false, false, true, true] },
+        { label: "Macアプリのライセンス", cells: [false, "{indMacs}", "{teamMacs}", "{businessMacs}"] },
+      ],
+    },
+    {
+      group: "組織",
+      rows: [
+        { label: "組織は無制限", cells: [false, false, false, true] },
+        { label: "組織ごとに別のロゴ", cells: [false, false, false, true] },
+        { label: "組織ごとに別の独自ドメイン", cells: [false, false, false, true] },
+        { label: "メンバーとライブラリも組織ごと", cells: [false, false, false, true] },
       ],
     },
   ],
@@ -402,7 +449,7 @@ const ja: PricingPageCopy = {
   whereTitle: "どのパソコンでも。誰でも見られる。",
   where: [
     { name: "Chrome拡張機能", where: "Mac、Windows、Linux、ChromeOS", soon: false },
-    { name: "Macアプリ", where: "IndividualはMac {indMacs}台、Teamは{teamMacs}台", soon: false },
+    { name: "Macアプリ", where: "IndividualはMac {indMacs}台、Teamは{teamMacs}台、Businessは{businessMacs}台", soon: false },
     { name: "視聴", where: "どのブラウザやスマホでも、アカウント不要", soon: false },
   ],
   now: "公開中",
@@ -420,13 +467,15 @@ const ja: PricingPageCopy = {
   savingsTitle: "Loomと比べてチームが節約できる金額",
   faqTitle: "よくある質問",
   faq: [
-    ["本当に一回払いですか？", "はい。{ind}または{team}を一度払えば、今後のアップデートも含めてずっと使えます。サブスクも自動更新もありません。"],
-    ["IndividualとTeamの違いは？", "どちらも録画と動画の機能はすべて使えます。Individualは1人用で、Macライセンスが{indMacs}台分付きます。Teamは共有ライブラリにメンバーを無制限に招待でき、独自ドメインの共有リンクも使えます。Macライセンスは{teamMacs}台分です。"],
-    ["あとからIndividualからTeamに変更できますか？", "はい。請求ページかチームページから{upgrade}を一度払えば、すぐにチーム機能が使えます。Macライセンスも{upgradeMacs}台分追加されます。"],
+    ["本当に一回払いですか？", "はい。{ind}、{team}、{business}のいずれかを一度払えば、今後のアップデートも含めてずっと使えます。サブスクも自動更新もありません。"],
+    ["Individual、Team、Businessの違いは？", "Individualは1人用で、Macライセンスが{indMacs}台分付きます。Teamは共有ライブラリにメンバーを無制限に招待でき、独自ドメインの共有リンクが使え、動画を見られる人も選べます。Macライセンスは{teamMacs}台分です。Businessは組織を無制限に作れ、ロゴ、独自ドメイン、メンバー、ライブラリを組織ごとに分けられます。Macライセンスは{businessMacs}台分です。"],
+    ["あとから上のプランに変更できますか？", "はい。払うのは差額だけで、一回払いです。IndividualからTeamは{upgrade}、TeamからBusinessは{toBusiness}、IndividualからBusinessは{indBusiness}です。Macライセンスも増え、Teamなら合計{teamMacs}台分、Businessなら合計{businessMacs}台分になります。"],
+    ["動画を見られる人を選べますか？", "はい、TeamとBusinessで選べます。パスワードを付ける、チームだけにする、追加した人だけにする（メールアドレスごと、または会社全体）の3つです。選ばなければ、リンクを知っている人は誰でもアカウントなしで見られます。"],
+    ["組織とは何ですか？", "会社、ブランド、クライアントなどの単位で、ロゴ、独自ドメイン、メンバー、ライブラリをそれぞれ別に持てます。Businessなら組織をいくつでも作れ、切り替えて使えます。"],
     ["Macライセンスとは？", "Showthroughアプリを有効にしたMac1台のことです。Macを無効にすれば、そのライセンスを新しいMacに移せます。Chrome拡張機能はライセンス不要で、どのパソコンでも使えます。"],
     ["Macアプリはどこで入手できますか？", "showthrough.com/macからダウンロードし、ライセンスキーを入力してください。キーはすべての有料プランに追加料金なしで付きます。"],
     ["IndividualとTeamができる前に購入しました。何が使えますか？", "これまでどおりすべて使えます。チームメンバーと独自ドメインの共有リンクもそのままです。Macライセンスはダッシュボードの「Macライセンス」にあります。"],
-    ["チームのメンバーは支払いが必要ですか？", "いいえ。Teamなら、招待した人は追加料金なしで共有ライブラリに録画できます。"],
+    ["チームのメンバーは支払いが必要ですか？", "いいえ。TeamとBusinessなら、招待した人は追加料金なしで共有ライブラリに録画できます。"],
     ["Cloudflareから請求されますか？", "ほとんどの人は請求されません。Cloudflareの無料プランには10GBのストレージが含まれます。それを超えると、あなたのCloudflareアカウントに1GBあたり月約0.015ドルが請求されます。私たちがストレージ料金を請求することはありません。"],
     ["返金してもらえますか？", "はい、購入から7日以内なら可能です。購入時のメールアドレスから{email}までご連絡ください。"],
   ],

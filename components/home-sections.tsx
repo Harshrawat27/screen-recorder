@@ -3,7 +3,7 @@ import { CookieSettingsLink } from "@/components/analytics";
 import { Savings } from "@/components/savings";
 import { CheckIcon, LogoMark, buttonClass } from "@/components/ui";
 import { site } from "@/lib/site";
-import { INDIVIDUAL_PRICE, MACS, TEAM_PRICE, UPGRADE_PRICE, WAS_PRICE } from "@/lib/pricing";
+import { BUSINESS_PRICE, INDIVIDUAL_PRICE, MACS, TEAM_PRICE, UPGRADE_PRICE, WAS_PRICE } from "@/lib/pricing";
 import { MacCountdownPill } from "@/components/mac-countdown";
 import { IndiaPricingBanner } from "@/components/india-sale";
 import { type Locale, blogPath, fill, localeNames, localePath, locales, switchHref } from "@/lib/i18n";
@@ -305,17 +305,11 @@ function Check() {
   );
 }
 
-function Dash() {
-  return (
-    <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border border-line-strong text-muted">
-      <svg viewBox="0 0 12 12" className="size-2.5" fill="none" aria-hidden>
-        <path d="M3 6h6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-      </svg>
-    </span>
-  );
-}
-
-/** One plan: name and badge, price, a line under it, the button, then what's included. */
+/**
+ * One plan: name and badge, price, a line under it, the button, then what's included.
+ * On a computer it shares its rows with the cards next to it, so prices, buttons and lists line up.
+ * `wide`: a card across the whole row, with what's included on the right.
+ */
 function PlanCard({
   name,
   badge,
@@ -327,55 +321,68 @@ function PlanCard({
   button,
   items,
   highlight = false,
-  muted = false,
+  wide = false,
 }: {
   name: string;
-  badge: string;
+  badge?: string;
   price: number;
   /** An earlier price, shown struck through before this one. */
   was?: number;
   /** A short line under the price, e.g. how long it lasts. */
   deal?: string;
   unit: string;
-  note: string;
+  note?: string;
   button: React.ReactNode;
-  items: { text: React.ReactNode; key: string; no?: boolean }[];
+  items: { text: React.ReactNode; key: string }[];
   highlight?: boolean;
-  muted?: boolean;
+  wide?: boolean;
 }) {
   return (
     <div
-      aria-disabled={muted || undefined}
       className={`flex flex-col rounded-[24px] bg-surface p-7 sm:p-8 ${highlight ? "border-2 border-text shadow-pop" : "border border-line"} ${
-        muted ? "opacity-60" : ""
+        wide
+          ? "lg:col-span-3 lg:grid lg:grid-cols-3 lg:grid-rows-[auto_auto_auto_1fr] lg:gap-x-13"
+          : "lg:row-span-4 lg:grid lg:grid-rows-subgrid lg:gap-y-0"
       }`}
     >
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-lg font-semibold">{name}</p>
-        <span
-          className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${highlight ? "bg-text text-canvas" : "border border-line text-muted"}`}
-        >
-          {badge}
-        </span>
+      <div>
+        <div className="flex min-h-[26px] items-center justify-between gap-3">
+          <p className="text-lg font-semibold">{name}</p>
+          {badge && (
+            <span
+              className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${highlight ? "bg-text text-canvas" : "border border-line text-muted"}`}
+            >
+              {badge}
+            </span>
+          )}
+        </div>
+        <p className="mt-6 flex flex-wrap items-baseline gap-x-2">
+          {was && (
+            <s className="font-display text-[32px] leading-none text-faint decoration-[1.5px]" style={{ letterSpacing: "-0.02em" }}>
+              ${was}
+            </s>
+          )}
+          <span className="font-display text-[64px] leading-none" style={{ letterSpacing: "-0.03em" }}>
+            ${price}
+          </span>
+          <span className="text-muted">{unit}</span>
+        </p>
       </div>
-      <p className="mt-6 flex items-baseline gap-2">
-        {was && (
-          <s className="font-display text-[32px] leading-none text-faint decoration-[1.5px]" style={{ letterSpacing: "-0.02em" }}>
-            ${was}
-          </s>
-        )}
-        <span className="font-display text-[64px] leading-none" style={{ letterSpacing: "-0.03em" }}>
-          ${price}
-        </span>
-        <span className="text-muted">{unit}</span>
-      </p>
-      {deal && <p className="mt-2 text-[14px] font-medium text-[#D9451F] dark:text-[#FF8A68]">{deal}</p>}
-      <p className="mt-2 min-h-[3em] text-muted">{note}</p>
+      <div>
+        {deal && <p className="mt-2 text-[14px] font-medium text-[#D9451F] dark:text-[#FF8A68]">{deal}</p>}
+        {note && <p className="mt-2 text-muted">{note}</p>}
+      </div>
       <div className="mt-6">{button}</div>
-      <ul className="mt-7 space-y-3 border-t border-line pt-6 text-[15px]">
+      <ul
+        className={`mt-7 border-t border-line pt-6 text-[15px] ${
+          wide
+            ? "grid gap-3 lg:col-span-2 lg:col-start-2 lg:row-span-4 lg:row-start-1 lg:mt-0 lg:grid-cols-2 lg:content-center lg:gap-x-10 lg:gap-y-5 lg:border-l lg:border-t-0 lg:pl-13 lg:pt-0"
+            : "space-y-3"
+        }`}
+      >
         {items.map((item) => (
           <li key={item.key} className="flex items-start gap-3">
-            {item.no ? <Dash /> : <Check />}
+            <Check />
             <span>{item.text}</span>
           </li>
         ))}
@@ -384,7 +391,7 @@ function PlanCard({
   );
 }
 
-/** The three plans side by side: Free, Individual, Team. */
+/** The plans: Free across the top, then Individual, Team and Business side by side. */
 export function PlanCards({ locale = "en", className = "" }: { locale?: Locale; className?: string }) {
   const t = homeCopy(locale).pricing;
   const roadmapLink = (text: string) => (
@@ -400,6 +407,7 @@ export function PlanCards({ locale = "en", className = "" }: { locale?: Locale; 
       </div>
       <div className="grid items-stretch gap-5 lg:grid-cols-3">
         <PlanCard
+          wide
           name={t.free}
           badge={t.forever}
           price={0}
@@ -417,7 +425,7 @@ export function PlanCards({ locale = "en", className = "" }: { locale?: Locale; 
           badge={t.launchBadge}
           price={INDIVIDUAL_PRICE}
           was={WAS_PRICE.individual}
-        deal={fill(t.launchNote, { was: WAS_PRICE.individual })}
+          deal={fill(t.launchNote, { was: WAS_PRICE.individual })}
           unit={t.once}
           note={t.tiers.individual.note}
           highlight
@@ -437,7 +445,7 @@ export function PlanCards({ locale = "en", className = "" }: { locale?: Locale; 
           badge={t.launchBadge}
           price={TEAM_PRICE}
           was={WAS_PRICE.team}
-        deal={fill(t.launchNote, { was: WAS_PRICE.team })}
+          deal={fill(t.launchNote, { was: WAS_PRICE.team })}
           unit={t.once}
           note={t.tiers.team.note}
           button={
@@ -450,6 +458,21 @@ export function PlanCards({ locale = "en", className = "" }: { locale?: Locale; 
             ...t.teamIncluded.map((text) => ({ key: text, text })),
             { key: "macs", text: fill(t.macs, { n: MACS.team }) },
             { key: "updates", text: roadmapLink(t.tiers.team.updates) },
+          ]}
+        />
+        <PlanCard
+          name={t.tiers.business.name}
+          price={BUSINESS_PRICE}
+          unit={t.once}
+          button={
+            <a href="/buy?plan=business" className={buttonClass("secondary", "lg", "w-full !px-2")}>
+              {fill(t.buyBusiness, { price: BUSINESS_PRICE })}
+            </a>
+          }
+          items={[
+            { key: "all", text: t.businessEverything },
+            ...t.businessIncluded.map((text) => ({ key: text, text })),
+            { key: "macs", text: fill(t.macs, { n: MACS.business }) },
           ]}
         />
       </div>
@@ -475,7 +498,7 @@ export function Pricing({ notice, locale = "en" }: { sold?: number; price?: numb
           <Link href="/roadmap" className="underline underline-offset-2 hover:text-text">
             {t.updatesLink}
           </Link>
-          {fill(t.updatesAfter, { upgrade: UPGRADE_PRICE })}
+          {fill(t.updatesAfter, { upgrade: UPGRADE_PRICE, toBusiness: BUSINESS_PRICE - TEAM_PRICE, indBusiness: BUSINESS_PRICE - INDIVIDUAL_PRICE })}
         </p>
         <p className="mx-auto mt-3 max-w-3xl text-center text-sm leading-relaxed text-faint">{t.footnote}</p>
 
@@ -514,7 +537,7 @@ const faqs: { q: string; a: React.ReactNode; text?: string }[] = [
   },
   {
     q: "What's the difference between Free and paid?",
-    a: "Free gives you everything to record and share: unlimited recordings of any length, screen, camera and mic, share links anyone can watch, search, Recent and Watch later, and MP4 downloads. Paid, a one-time payment, adds comments and reactions with view counts, live notifications, AI, folders, buttons under your videos, and share pages without \"Recorded with Showthrough\". Team adds your whole team, with no per-seat pricing.",
+    a: "Free gives you everything to record and share: unlimited recordings of any length, screen, camera and mic, share links anyone can watch, search, Recent and Watch later, and MP4 downloads. Paid, a one-time payment, adds comments and reactions with view counts, live notifications, AI, folders, buttons under your videos, and share pages without \"Recorded with Showthrough\". Team adds your whole team, with no per-seat pricing, and lets you choose who can watch. Business adds unlimited organizations.",
   },
   {
     q: "Do I need a Cloudflare account?",
@@ -554,16 +577,7 @@ const faqs: { q: string; a: React.ReactNode; text?: string }[] = [
   },
   {
     q: "Who can watch my videos?",
-    text: "Anyone you send the link to. Viewers don't need an account. Password-protected and private links are on the roadmap.",
-    a: (
-      <>
-        Anyone you send the link to. Viewers don&rsquo;t need an account. Password-protected and private links are on the{" "}
-        <Link href="/roadmap" className="underline underline-offset-2 hover:text-text">
-          roadmap
-        </Link>
-        .
-      </>
-    ),
+    a: "Anyone you send the link to, without an account. With Team and Business you can also choose who can watch: with a password, only your team, or only people you add, by email or a whole company.",
   },
   {
     q: "Does it work on Windows and Chromebooks?",
@@ -579,12 +593,12 @@ const faqs: { q: string; a: React.ReactNode; text?: string }[] = [
     ),
   },
   {
-    q: "Individual or Team?",
-    a: `Individual ($${INDIVIDUAL_PRICE} once) gives one person every feature, with ${MACS.individual} Mac licenses. Team ($${TEAM_PRICE} once) adds unlimited team members in one shared library and share links on your own domain, with ${MACS.team} Mac licenses. Both include every future update. Start with Individual and you can move to Team later for $${UPGRADE_PRICE}.`,
+    q: "Individual, Team or Business?",
+    a: `Individual ($${INDIVIDUAL_PRICE} once) is for one person, with ${MACS.individual} Mac licenses. Team ($${TEAM_PRICE} once) adds unlimited team members in one shared library, share links on your own domain and a choice of who can watch, with ${MACS.team} Mac licenses. Business ($${BUSINESS_PRICE} once) adds unlimited organizations, each with its own logo, custom domain, people and library, with ${MACS.business} Mac licenses. All three include every future update. Move up later and you pay only the difference: $${UPGRADE_PRICE} from Individual to Team, $${BUSINESS_PRICE - TEAM_PRICE} from Team to Business, or $${BUSINESS_PRICE - INDIVIDUAL_PRICE} from Individual to Business.`,
   },
   {
     q: "Is it a subscription?",
-    a: "No. Showthrough is free forever, and both paid plans are a one-time payment. Team covers everyone you invite, with no per-seat pricing. The only other cost is Cloudflare storage if you go past their free 10 GB, billed to your own Cloudflare account.",
+    a: "No. Showthrough is free forever, and every paid plan is a one-time payment. Team covers everyone you invite, with no per-seat pricing. The only other cost is Cloudflare storage if you go past their free 10 GB, billed to your own Cloudflare account.",
   },
   {
     q: "Can I get a refund?",

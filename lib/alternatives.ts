@@ -43,7 +43,7 @@ export const alternatives: Alternative[] = [
     name: "Loom",
     pricingUrl: "https://www.loom.com/pricing",
     checked: "10 November 2026",
-    updated: "2026-11-27",
+    updated: "2026-12-26",
     title: "Free Loom alternative with no video or time limits",
     description:
       "Showthrough vs Loom: free forever with no 25-video or 5-minute cap, no per-user bill, and videos stored in your own Cloudflare. An honest comparison, including what Loom does better.",
@@ -74,13 +74,13 @@ export const alternatives: Alternative[] = [
       { label: "AI titles and summaries", them: "On Business + AI", us: "In beta, on the paid plan" },
       { label: "Editing", them: "Trim and edit in Loom", us: "Yes: Studio mode (auto zoom, smooth cursor, backgrounds) and an editor to trim, cut, blur and add text" },
       { label: "Comments and reactions", them: "Yes", us: "Yes, pinned to the moment in the video" },
-      { label: "Password-protected links", them: "Yes", us: "Coming soon" },
+      { label: "Password-protected links", them: "Yes", us: "Yes, on Team and Business" },
       { label: "Team library and invites", them: "Yes", us: "Yes, at no extra cost" },
     ],
     theyWin: [
       "Loom AI writes titles, summaries and chapters and removes filler words. Showthrough's AI captions, titles and summaries are in beta.",
       "Loom has Windows, iPhone and Android apps. Showthrough has the Chrome extension and a Mac app.",
-      "Loom has viewer insights, password-protected links and deep Slack and Atlassian integrations. These are on Showthrough's roadmap, not built.",
+      "Loom has viewer insights and deep Slack and Atlassian integrations. These are on Showthrough's roadmap, not built.",
     ],
     weWin: [
       "Free forever, and the paid plan is one payment instead of per user, per month. The price doesn't grow as your team does.",

@@ -96,6 +96,13 @@ export const teamGuidePages: GuidePage[] = [
     group: "For the admin",
   },
   {
+    slug: "organizations",
+    title: "Run more than one organization",
+    nav: "Organizations",
+    description: "Create an organization, switch between them, change the logo and choose where its videos live. Comes with the Business plan.",
+    group: "For the admin",
+  },
+  {
     slug: "join-a-team",
     title: "Join a team",
     nav: "Join a team",
@@ -117,10 +124,10 @@ export const teamGuidePages: GuidePage[] = [
     group: "For teammates",
   },
   {
-    slug: "who-can-see",
-    title: "Choose who can see a video",
-    nav: "Who can see a video",
-    description: "Share a recording with the whole team, or only with the people you choose.",
+    slug: "who-can-watch",
+    title: "Choose who can watch a video",
+    nav: "Who can watch",
+    description: "Let anyone with the link watch, add a password, or let in only your team or only people you add.",
     group: "For teammates",
   },
   {

@@ -61,6 +61,23 @@ const big: { title: string; body: string; points: string[]; icon: React.ReactNod
 type ShippedItem = { title: string; body: string; href?: string; link?: string };
 const shipped: { week: string; items: ShippedItem[] }[] = [
   {
+    week: "Week 6",
+    items: [
+      {
+        title: "Who can watch",
+        body: "Add a password to a video, or let in only your team or only people you add, by email or a whole company. Part of the Team and Business plans.",
+        href: "/guide/team/who-can-watch",
+        link: "How it works",
+      },
+      {
+        title: "Business plan",
+        body: "Unlimited organizations, each with its own logo, custom domain, people and library.",
+        href: "/guide/team/organizations",
+        link: "How it works",
+      },
+    ],
+  },
+  {
     week: "Weeks 4 and 5",
     items: [
       {
@@ -135,13 +152,12 @@ const shipped: { week: string; items: ShippedItem[] }[] = [
         link: "Team guide",
       },
       { title: "Download as MP4", body: "Save any of your recordings as a regular video file." },
-      { title: "Who can watch", body: "Choose who can see each video, right from the video page." },
+      { title: "Who can see it in your team", body: "Choose which teammates find each video in the library." },
     ],
   },
 ];
 
 const more: { title: string; body: string }[] = [
-  { title: "Private links", body: "Password-protected videos, encrypted so only people with the link or password can watch." },
   { title: "Import from Zight", body: "Move your Zight videos over with their links." },
   { title: "Connect your AI tools", body: "Let Claude and other assistants find and share your videos (MCP)." },
   { title: "Slack previews", body: "Videos play right inside Slack." },
@@ -259,9 +275,9 @@ export default async function RoadmapPage() {
               These are planned too. Tell us what you need most and it moves up the list.
             </p>
           </div>
-          <div className="mt-12 grid gap-px overflow-hidden rounded-[24px] border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-12 grid gap-px overflow-hidden rounded-[24px] border border-line bg-line sm:grid-cols-2 lg:grid-cols-5">
             {more.map((item) => (
-              <div key={item.title} className="bg-surface p-6">
+              <div key={item.title} className="bg-surface p-6 sm:max-lg:last:col-span-2">
                 <h3 className="text-[20px] leading-tight">{item.title}</h3>
                 <p className="mt-2 text-[15px] leading-relaxed text-muted">{item.body}</p>
               </div>

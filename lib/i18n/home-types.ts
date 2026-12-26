@@ -85,22 +85,25 @@ export type HomeCopy = {
     freeIncludes: string[];
     paidHeading: string;
     teamEverything: string; // first line of the Team card
+    businessEverything: string; // first line of the Business card
     savingsTitle: string; // heading above the Loom calculator
-    tiers: { individual: { name: string; updates: string; note: string }; team: { name: string; updates: string; note: string } };
+    tiers: { individual: { name: string; updates: string; note: string }; team: { name: string; updates: string; note: string }; business: { name: string } };
     badges: { open: string; closed: string; ended: string; later: string };
     once: string;
     buy: string; // {price}
     buyTeam: string; // {price}
+    buyBusiness: string; // {price}
     paidIncludes: string;
     included: string[];
     updatesBefore: string;
     updatesLink: string;
     teamIncluded: string[];
+    businessIncluded: string[];
     macs: string; // {n}
     launch: { in: string; live: string; d: string; h: string; m: string; s: string }; // the Mac app countdown
     launchBadge: string;
     launchNote: string; // {was}: the price after the Christmas sale
-    updatesAfter: string; // {upgrade}
+    updatesAfter: string; // what moving up costs: {upgrade} Individual to Team, {toBusiness} Team to Business, {indBusiness} Individual to Business
     footnote: string;
   };
   savings: { people: string; loomOver: string; oursEver: string; keeps: string; note: string };

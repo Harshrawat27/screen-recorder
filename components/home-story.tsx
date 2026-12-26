@@ -232,7 +232,7 @@ export function MacComingSoon({ locale = "en" }: { price?: number; locale?: Loca
             {t.button}
           </a>
         </div>
-        <p className="mt-4 text-sm text-muted">{fill(t.note, { mac: MAC_PRICE, ind: MACS.individual, team: MACS.team })}</p>
+        <p className="mt-4 text-sm text-muted">{fill(t.note, { mac: MAC_PRICE, ind: MACS.individual, team: MACS.team, business: MACS.business })}</p>
       </div>
 
       {/* The Mac app's 3D MacBook, as recorded. */}

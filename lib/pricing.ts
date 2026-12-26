@@ -29,6 +29,8 @@ export const LIFETIME_PRICE = 39;
 export const INDIVIDUAL_PRICE = LIFETIME_PRICE;
 /** Team: every feature, unlimited team members. */
 export const TEAM_PRICE = 79;
+/** Business: everything in Team, with unlimited organizations. */
+export const BUSINESS_PRICE = 199;
 /** Individual to Team. */
 export const UPGRADE_PRICE = TEAM_PRICE - INDIVIDUAL_PRICE;
 /** Mac: the Mac app by itself (/mac). */
@@ -40,7 +42,7 @@ export const MAC_LAUNCH = "2026-12-20T17:00:00+05:30";
 /** The prices shown struck through next to the real ones. */
 export const WAS_PRICE = { individual: 59, team: 99 } as const;
 /** Mac licenses each plan comes with (one license key; this many Macs can use it). */
-export const MACS = { individual: 3, team: 7, upgrade: 4, mac: 1, mac_early: 7, mac_appsumo: 5, mac_appsumo_ind: 3, mac_appsumo_up: 2 } as const;
+export const MACS = { individual: 3, team: 7, business: 30, upgrade: 4, mac: 1, mac_early: 7, mac_appsumo: 5, mac_appsumo_ind: 3, mac_appsumo_up: 2 } as const;
 /** Plans that can't add team members. Every other paid plan can (old ones included). */
 export const NO_TEAM_TIERS: string[] = ["individual", "appsumo_individual"];
 /** Plans that are only a Mac license: they don't unlock the website's paid features. */

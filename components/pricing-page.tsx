@@ -5,7 +5,7 @@ import { CheckIcon, LogoMark, buttonClass } from "@/components/ui";
 import { type Locale, fill } from "@/lib/i18n";
 import { homeCopy } from "@/lib/i18n/home";
 import { money, pricingPageCopy } from "@/lib/i18n/pricing-page";
-import { INDIVIDUAL_PRICE, MACS, TEAM_PRICE, UPGRADE_PRICE } from "@/lib/pricing";
+import { BUSINESS_PRICE, INDIVIDUAL_PRICE, MACS, TEAM_PRICE, UPGRADE_PRICE } from "@/lib/pricing";
 import { site } from "@/lib/site";
 
 // The full pricing page (/pricing and /de, /fr, /ja): the plans, every difference between them,
@@ -17,10 +17,13 @@ function values(locale: Locale) {
   return {
     ind: money(locale, INDIVIDUAL_PRICE),
     team: money(locale, TEAM_PRICE),
+    business: money(locale, BUSINESS_PRICE),
     upgrade: money(locale, UPGRADE_PRICE),
+    toBusiness: money(locale, BUSINESS_PRICE - TEAM_PRICE),
+    indBusiness: money(locale, BUSINESS_PRICE - INDIVIDUAL_PRICE),
     indMacs: MACS.individual,
     teamMacs: MACS.team,
-    upgradeMacs: MACS.upgrade,
+    businessMacs: MACS.business,
     email: site.contactEmail,
   };
 }
@@ -62,15 +65,16 @@ function CompareTable({ locale }: { locale: Locale }) {
     { name: t.plans.free, href: "/start", cta: t.startFree, primary: false },
     { name: t.plans.individual, href: "/buy", cta: fill(t.buy, { price: v.ind }), primary: true },
     { name: t.plans.team, href: "/buy?plan=team", cta: fill(t.buy, { price: v.team }), primary: false },
+    { name: t.plans.business, href: "/buy?plan=business", cta: fill(t.buy, { price: v.business }), primary: false },
   ];
   return (
     <div className="overflow-x-auto rounded-[24px] border border-line bg-surface">
-      <table className="w-full min-w-[720px] border-collapse text-left text-[14px]">
+      <table className="w-full min-w-[900px] border-collapse text-left text-[14px]">
         <thead>
           <tr>
-            <th className="sticky left-0 z-10 w-[34%] bg-surface p-5" />
+            <th className="sticky left-0 z-10 w-[28%] bg-surface p-5" />
             {plans.map((p) => (
-              <th key={p.name} scope="col" className="p-5 text-center align-bottom">
+              <th key={p.name} scope="col" className="w-[18%] p-5 text-center align-bottom">
                 <p className="text-[16px] font-semibold">{p.name}</p>
                 <a href={p.href} className={buttonClass(p.primary ? "primary" : "secondary", "sm", "mt-3 w-full max-w-[11rem]")}>
                   {p.cta}
@@ -82,7 +86,7 @@ function CompareTable({ locale }: { locale: Locale }) {
         {t.groups.map((g) => (
           <tbody key={g.group}>
             <tr className="border-t border-line bg-sunken/50">
-              <th colSpan={4} scope="colgroup" className="sticky left-0 px-5 py-3 text-[13px] font-semibold text-muted">
+              <th colSpan={5} scope="colgroup" className="sticky left-0 px-5 py-3 text-[13px] font-semibold text-muted">
                 {g.group}
               </th>
             </tr>
@@ -108,7 +112,7 @@ function CompareTable({ locale }: { locale: Locale }) {
 function LicensePanel({ locale }: { locale: Locale }) {
   const p = pricingPageCopy(locale).panel;
   return (
-    <div aria-hidden className="rounded-[24px] border border-line bg-surface p-5 shadow-pop sm:p-6">
+    <div aria-hidden className="min-w-0 rounded-[24px] border border-line bg-surface p-5 shadow-pop sm:p-6">
       <div className="flex items-center justify-between gap-3">
         <p className="flex items-center gap-2 font-semibold">
           <LogoMark className="size-5" />

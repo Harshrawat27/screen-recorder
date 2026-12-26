@@ -95,7 +95,7 @@ export const de: HomeCopy = {
   },
   pricing: {
     title: "Für immer kostenlos. Einmal zahlen für mehr.",
-    body: "Loom berechnet jede Person, jeden Monat. Showthrough ist kostenlos zum Aufnehmen und Teilen, ohne Limits. Zahl einmal für alle Funktionen: für dich allein oder für dein ganzes Team.",
+    body: "Loom berechnet jede Person, jeden Monat. Showthrough ist kostenlos zum Aufnehmen und Teilen, ohne Limits. Zahl einmal für mehr: für dich allein, für dein ganzes Team oder für alle deine Organisationen.",
     free: "Kostenlos",
     forever: "Für immer",
     noCard: "keine Kreditkarte nötig",
@@ -111,15 +111,18 @@ export const de: HomeCopy = {
     ],
     paidHeading: "Bezahlt: einmal zahlen, für immer behalten",
     teamEverything: "Alles aus Individual",
+    businessEverything: "Alles aus Team",
     savingsTitle: "So viel spart dein Team im Vergleich zu Loom",
     tiers: {
-      individual: { name: "Individual", updates: "Alle künftigen Updates", note: "Alle Funktionen, für eine Person." },
-      team: { name: "Team", updates: "Alle künftigen Updates", note: "Alle Funktionen, für dein ganzes Team." },
+      individual: { name: "Individual", updates: "Alle künftigen Updates", note: "Kommentare, Bearbeitung und mehr, für eine Person." },
+      team: { name: "Team", updates: "Alle künftigen Updates", note: "Alle Videofunktionen, für dein ganzes Team." },
+      business: { name: "Business" },
     },
     badges: { open: "Jetzt erhältlich", closed: "Geschlossen", ended: "Beendet", later: "Demnächst" },
     once: "einmalig",
     buy: "Für {price} $ kaufen",
     buyTeam: "Team für {price} $ kaufen",
+    buyBusiness: "Business für {price} $ kaufen",
     paidIncludes: "Bezahlt enthält",
     included: [
       "Alles aus Kostenlos",
@@ -133,6 +136,13 @@ export const de: HomeCopy = {
       "Lade dein ganzes Team ein, ohne Preis pro Person",
       "Eine gemeinsame Bibliothek, in die alle aufnehmen",
       "Teilen-Links auf deiner eigenen Domain",
+      "Bestimme, wer zuschauen kann: mit Passwort, nur dein Team oder nur Personen, die du hinzufügst",
+    ],
+    businessIncluded: [
+      "Unbegrenzt viele Organisationen",
+      "Ein eigenes Logo für jede",
+      "Eine eigene Domain für jede",
+      "Eigene Mitglieder und eine eigene Bibliothek für jede",
     ],
     macs: "{n} Mac-Lizenzen für die Mac-App",
     launch: { in: "Die Mac-App startet in", live: "Die Mac-App ist da", d: " T", h: " Std", m: " Min", s: " Sek" },
@@ -140,7 +150,7 @@ export const de: HomeCopy = {
     launchNote: "Bis 31. Dezember. Danach {was} $.",
     updatesBefore: "",
     updatesLink: "Alle künftigen Updates",
-    updatesAfter: " sind in beiden Plänen inklusive, für immer. Starte mit Individual und füge dein Team später für {upgrade} $ hinzu.",
+    updatesAfter: " sind in jedem bezahlten Plan inklusive, für immer. Wechselst du später, zahlst du nur die Differenz: {upgrade} $ von Individual zu Team, {toBusiness} $ von Team zu Business, {indBusiness} $ von Individual zu Business.",
     footnote:
       "Für immer kostenlos oder eine einmalige Zahlung: nie ein Abo. Cloudflare-Speicher ist bis 10 GB kostenlos; darüber hinaus berechnet Cloudflare deinem Konto etwa 0,015 $ pro GB und Monat.",
   },
@@ -175,19 +185,19 @@ export const de: HomeCopy = {
     },
     {
       q: "Wer kann meine Videos ansehen?",
-      a: "Jeder, dem du den Link schickst. Zuschauer brauchen kein Konto. Passwortgeschützte und private Links stehen auf der Roadmap.",
+      a: "Jeder, dem du den Link schickst, ohne Konto. Mit Team und Business kannst du auch bestimmen, wer zuschauen kann: mit einem Passwort, nur dein Team oder nur Personen, die du hinzufügst, per E-Mail oder gleich eine ganze Firma.",
     },
     {
       q: "Funktioniert es unter Windows und auf Chromebooks?",
       a: "Ja. Showthrough ist eine Chrome-Erweiterung und funktioniert überall, wo Chrome läuft: Mac, Windows, Linux und ChromeOS.",
     },
     {
-      q: "Individual oder Team?",
-      a: "Individual (einmalig 39 $) gibt einer Person alle Funktionen, mit 3 Mac-Lizenzen. Team (einmalig 79 $) fügt unbegrenzt viele Teammitglieder in einer gemeinsamen Bibliothek und Teilen-Links auf deiner eigenen Domain hinzu, mit 7 Mac-Lizenzen. Beide enthalten alle künftigen Updates. Starte mit Individual und wechsle später für 40 $ zu Team.",
+      q: "Individual, Team oder Business?",
+      a: "Individual (einmalig 39 $) ist für eine Person, mit 3 Mac-Lizenzen. Team (einmalig 79 $) fügt unbegrenzt viele Teammitglieder in einer gemeinsamen Bibliothek und Teilen-Links auf deiner eigenen Domain hinzu, und du bestimmst, wer zuschauen kann. Dazu gehören 7 Mac-Lizenzen. Business (einmalig 199 $) fügt unbegrenzt viele Organisationen hinzu, jede mit eigenem Logo, eigener Domain, eigenen Mitgliedern und eigener Bibliothek. Dazu gehören 30 Mac-Lizenzen. Alle drei enthalten alle künftigen Updates. Wechselst du später, zahlst du nur die Differenz: 40 $ von Individual zu Team, 120 $ von Team zu Business oder 160 $ von Individual zu Business.",
     },
     {
       q: "Ist es ein Abo?",
-      a: "Nein. Showthrough ist für immer kostenlos, und beide bezahlten Pläne sind eine einmalige Zahlung. Team deckt alle ab, die du einlädst, ohne Preis pro Person. Die einzigen weiteren Kosten sind Cloudflare-Speicher über die kostenlosen 10 GB hinaus, abgerechnet über dein eigenes Cloudflare-Konto.",
+      a: "Nein. Showthrough ist für immer kostenlos, und jeder bezahlte Plan ist eine einmalige Zahlung. Team deckt alle ab, die du einlädst, ohne Preis pro Person. Die einzigen weiteren Kosten sind Cloudflare-Speicher über die kostenlosen 10 GB hinaus, abgerechnet über dein eigenes Cloudflare-Konto.",
     },
     {
       q: "Kann ich eine Rückerstattung bekommen?",
