@@ -66,7 +66,7 @@ If Cloudflare rejects a scope name, list the real ones with `GET https://api.clo
 
 ## Business plan
 
-The checkout reads its three Dodo products from the environment. Until they're set, nobody is offered Business and "New organization" only shows for people who have it.
+Its three Dodo products are in `lib/products.ts`, like the other plans. Set these variables only to use other products, for example in test mode.
 
 | Name | Product |
 | --- | --- |

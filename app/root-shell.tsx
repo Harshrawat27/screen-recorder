@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { ThemeKeeper } from "@/components/theme-keeper";
 import { UpgradeHost } from "@/components/upgrade";
 import localFont from 'next/font/local';
+import { onSale } from '@/lib/products';
 import { site } from '@/lib/site';
 import './globals.css';
 import { VercelAnalytics } from '@/components/vercel-analytics';
@@ -100,7 +101,7 @@ export function RootShell({ lang, locale = 'en', children }: { lang: string; loc
       </head>
       <body className='min-h-screen bg-canvas text-text'>
         <ThemeKeeper />
-        <UpgradeHost business={Boolean(process.env.DODO_BUSINESS_PRODUCT)} />
+        <UpgradeHost business={onSale('business')} />
         {children}
         <VercelAnalytics />
         <ProductAnalytics locale={locale} />

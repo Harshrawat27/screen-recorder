@@ -4,9 +4,12 @@ import { after } from "next/server";
 import { track } from "@/lib/analytics";
 import { pool } from "@/lib/db";
 import { WORKER_VERSION } from "@/lib/cloudflare";
-import { BUSINESS_TIERS, type BusinessTier, MACS, MAC_CLAIMS, MAC_ONLY_TIERS, NO_TEAM_TIERS, type SalePlan, type Tier, type TierId, tierOf, tiers } from "@/lib/pricing";
+import { onSale, productIds } from "@/lib/products";
+import { BUSINESS_TIERS, MACS, MAC_CLAIMS, MAC_ONLY_TIERS, NO_TEAM_TIERS, type SalePlan, type Tier, type TierId, tierOf, tiers } from "@/lib/pricing";
 import { purchasesChanged } from "@/lib/memo";
 import { adminOf } from "@/lib/organizations";
+
+export { onSale };
 
 // Payments with Dodo. A purchase row means the account has paid; that is what unlocks the
 // dashboard and "Connect Cloudflare". Rows are written by the Dodo webhook, and also when the
@@ -41,36 +44,6 @@ function ensureSchema() {
 
 const apiBase = () =>
   (process.env.DODO_PAYMENTS_ENVIRONMENT ?? "").toLowerCase().startsWith("live") ? "https://live.dodopayments.com" : "https://test.dodopayments.com";
-
-const productIds: Record<TierId, string | undefined> = {
-  first20: process.env.DODO_FIRSTTWENTY_PRODUCT,
-  first100: process.env.DODO_FIRSTHUNDRED_PRODUCT,
-  // Never sold.
-  launch: undefined,
-  // On sale now. The IDs are the live products; set the variables to use others (e.g. test mode).
-  individual: process.env.DODO_INDIVIDUAL_PRODUCT || "pdt_0NtqZWTY6lqUjvATGUHTV",
-  team: process.env.DODO_TEAM_PRODUCT || "pdt_0NtqZG08kdxfSsXeIjRMr",
-  upgrade: process.env.DODO_UPGRADE_PRODUCT || "pdt_0NtqZeuOaRvY6ctZDpmgX",
-  // Business, and the two upgrades to it that cost only the difference. Each is a product with a
-  // license key (Macs: 30, 23 and 27). While one isn't set, nobody is offered it.
-  business: process.env.DODO_BUSINESS_PRODUCT || undefined,
-  business_from_team: process.env.DODO_BUSINESS_FROM_TEAM_PRODUCT || undefined,
-  business_from_individual: process.env.DODO_BUSINESS_FROM_INDIVIDUAL_PRODUCT || undefined,
-  // The Mac app by itself ($19, a license key for 1 Mac).
-  mac: process.env.DODO_MAC_PRODUCT || "pdt_0NuPBZglMHgAEhJE0irXz",
-  // Free Mac licenses for earlier buyers (claimed from the dashboard). Each is a product with a
-  // license key (Macs: early 7, AppSumo codes and Team 5, AppSumo Individual 3, upgrade 2); the
-  // claim makes a single-use 100% code for it.
-  mac_early: process.env.DODO_MAC_EARLY_PRODUCT || "pdt_0NuTlkzwUOP9kmJTvreJD",
-  mac_appsumo: process.env.DODO_MAC_APPSUMO_PRODUCT || "pdt_0NuTlxaOPQvpkGmgeSYvg",
-  // AppSumo Individual: 3 Macs.
-  mac_appsumo_ind: process.env.DODO_MAC_APPSUMO_IND_PRODUCT || "pdt_0NucFDZHztA6SxDm0Hp9F",
-  // AppSumo Individual buyers who upgrade to Team on AppSumo: 2 more Macs (3 + 2 = Team's 5).
-  mac_appsumo_up: process.env.DODO_MAC_APPSUMO_UP_PRODUCT || "pdt_0NucFKe3k2yvGd5IeCk7u",
-};
-
-/** Whether a Business product can be bought yet (its Dodo product is set). */
-export const onSale = (plan: BusinessTier) => Boolean(productIds[plan]);
 
 function tierForProduct(productId: string): TierId | null {
   return (Object.keys(productIds) as TierId[]).find((id) => productIds[id] === productId) ?? null;
