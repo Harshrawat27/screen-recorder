@@ -2,6 +2,7 @@ import type { VideoSummary } from "@/lib/cloudflare";
 import type { Workspace } from "@/lib/db";
 import { canManage } from "@/lib/team-access";
 import { videoFileNames } from "@/lib/video-files-names";
+import type { WatchChoice } from "@/lib/watch";
 
 // Renaming and deleting recordings. Version 3 Workers do both themselves (and keep D1 in
 // step). Older ones are handled through the upload endpoints every Worker has (PUT and
@@ -55,11 +56,23 @@ export async function managesVideo(ws: Workspace, id: string, userId: string | n
   return Boolean(video && canManage(video, userId, ws.admin_id));
 }
 
-/** Who can find a recording in the dashboard: the whole team, or only chosen members (version 7). */
-export async function setVisibility(ws: Workspace, id: string, visibility: "team" | "chosen", sharedWith: string[]): Promise<number> {
-  const res = await workerCall(ws, id, "PATCH", { visibility, sharedWith });
-  if (!res.ok && res.status !== 404) throw new Error(`Could not save who can see the video (${res.status})`);
-  return res.status;
+/** Saves who can watch (version 10): `password` is a hash (lib/watch-access.ts), null for none, undefined to keep it. */
+export async function setWatch(ws: Workspace, id: string, rules: { access: WatchChoice; list: string[]; password: string | null | undefined }) {
+  const res = await workerCall(ws, id, "PATCH", rules);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Could not save who can watch the video (${res.status})`);
+  return (await res.json()) as { access: WatchChoice; list: string[]; hasPassword: boolean; version: number };
+}
+
+/** A new video made from this one gets the same lock, the moment its first files arrive (version 10). */
+export async function copyWatch(ws: Workspace, id: string, to: string) {
+  const res = await fetch(`${ws.worker_url}/api/access/${id}/copy`, {
+    method: "POST",
+    headers: { ...auth(ws), "content-type": "application/json" },
+    body: JSON.stringify({ to }),
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error(`Could not copy who can watch (${res.status})`);
 }
 
 /** Moves a recording into a folder (version 3 Workers), or back to the library with null. */

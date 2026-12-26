@@ -9,6 +9,7 @@ import { toLibraryVideos, videosBy } from "@/lib/library";
 import { getPersonal, personalEnabled } from "@/lib/personal";
 import { ownerFeatures } from "@/lib/plan";
 import { requireSession } from "@/lib/session";
+import { getViewer } from "@/lib/watch-access";
 import { firstName, getTeamContext, teamPeople, teamsEnabled } from "@/lib/team";
 
 export const metadata: Metadata = { title: "Team member", robots: { index: false } };
@@ -27,8 +28,13 @@ export default async function TeamMemberPage({ params }: { params: Promise<{ id:
   const person = people.find((p) => p.id === id);
   if (!person) notFound();
 
-  const [library, folders, later] = await Promise.all([libraryOf(ws), foldersOf(ws), personalEnabled(ws) ? getPersonal(ws, user.id, "watch_later") : null]);
-  const videos = videosBy(library.videos, ws, person.id, user.id);
+  const [library, folders, later, viewer] = await Promise.all([
+    libraryOf(ws),
+    foldersOf(ws),
+    personalEnabled(ws) ? getPersonal(ws, user.id, "watch_later") : null,
+    getViewer(),
+  ]);
+  const videos = videosBy(library.videos, ws, person.id, viewer);
   const heading = (
     <div className="flex min-w-0 items-center gap-4">
       <Face name={person.name} image={person.image} size="xl" />
@@ -56,7 +62,7 @@ export default async function TeamMemberPage({ params }: { params: Promise<{ id:
         foldersLocked={!features.folders}
         space={ws.space}
         watchLater={later?.filter((i) => i.space === ws.space).map((i) => i.videoId)}
-        videos={toLibraryVideos(videos, ws, user.id, true, features.screenshotDownload, features.editor)}
+        videos={toLibraryVideos(videos, ws, viewer, true, features.screenshotDownload, features.editor)}
         team={{ people: people.map(({ id: pid, name, email, image }) => ({ id: pid, name, email, image })), ownerId: team.adminId }}
         empty={
           <Empty icon="video" title="No videos yet">

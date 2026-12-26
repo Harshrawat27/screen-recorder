@@ -22,6 +22,8 @@ type Body = {
   /** "Where should its videos live?", for a new organization, and the one "Same Cloudflare" named. */
   where?: string;
   like?: string;
+  /** Leave the dashboard on the organization it shows: updating from a share page. */
+  stay?: boolean;
   /** The second half, after choosing an account: what we sent back, and the choice. */
   ticket?: string;
   account?: string;
@@ -81,7 +83,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ choose: { why, accounts, ticket } });
     }
     if (organization) await openOrganization(org);
-    await openTeam(org); // the dashboard opens on the one just connected
+    if (body?.stay !== true) await openTeam(org); // the dashboard opens on the one just connected
     if (!current && !organization) after(() => track(session.user.id, "cloudflare_connected"));
     if (organization && !organization.opened_at) after(() => track(session.user.id, "organization_added", {}, `organization-${org}`));
     const { workspace, ready, updated } = result;

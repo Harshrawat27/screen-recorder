@@ -24,7 +24,7 @@ export type ConnectFor = {
   /** For a new one: the same Cloudflare as `like`, or another. */
   where?: "same" | "another";
   like?: string;
-  /** Where to go once it's connected, instead of setup. */
+  /** Where to go once it's connected, instead of setup: a path on this site. Without `name` it's an update from the middle of something (components/app/ready.tsx). */
   next?: string;
 };
 

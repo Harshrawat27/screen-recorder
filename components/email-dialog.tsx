@@ -35,6 +35,8 @@ function Preview({ space, id }: { space: string; id: string }) {
     };
   }, [space, id]);
 
+  // Locked: only its link. A picture would show the video to anyone the email is forwarded to.
+  const plain = preview && !preview.gif;
   async function copy() {
     if (!preview) return;
     try {
@@ -48,8 +50,9 @@ function Preview({ space, id }: { space: string; id: string }) {
 
   return (
     <>
-      <div className="mt-5 grid aspect-video place-items-center overflow-hidden rounded-card bg-sunken">
-        {preview ? (
+      {plain && <p className="mt-5 text-pretty text-muted">Not everyone can watch this video, so there&rsquo;s no picture. You get a plain link to paste.</p>}
+      <div className={`mt-5 aspect-video place-items-center overflow-hidden rounded-card bg-sunken ${plain ? "hidden" : "grid"}`}>
+        {preview?.gif ? (
           // eslint-disable-next-line @next/next/no-img-element -- served from the sender's own Cloudflare
           <img src={preview.gif} alt="The moving preview" className="size-full object-contain" />
         ) : (
@@ -64,7 +67,7 @@ function Preview({ space, id }: { space: string; id: string }) {
       <DialogFooter>
         <button type="button" onClick={copy} disabled={!preview} className={btn("primary")}>
           <Icon name={copied ? "check" : "copy"} />
-          {copied ? "Copied" : "Copy"}
+          {copied ? "Copied" : plain ? "Copy link" : "Copy"}
         </button>
       </DialogFooter>
     </>

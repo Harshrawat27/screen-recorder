@@ -13,19 +13,20 @@ import { isAdded } from "@/lib/org-id";
 import { requireSession } from "@/lib/session";
 import { getTeamContext, listMembers, teamChoices, teamLabel, teamNameNow } from "@/lib/team";
 import { canSee } from "@/lib/team-access";
+import { confirmedEmail } from "@/lib/watch";
 
 export const metadata: Metadata = { title: "General", robots: { index: false } };
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** "5 people, 48 videos". The videos are the ones this person can see, asked of its Cloudflare. */
-async function Size({ org, userId }: { org: string; userId: string }) {
+async function Size({ org, user }: { org: string; user: { id: string; email: string; emailVerified?: boolean | null } }) {
   const [members, ws] = await Promise.all([listMembers(org), getWorkspace(org)]);
   const people = plural(members.length + 1, "person", "people");
   if (!ws) return `${people}, Cloudflare isn’t connected`;
   const library = await libraryOf(ws).catch(() => null);
   if (!library?.reachable) return people;
-  return `${people}, ${plural(library.videos.filter((v) => canSee(v, userId, ws.admin_id)).length, "video")}`;
+  return `${people}, ${plural(library.videos.filter((v) => canSee(v, user.id, ws.admin_id, confirmedEmail(user))).length, "video")}`;
 }
 
 export default async function GeneralPage() {
@@ -54,7 +55,7 @@ export default async function GeneralPage() {
                 title={c.label}
                 note={
                   <Suspense fallback={c.admin ? "Yours" : "Member"}>
-                    <Size org={c.ownerId} userId={user.id} />
+                    <Size org={c.ownerId} user={user} />
                   </Suspense>
                 }
                 left={<OrgMark name={c.label} logo={c.logo} size="lg" />}

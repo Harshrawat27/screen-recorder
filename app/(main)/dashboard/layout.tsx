@@ -5,6 +5,7 @@ import { after } from 'next/server';
 import { AdsConversionEvent, AnalyticsIdentify } from '@/components/analytics';
 import { AppActions } from '@/components/app/actions';
 import { PhoneTabs, PlaceProvider } from '@/components/app/nav';
+import { ReadyProvider } from '@/components/app/ready';
 import { OrgSwitcher } from '@/components/app/org-switcher';
 import { OrganizationsProvider } from '@/components/app/organizations';
 import { Sidebar } from '@/components/app/sidebar';
@@ -21,6 +22,7 @@ import { markSeen } from '@/lib/last-seen';
 import { newOrganization } from '@/lib/new-organization';
 import { readyForDashboard } from '@/lib/onboarding';
 import { featuresFor, lockOf, ownerAccess } from '@/lib/plan';
+import { standingOf } from '@/lib/standing';
 import { requireSession } from '@/lib/session';
 import { firstName, getTeamContext, teamChoices, teamPeople, teamsEnabled } from '@/lib/team';
 import { availableUpdate } from '@/lib/updates';
@@ -66,39 +68,41 @@ export default async function DashboardLayout({ children, settings }: { children
         foldersHint={foldersEnabled(team.workspace) ? undefined : member ? `${firstName(team.owner)} needs to install an update first` : 'Press Update in the sidebar to use folders'}
         teamLock={teamLock === 'upgrade' ? (isSumoIndividual(plan) ? 'upgrade-appsumo' : 'upgrade') : teamLock && 'team'}
       >
-        <OrganizationsProvider current={team.ownerId} state={adding}>
-          <PlaceProvider>
-            <div data-ui='app' className='lg:flex'>
-              <AnalyticsIdentify id={user.id} />
-              {/* Google Ads "Sign-up": only for an account created in the last few minutes, once per browser. */}
-              {Date.now() - new Date(user.createdAt).getTime() < NEW_ACCOUNT_MS && <AdsConversionEvent kind='signup' id={user.id} />}
+        <ReadyProvider standing={standingOf(team.workspace, plan, member ? firstName(team.owner) : null)}>
+          <OrganizationsProvider current={team.ownerId} state={adding}>
+            <PlaceProvider>
+              <div data-ui='app' className='lg:flex'>
+                <AnalyticsIdentify id={user.id} />
+                {/* Google Ads "Sign-up": only for an account created in the last few minutes, once per browser. */}
+                {Date.now() - new Date(user.createdAt).getTime() < NEW_ACCOUNT_MS && <AdsConversionEvent kind='signup' id={user.id} />}
 
-              <Sidebar
-                user={user}
-                team={team}
-                choices={choices}
-                update={update}
-                adminBehind={adminBehind}
-                ready={ready}
-                hasTeam={hasTeam}
-              />
+                <Sidebar
+                  user={user}
+                  team={team}
+                  choices={choices}
+                  update={update}
+                  adminBehind={adminBehind}
+                  ready={ready}
+                  hasTeam={hasTeam}
+                />
 
-              <header className='sticky top-0 z-20 flex h-14 items-center gap-1 border-b border-line bg-canvas pl-4 pr-2 lg:hidden'>
-                <OrgSwitcher phone choices={choices} current={team.ownerId} admin={!member} />
-                <span className='flex-1' />
-                <DashboardSearch compact member={member} />
-                <NotificationBell phone />
-              </header>
+                <header className='sticky top-0 z-20 flex h-14 items-center gap-1 border-b border-line bg-canvas pl-4 pr-2 lg:hidden'>
+                  <OrgSwitcher phone choices={choices} current={team.ownerId} admin={!member} />
+                  <span className='flex-1' />
+                  <DashboardSearch compact member={member} />
+                  <NotificationBell phone />
+                </header>
 
-              <div className='min-w-0 flex-1 pb-20 lg:pb-0'>
-                <TopBar folders={folders} people={people} admin={!member} />
-                {children}
+                <div className='min-w-0 flex-1 pb-20 lg:pb-0'>
+                  <TopBar folders={folders} people={people} admin={!member} />
+                  {children}
+                </div>
+                <PhoneTabs me={me} />
+                {settings}
               </div>
-              <PhoneTabs me={me} />
-              {settings}
-            </div>
-          </PlaceProvider>
-        </OrganizationsProvider>
+            </PlaceProvider>
+          </OrganizationsProvider>
+        </ReadyProvider>
       </AppActions>
     </VideoUploads>
   );

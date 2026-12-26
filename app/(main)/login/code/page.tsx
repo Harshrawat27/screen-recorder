@@ -3,6 +3,7 @@ import Link from "next/link";
 import { FocusHead, FocusPage } from "@/components/app/focus";
 import { btn } from "@/components/app/ui";
 import { CodeLinkSignIn } from "@/components/auth-buttons";
+import { safeNext } from "@/lib/safe-next";
 
 export const metadata: Metadata = { title: "Sign in", robots: { index: false } };
 
@@ -19,7 +20,7 @@ export default async function CodeLinkPage({ searchParams }: PageProps<"/login/c
             As <span className="font-medium text-text">{email}</span>
           </FocusHead>
           <div className="mt-7">
-            <CodeLinkSignIn email={email} code={code} />
+            <CodeLinkSignIn email={email} code={code} next={safeNext(params.next)} />
           </div>
         </>
       ) : (

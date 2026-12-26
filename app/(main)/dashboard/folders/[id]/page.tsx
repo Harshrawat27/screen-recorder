@@ -9,6 +9,7 @@ import { toLibraryVideos, visibleTo } from "@/lib/library";
 import { getPersonal, personalEnabled } from "@/lib/personal";
 import { ownerFeatures } from "@/lib/plan";
 import { requireSession } from "@/lib/session";
+import { getViewer } from "@/lib/watch-access";
 import { getTeamContext, teamPeople, teamsEnabled } from "@/lib/team";
 
 export const metadata: Metadata = { title: "Folder", robots: { index: false } };
@@ -22,15 +23,16 @@ export default async function FolderPage({ params }: { params: Promise<{ id: str
   const features = await ownerFeatures(team.ownerId);
   if (!workspace || !foldersEnabled(workspace)) notFound();
 
-  const [folders, library, later, people] = await Promise.all([
+  const [folders, library, later, people, viewer] = await Promise.all([
     foldersOf(workspace),
     libraryOf(workspace),
     personalEnabled(workspace) ? getPersonal(workspace, user.id, "watch_later") : null,
     features.team && teamsEnabled(workspace) ? teamPeople(team.ownerId) : [],
+    getViewer(),
   ]);
   const folder = folders.find((f) => f.id === id);
   if (!folder) notFound();
-  const videos = visibleTo(library.videos, workspace, user.id).filter((v) => v.folderId === folder.id);
+  const videos = visibleTo(library.videos, workspace, viewer).filter((v) => v.folderId === folder.id);
   const last = Math.max(0, ...videos.map((v) => v.createdAt ?? 0));
 
   return (
@@ -56,7 +58,7 @@ export default async function FolderPage({ params }: { params: Promise<{ id: str
         scope={folder.id}
         space={workspace.space}
         watchLater={later?.filter((i) => i.space === workspace.space).map((i) => i.videoId)}
-        videos={toLibraryVideos(videos, workspace, user.id, features.comments, features.screenshotDownload, features.editor, people)}
+        videos={toLibraryVideos(videos, workspace, viewer, features.comments, features.screenshotDownload, features.editor, people)}
         team={people.length > 1 ? { people: people.map(({ id, name, email, image }) => ({ id, name, email, image })), ownerId: team.adminId } : null}
         empty={
           <Empty icon="folder" title="This folder is empty">

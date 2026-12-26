@@ -226,7 +226,7 @@ export function LeaveTeamButton({ admin, ownerId, space }: { admin: string; owne
 }
 
 /** Signs out and comes back to the same invite, so they can join with a different account. */
-export function SwitchAccountButton({ back, label = "Use a different account" }: { back: string; label?: string }) {
+export function SwitchAccountButton({ back, label = "Use a different account", primary = false }: { back: string; label?: string; primary?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   return (
@@ -240,7 +240,7 @@ export function SwitchAccountButton({ back, label = "Use a different account" }:
         router.push(`/login?next=${encodeURIComponent(back)}`);
         router.refresh();
       }}
-      className={btn("secondary", "lg", "w-full")}
+      className={btn(primary ? "primary" : "secondary", "lg", "w-full")}
     >
       {busy ? "Signing out…" : label}
     </button>

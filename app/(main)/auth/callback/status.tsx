@@ -7,6 +7,7 @@ import { FocusHead } from "@/components/app/focus";
 import { Icon } from "@/components/app/icon";
 import { Badge, btn, radio } from "@/components/app/ui";
 import { cloudflareRedirectUri } from "@/lib/config";
+import { safeNext, withoutContinue } from "@/lib/safe-next";
 
 // Cloudflare sends people back here after "Allow" with ?code=…&state=… (or ?error=…).
 type Choice = {
@@ -29,6 +30,8 @@ export function CallbackStatus() {
   const [step, setStep] = useState(0);
   // What this connection is for, so "Connect again" and "Back" stay with the same organization.
   const [what, setWhat] = useState<ConnectFor>({});
+  // "Update first" (components/app/ready.tsx): `next` is where they were, and goes on with it.
+  const updating = Boolean(what.next && !what.name);
   const started = useRef(false);
 
   function connect(what: ConnectFor, more: Record<string, string>) {
@@ -39,7 +42,8 @@ export function CallbackStatus() {
     fetch("/api/cloudflare/connect", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ org: what.org, where: what.where, like: what.like, ...more }),
+      // Updating from a share page leaves the dashboard on the organization it shows.
+      body: JSON.stringify({ org: what.org, where: what.where, like: what.like, stay: Boolean(what.next && !what.next.startsWith("/dashboard")), ...more }),
     })
       .then(async (res) => {
         const data = await res.json().catch(() => ({}));
@@ -73,7 +77,7 @@ export function CallbackStatus() {
       // Only what was started here counts: an answer to something else says nothing about it.
       const ours = saved && saved.state === params.get("state") ? saved : null;
       const { org, name, where, like, next } = ours ?? saved ?? {};
-      const what: ConnectFor = { org, name, where, like, next };
+      const what: ConnectFor = { org, name, where, like, next: safeNext(next, "") || undefined };
       setWhat(what);
 
       if (params.get("error") === "access_denied") return setState({ kind: "denied" });
@@ -88,17 +92,24 @@ export function CallbackStatus() {
     // Once, when the page opens.
   }, []);
 
-  // A new organization goes back to its popup, filled in as it was. Anything else goes back to setup.
-  const back = what.name ? { href: "/dashboard?new=organization", label: "Back" } : { href: "/onboarding", label: "Back to setup" };
+  // A new organization goes back to its popup, filled in as it was, and an update to where it was
+  // started. Anything else goes back to setup.
+  const back = what.name
+    ? { href: "/dashboard?new=organization", label: "Back" }
+    : what.next
+      ? { href: withoutContinue(what.next), label: "Not now" }
+      : { href: "/onboarding", label: "Back to setup" };
 
   if (state.kind === "working" || state.kind === "done") {
     const done = state.kind === "done";
     return (
       <div role="status">
-        <FocusHead title={done ? (what.name ? `${what.name} is ready` : "Cloudflare is connected") : what.name ? `Setting up ${what.name}` : "Setting up your Cloudflare"}>
-          {done
-            ? `${state.accountName ? `Saving to ${state.accountName}. ` : ""}${what.name ? "Taking you there…" : "Taking you to the next step…"}`
-            : "This takes about 30 seconds. Keep this page open."}
+        <FocusHead title={updating ? (done ? "You’re up to date" : "Updating") : done ? (what.name ? `${what.name} is ready` : "Cloudflare is connected") : what.name ? `Setting up ${what.name}` : "Setting up your Cloudflare"}>
+          {!done
+            ? "This takes about 30 seconds. Keep this page open."
+            : updating
+              ? "Taking you back to where you were…"
+              : `${state.accountName ? `Saving to ${state.accountName}. ` : ""}${what.name ? "Taking you there…" : "Taking you to the next step…"}`}
         </FocusHead>
         <ol className="mt-7 divide-y divide-line rounded-card border border-line">
           {STEPS.map((label, i) => {
@@ -132,13 +143,17 @@ export function CallbackStatus() {
   const failed = state.kind === "failed" ? state : null;
   return (
     <div role="alert">
-      <FocusHead icon="triangle-alert" title={failed ? "Setup didn’t finish" : "Cloudflare wasn’t connected"}>
-        {failed ? failed.message : `You chose not to allow access. ${what.name ? `${what.name}’s` : "Your"} videos need somewhere to live, so connect Cloudflare to continue.`}
+      <FocusHead icon="triangle-alert" title={updating ? "The update didn’t finish" : failed ? "Setup didn’t finish" : "Cloudflare wasn’t connected"}>
+        {failed
+          ? failed.message
+          : updating
+            ? "You chose not to allow access, so nothing changed. Your videos and links work as before."
+            : `You chose not to allow access. ${what.name ? `${what.name}’s` : "Your"} videos need somewhere to live, so connect Cloudflare to continue.`}
       </FocusHead>
       {failed?.detail && <p className="mt-3 break-words rounded-control bg-ground px-3 py-2 text-small text-muted">{failed.detail}</p>}
       <div className="mt-7 flex flex-col gap-2">
         <button type="button" onClick={() => startCloudflareConnect(what)} className={btn("primary", "lg", "w-full")}>
-          Connect again
+          {updating ? "Try again" : "Connect again"}
         </button>
         <Link href={back.href} className={btn("quiet", "lg", "w-full")}>
           {back.label}

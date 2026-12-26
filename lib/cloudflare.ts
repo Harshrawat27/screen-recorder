@@ -5,13 +5,14 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { type Names, namesFor, spaceFor, workerUrlFor } from "@/lib/cloudflare-names";
 import { CLOUDFLARE_CLIENT_ID } from "@/lib/config";
+import type { WatchChoice } from "@/lib/watch";
 
 const API = process.env.CLOUDFLARE_API_BASE ?? "https://api.cloudflare.com/client/v4";
 const TOKEN_URL = process.env.CLOUDFLARE_TOKEN_URL ?? "https://dash.cloudflare.com/oauth2/token";
 
 // The version of worker/video-worker.mjs. Raise it whenever the Worker changes: users on an
 // older version then see "New version available" in the dashboard (see lib/updates.ts).
-export const WORKER_VERSION = 9;
+export const WORKER_VERSION = 10;
 // The Durable Object migration that creates the Inbox (version 7). Never change it.
 const INBOX_MIGRATION = "inbox-v1";
 
@@ -74,7 +75,19 @@ async function cf<T>(token: string, step: string, method: string, url: string, b
   return data;
 }
 
+/**
+ * A free Cloudflare account can hold 10 D1 databases. Past that, creating one fails with 7406
+ * "System limit reached: databases per account (10)". Paid accounts have a much higher number there.
+ */
+function freeAccountFull(code?: number, message = "") {
+  const max = message.match(/databases per account \((\d+)\)/i)?.[1];
+  return max ? max === "10" : code === 7406;
+}
+
 function friendly(step: string, code?: number, message = "") {
+  if (step === "database" && freeAccountFull(code, message)) {
+    return "Your free Cloudflare account is full: it can hold 10 organizations. Upgrade it on Cloudflare, or use another Cloudflare account.";
+  }
   if (/enable R2|R2 is not enabled|purchase.*R2/i.test(message) || code === 10042) {
     return "R2 isn’t turned on in your Cloudflare account yet. Open Cloudflare → R2 → Get started (it’s free), then connect again.";
   }
@@ -323,6 +336,11 @@ export type VideoSummary = {
   recordedBy?: string | null;
   visibility?: "team" | "chosen";
   sharedWith?: string[];
+  // From version 10: who can watch it (lib/watch.ts). access is null until someone chooses.
+  access?: WatchChoice | null;
+  accessList?: string[];
+  hasPassword?: boolean;
+  accessVersion?: number;
   // From version 2 of the Worker; missing on older ones.
   views?: number;
   comments?: number;

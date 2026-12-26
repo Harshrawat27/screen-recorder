@@ -3,6 +3,7 @@ import { listVideos } from "@/lib/cloudflare";
 import { MEDIA_URL } from "@/lib/config";
 import type { Workspace } from "@/lib/db";
 import { type TeamVideo, canSee } from "@/lib/team-access";
+import { type Viewer, mayWatch, mediaBase } from "@/lib/watch-access";
 
 // Search for the dashboard's command palette. The answer is grouped by kind so more kinds
 // (comments, team members) can be added later without changing the palette.
@@ -16,7 +17,8 @@ export type SearchVideo = {
   id: string;
   title: string;
   href: string;
-  thumb: string;
+  /** Null for a video with a password the viewer hasn't typed. */
+  thumb: string | null;
   createdAt: number | null;
   durationSec: number | null;
 };
@@ -64,8 +66,8 @@ function score(title: string, words: string[], phrase: string): number {
 }
 
 /** Version 3 Workers search their own D1. A team member only gets what they're allowed to find. */
-async function searchInD1(ws: Workspace, query: string, limit: number, viewerId?: string): Promise<SearchResults> {
-  const member = Boolean(viewerId && viewerId !== ws.admin_id);
+async function searchInD1(ws: Workspace, query: string, limit: number, viewer: Viewer): Promise<SearchResults> {
+  const member = viewer.id !== ws.admin_id;
   // Members' results are filtered here, so ask for more than will be shown.
   const url = `${ws.worker_url}/api/search?q=${encodeURIComponent(query)}&limit=${member ? 50 : limit}`;
   const res = await fetch(url, { headers: { authorization: `Bearer ${ws.upload_key}` }, cache: "no-store", signal: AbortSignal.timeout(6000) });
@@ -78,21 +80,21 @@ async function searchInD1(ws: Workspace, query: string, limit: number, viewerId?
     folders: (data.folders ?? []).map((f) => ({ ...f, href: `/dashboard/folders/${f.id}` })),
     videos: data.videos
       .filter((v) => !v.id.startsWith("stcheck"))
-      .filter((v) => !member || canSee(v, viewerId as string, ws.admin_id))
+      .filter((v) => !member || canSee(v, viewer.id ?? "", ws.admin_id, viewer.email))
       .slice(0, limit)
       .map((v) => ({
         id: v.id,
         title: v.title || "Untitled recording",
         href: `/v/${ws.space}/${v.id}`,
-        thumb: `${MEDIA_URL}/${ws.space}/videos/${v.id}/${videoFileNames(v.thumbnail).thumbSmall}`,
+        thumb: mayWatch(ws, v, viewer, true) ? `${mediaBase(ws, v.id, v)}/${videoFileNames(v.thumbnail).thumbSmall}` : null,
         createdAt: v.createdAt,
         durationSec: v.durationSec,
       })),
   };
 }
 
-export async function search(ws: Workspace, query: string, limit = 8, viewerId?: string): Promise<SearchResults> {
-  if (ws.worker_version >= 3) return searchInD1(ws, query.trim() ? query : "", query.trim() ? limit : Math.min(limit, 5), viewerId);
+export async function search(ws: Workspace, query: string, limit = 8, viewer: Viewer): Promise<SearchResults> {
+  if (ws.worker_version >= 3) return searchInD1(ws, query.trim() ? query : "", query.trim() ? limit : Math.min(limit, 5), viewer);
   const videos = await allVideos(ws);
   const phrase = normalize(query).replace(/\s+/g, " ").trim();
   if (!phrase) return { videos: videos.slice(0, Math.min(limit, 5)) }; // newest first

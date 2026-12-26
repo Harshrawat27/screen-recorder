@@ -13,6 +13,7 @@ import { toLibraryVideos, visibleTo } from "@/lib/library";
 import { getPersonal, personalEnabled } from "@/lib/personal";
 import { featuresFor, lockOf, ownerAccess } from "@/lib/plan";
 import { requireSession } from "@/lib/session";
+import { getViewer } from "@/lib/watch-access";
 import { firstName, getTeamContext, teamPeople, teamsEnabled } from "@/lib/team";
 import { recorderOf } from "@/lib/team-access";
 
@@ -59,14 +60,15 @@ export default async function TeamPage({ searchParams }: PageProps<"/dashboard/t
     );
   }
 
-  const [people, library, folders, later] = await Promise.all([
+  const [people, library, folders, later, viewer] = await Promise.all([
     teamPeople(team.ownerId),
     libraryOf(ws),
     foldersOf(ws),
     personalEnabled(ws) ? getPersonal(ws, user.id, "watch_later") : null,
+    getViewer(),
   ]);
   const others = people.filter((p) => p.id !== user.id);
-  const seen = visibleTo(library.videos, ws, user.id).filter((v) => recorderOf(v, ws.admin_id) !== user.id);
+  const seen = visibleTo(library.videos, ws, viewer).filter((v) => recorderOf(v, ws.admin_id) !== user.id);
   const count = (id: string) => seen.filter((v) => recorderOf(v, ws.admin_id) === id).length;
 
   if (!others.length) {
@@ -105,7 +107,7 @@ export default async function TeamPage({ searchParams }: PageProps<"/dashboard/t
         foldersLocked={!features.folders}
         space={ws.space}
         watchLater={later?.filter((i) => i.space === ws.space).map((i) => i.videoId)}
-        videos={toLibraryVideos(seen, ws, user.id, features.comments, features.screenshotDownload, features.editor, people)}
+        videos={toLibraryVideos(seen, ws, viewer, features.comments, features.screenshotDownload, features.editor, people)}
         team={{ people: people.map(({ id, name, email, image }) => ({ id, name, email, image })), ownerId: team.adminId }}
         empty={
           <Empty icon="video" title="Nothing yet">

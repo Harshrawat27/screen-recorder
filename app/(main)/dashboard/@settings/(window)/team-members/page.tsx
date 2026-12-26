@@ -7,6 +7,7 @@ import { libraryOf } from "@/lib/dashboard-data";
 import { requestOrigin } from "@/lib/origin";
 import { lockOf, ownerAccess } from "@/lib/plan";
 import { requireSession } from "@/lib/session";
+import { confirmedEmail } from "@/lib/watch";
 import { type Person, firstName, getTeamContext, getTeamName, listInvites, listMembers, teamLabel, teamPeople, teamsEnabled } from "@/lib/team";
 import { canSee, recorderOf } from "@/lib/team-access";
 
@@ -61,7 +62,7 @@ export default async function MembersPage() {
     requestOrigin(),
     getTeamName(team.ownerId).catch(() => null),
   ]);
-  const count = (id: string) => (ws ? library.videos.filter((v) => recorderOf(v, ws.admin_id) === id && canSee(v, user.id, ws.admin_id)).length : 0);
+  const count = (id: string) => (ws ? library.videos.filter((v) => recorderOf(v, ws.admin_id) === id && canSee(v, user.id, ws.admin_id, confirmedEmail(user))).length : 0);
   const admin = people.find((p) => p.id === team.adminId) ?? team.owner;
   // eslint-disable-next-line react-hooks/purity -- a server component: runs once per request
   const now = Date.now();

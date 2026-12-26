@@ -56,18 +56,12 @@ export function OrganizationsProvider({ current, state, children }: { /** The or
   useFollowTabs(current);
 
   const add = useCallback(() => {
-    if (step === "plans") return openUpgrade("organizations");
-    if (step === "update") {
-      // UPDATE FIRST: open the "Update first" popup here. Its button starts the update with
-      // startCloudflareConnect({ org: current, next: `${here()}?new=organization` }), and this
-      // continues when they're back. Until then the server never answers "update".
-      return;
-    }
+    if (step === "plans") return openUpgrade("organizations", { back: here() });
     if (step === "price" || step === "write") return setOpen("price");
     if (step === "form") return setOpen("form");
   }, [step]);
 
-  // Back from Cloudflare's Allow screen, from an update, or from paying.
+  // Back from Cloudflare's Allow screen, or from paying.
   useEffect(() => {
     const url = new URL(window.location.href);
     const go = url.searchParams.get("new") === "organization";

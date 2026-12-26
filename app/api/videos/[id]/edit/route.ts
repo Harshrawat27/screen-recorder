@@ -7,6 +7,9 @@ import { shareLink } from "@/lib/custom-domain";
 import { requestOrigin } from "@/lib/origin";
 import { getSession } from "@/lib/session";
 import { memberKey } from "@/lib/team";
+import { copyWatch } from "@/lib/video-files";
+import { isLocked } from "@/lib/watch";
+import { currentWatchRules } from "@/lib/watch-access";
 
 // Saving an edit from the video editor (paid plan). The browser does the work (lib/edit-video.ts)
 // and uploads straight to the team's own Worker. This route is the gate: it checks the plan and
@@ -39,6 +42,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   const target = mode === "replace" ? id : randomBytes(16).toString("hex");
+  // A new video made from a locked one is locked the same way, before any of it is uploaded.
+  if (mode === "new") {
+    const copied = await currentWatchRules(ws.space, id)
+      .then((watch) => (isLocked(watch) ? copyWatch(ws, id, target) : undefined))
+      .then(() => true, (err) => (console.error("Could not lock an edited copy", err), false));
+    if (!copied) return NextResponse.json({ error: "Your Cloudflare didn’t answer. Try again in a moment." }, { status: 502 });
+  }
   return NextResponse.json(
     { id: target, uploadUrl: ws.worker_url, uploadKey, shareUrl: shareLink(ws, target, await requestOrigin()) },
     { headers: { "cache-control": "no-store" } },

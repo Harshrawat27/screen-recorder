@@ -7,15 +7,17 @@ import { teamLabel, teamNameNow } from "@/lib/team";
 // Decided here, on the server, in this order:
 //
 //   1. no plan yet          the plans, with Business chosen
-//   2. UPDATE FIRST         their Cloudflare part is too old for it
-//   3. a plan below it      what Business costs them
-//   4. they have Business   the popup: name and logo, then where its videos live
+//   2. a plan below it      what Business costs them
+//   3. they have Business   the popup: name and logo, then where its videos live
+//
+// Nobody is asked to update first (components/app/ready.tsx): a new organization gets a Worker of
+// its own, the latest one, and nothing changes in the one they have.
 //
 // The steps are drawn by components/app/organizations.tsx. The server checks the plan again when
 // the organization is made (app/api/organizations) and when its Cloudflare is connected.
 
 export type NewOrganization = {
-  step: "hidden" | "plans" | "update" | "price" | "write" | "form";
+  step: "hidden" | "plans" | "price" | "write" | "form";
   /** For "price": what they pay, and the Macs that come with it. */
   price?: number;
   macs?: number;
@@ -23,21 +25,11 @@ export type NewOrganization = {
   same?: { id: string; name: string } | null;
 };
 
-/**
- * UPDATE FIRST. Whether the Worker they have now is too old to add an organization. A new
- * organization gets a Worker of its own, the latest one, and nothing changes in the old one, so
- * today no update is needed. When one is, answer true here and open the "Update first" popup where
- * components/app/organizations.tsx says UPDATE FIRST.
- */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- the place for it, see above
-const needsUpdate = (ws: Workspace | null) => false;
-
 export async function newOrganization(user: { id: string; email: string; name: string }, current: { ownerId: string; role: "owner" | "member"; workspace: Workspace | null }): Promise<NewOrganization> {
   const offer = await businessOffer(user);
   // Until Business can be bought, nobody is offered something they can't get.
   if (offer.kind !== "included" && !onSale(offer.kind === "upgrade" ? offer.plan : "business")) return { step: "hidden" };
   if (offer.kind === "plans") return { step: "plans" };
-  if (needsUpdate(current.workspace)) return { step: "update" };
   if (offer.kind === "write") return { step: "write" };
   if (offer.kind === "upgrade") return { step: "price", price: offer.price, macs: offer.macs };
   return { step: "form", same: await connectedOne(user, current) };
