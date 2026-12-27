@@ -7,7 +7,7 @@ import { btn, iconBtn, input } from "@/components/app/ui";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useVideoDownload } from "@/components/video-download";
 import Link from "next/link";
-import { type Cta, CTA_LABEL_MAX, CTA_MAX, cleanButtons, ctaHost } from "@/lib/cta";
+import { type Cta, CTA_LABEL_MAX, CTA_MAX, cleanButtons } from "@/lib/cta";
 import { openUpgrade } from "@/components/upgrade";
 import { EmailDialog } from "@/components/email-dialog";
 import { EmbedDialog } from "@/components/embed-dialog";
@@ -60,14 +60,7 @@ export function useCta(space: string, id: string) {
 }
 export type CtaHandle = ReturnType<typeof useCta>;
 
-/** "cal.com and docs.example.com" */
-function sites(buttons: Cta[]) {
-  const hosts = [...new Set(buttons.map((b) => ctaHost(b.url)))];
-  if (hosts.length > 3) return `${hosts.slice(0, 2).join(", ")} and ${hosts.length - 2} more sites`;
-  return hosts.length > 1 ? `${hosts.slice(0, -1).join(", ")} and ${hosts.at(-1)}` : hosts[0];
-}
-
-/** The buttons under the video, with the sites they open. The owner adds and changes them here. */
+/** The buttons under the video. The owner adds and changes them here. */
 export function CtaButtons({ cta, owner }: { cta: CtaHandle; owner: boolean }) {
   const [editing, setEditing] = useState(false);
   const { buttons } = cta;
@@ -76,18 +69,17 @@ export function CtaButtons({ cta, owner }: { cta: CtaHandle; owner: boolean }) {
   const edit = () => (cta.enabled ? setEditing(true) : openUpgrade("cta"));
   if (!buttons.length && !canEdit) return null;
   return (
-    <div className="mt-5 flex flex-wrap items-center gap-2">
+    <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
       {buttons.map((b, i) => (
         <a key={`${b.url}-${i}`} href={b.url} target="_blank" rel="noopener noreferrer nofollow ugc" title={b.url} className={btn(i === 0 ? "primary" : "secondary", "md", "max-w-full max-sm:h-11 max-sm:w-full")}>
           <span className="truncate">{b.label}</span>
           <Icon name="arrow-up-right" />
         </a>
       ))}
-      {buttons.length > 0 && <span className="px-1.5 text-small text-faint">Opens {sites(buttons)}</span>}
       {canEdit &&
         (buttons.length ? (
-          <button type="button" onClick={edit} className={btn("quiet", "sm", "ml-auto")}>
-            Edit buttons
+          <button type="button" onClick={edit} aria-label="Edit buttons" title="Edit buttons" className={iconBtn()}>
+            <Icon name="pencil" />
           </button>
         ) : (
           <button type="button" onClick={edit} className={btn("new")}>

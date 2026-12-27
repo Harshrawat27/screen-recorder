@@ -9,7 +9,6 @@ import { Icon } from "@/components/app/icon";
 import { type Mark, clock } from "@/components/app/player-controls";
 import { Face, btn, checkbox, iconBtn, tab as tabClass } from "@/components/app/ui";
 import { setTheme, useTheme } from "@/components/theme-toggle";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { CtaButtons, OwnerTools, useCta } from "@/components/video-cta";
 import { useContinue, useReady } from "@/components/app/ready";
 import { WatchDialog, type WatchStart } from "@/components/watch-dialog";
@@ -26,10 +25,11 @@ import {
 } from "@/components/ui/dialog";
 import "./video-social.css";
 import { openUpgrade } from "@/components/upgrade";
-import { AiProblem, AiSummary, AiWorking, Transcript, useTranscript, useVideoAi } from "@/components/video-ai";
+import { AiSummary, Transcript, useVideoAi } from "@/components/video-ai";
+import type { AiMode, VideoAi } from "@/lib/video-ai";
 
-// The share page. A top bar with what you can do; the video, and under it its title, reactions and
-// buttons; comments in a panel on the right. The panel is there from the first paint with
+// The share page. At the top its title and what you can do; the video, and under it the reactions, the
+// buttons and the summary; comments and the transcript in a panel on the right. The panel is there from the first paint with
 // placeholder rows, so the video never jumps when comments arrive.
 // Anyone can type a comment or tap a reaction; if they aren't signed in, a sign-in dialog
 // opens and what they did is posted as soon as they're back.
@@ -127,7 +127,8 @@ export function VideoSocial({
   image: firstImage = null,
   downloadLocked = false,
   editLocked = false,
-  aiOn = false,
+  aiMode = "none",
+  ai: firstAi = null,
   owner = false,
   watch: firstWatch = {},
   signInUrl = null,
@@ -156,8 +157,10 @@ export function VideoSocial({
   downloadLocked?: boolean;
   /** The editor is on the paid plan: the owner's Edit button offers the upgrade. */
   editLocked?: boolean;
-  /** The sender's plan and backend write captions, a title and a summary (version 8). */
-  aiOn?: boolean;
+  /** Whether captions, a title and a summary are written for this video (version 11). */
+  aiMode?: AiMode;
+  /** What there is of them already, read on the server. */
+  ai?: VideoAi | null;
   /** Whoever recorded it (or the admin) is looking: they see captions and the summary being written. */
   owner?: boolean;
   /** Who can watch it, for whoever may change that. */
@@ -208,26 +211,27 @@ export function VideoSocial({
   const [copied, setCopied] = useState(false);
   // Just recorded: captions and the summary may still be on their way.
   const [fresh] = useState(() => finishing || (initialCreatedAt !== null && Date.now() - initialCreatedAt < 3 * 60 * 1000));
-  const ai = useVideoAi(space, id, aiOn && !image, fresh);
+  const handle = useVideoAi({ space, id, mode: aiMode, first: firstAi, owner, fresh, ready: meta.createdAt !== null, src, title: meta.title });
+  const { ai } = handle;
   // A full-page screenshot is shown at the full width and scrolls with the page, not shrunk to fit.
   const [tallShot, setTallShot] = useState(false);
-  const aiDone = ai?.status === "done" ? ai : null;
-  const lines = useTranscript(aiDone?.transcript ?? null);
-  const [tab, setTab] = useState<"comments" | "transcript">("comments");
-  // The written title replaces "Recording, 6 Dec…" in meta.json: show it once it's there.
+  // Just recorded: whoever recorded it sees what they said first. Nobody can have commented yet.
+  const [tab, setTab] = useState<"comments" | "transcript">(owner && fresh && aiMode === "on" ? "transcript" : "comments");
+  useContinue("captions", () => {
+    setTab("transcript");
+    ready("ai", handle.write, { as: "captions:write" });
+  });
+  // The written title takes the place of "Recording, 6 Dec…" as soon as it's there. Until then
+  // there's a space for it, for a few seconds at most.
+  const [patient, setPatient] = useState(true);
   useEffect(() => {
-    if (!aiDone?.title) return;
-    let cancelled = false;
-    fetch(metaUrl, { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .catch(() => null)
-      .then((data: { title?: string | null } | null) => {
-        if (!cancelled && data?.title) setMeta((m) => (m.title === data.title ? m : { ...m, title: data.title ?? m.title }));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [aiDone?.title, metaUrl]);
+    const timer = window.setTimeout(() => setPatient(false), 9000);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const title = handle.title ?? (handle.titleComing && patient ? null : meta.title);
+  useEffect(() => {
+    if (handle.title) document.title = `${handle.title} | ${site.name}`;
+  }, [handle.title]);
 
   // A video opened right after recording may not have its title yet: keep asking for a bit.
   useEffect(() => {
@@ -645,26 +649,55 @@ export function VideoSocial({
 
   const choice = watchLabel(watch);
   const laterLabel = later?.saved ? "Saved for later" : "Save for later";
+  // Its name, with when it was recorded, who watched it and who may. On a phone it goes under the bar.
+  const heading = (
+    <div className="min-w-0 max-sm:order-last max-sm:basis-full max-sm:pt-3 sm:flex-1">
+      {title ? (
+        owner ? (
+          <EditableTitle id={id} title={title} onSaved={(title) => setMeta((m) => ({ ...m, title }))} />
+        ) : (
+          <h1 title={title} className="text-name sm:truncate">
+            {title}
+          </h1>
+        )
+      ) : (
+        <span aria-hidden className="my-1 block h-5 w-64 max-w-full animate-pulse rounded-[6px] bg-sunken" />
+      )}
+      <p className="flex min-h-[18px] flex-wrap items-center gap-x-3 text-small text-muted">
+        {/* Worked out on the server too, where the clock, time zone and date format differ:
+            let the browser's version win instead of failing the whole page's hydration. */}
+        {meta.createdAt && (
+          <span suppressHydrationWarning>
+            {image ? "Captured" : "Recorded"} {recordedAgo(meta.createdAt)}
+          </span>
+        )}
+        {commentsOn &&
+          (enabled ? <span className="tabular">{plural(enabled.views, "view")}</span> : social === null ? <span aria-hidden className="h-3 w-12 animate-pulse rounded bg-sunken" /> : null)}
+        {owner && (
+          <button type="button" onClick={() => openWatch()} aria-label={`Who can watch: ${choice.text}`} title="Who can watch" className="inline-flex min-w-0 cursor-pointer items-center gap-1.5 hover:text-text max-sm:py-1.5">
+            <Icon name={choice.icon} size={14} />
+            <span className="truncate">{choice.text}</span>
+          </button>
+        )}
+      </p>
+    </div>
+  );
   const topBar = (
-    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line px-4 sm:px-5">
+    <header className="flex shrink-0 flex-wrap items-center gap-x-2 border-b border-line px-4 max-sm:pb-3 max-sm:pt-2 sm:min-h-[72px] sm:flex-nowrap sm:px-5 sm:py-2.5">
       {owner ? (
         <Link href="/dashboard" aria-label="Back to the library" title="Back to the library" className={iconBtn("md", "-ml-2")}>
           <Icon name="arrow-left" size={18} />
         </Link>
       ) : (
-        <Logo />
+        <span className="flex h-7 shrink-0 items-center sm:mr-3 sm:border-r sm:border-line sm:pr-5">
+          <Logo />
+        </span>
       )}
-      {owner && (
-        <button type="button" onClick={() => openWatch()} aria-label={`Who can watch: ${choice.text}`} title="Who can watch" className={btn("quiet", "md", "min-w-0 shrink! px-2.5! text-muted hover:text-text")}>
-          <Icon name={choice.icon} />
-          <span className="hidden truncate md:inline">{choice.text}</span>
-        </button>
-      )}
-      <span className="flex-1" />
+      {heading}
+      <span className="flex-1 sm:hidden" />
       {!owner && later?.enabled && (
-        <button type="button" onClick={toggleLater} aria-pressed={later.saved} aria-label={laterLabel} title={laterLabel} className={btn("quiet", "md", "max-sm:w-9 max-sm:px-0!")}>
-          <Icon name="bookmark" className={later.saved ? "fill-current" : ""} />
-          <span className="hidden sm:inline">{laterLabel}</span>
+        <button type="button" onClick={toggleLater} aria-pressed={later.saved} aria-label={laterLabel} title={laterLabel} className={iconBtn()}>
+          <Icon name="bookmark" size={18} className={later.saved ? "fill-current text-text" : ""} />
         </button>
       )}
       <button type="button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Light colors" : "Dark colors"} title={theme === "dark" ? "Light colors" : "Dark colors"} className={iconBtn()}>
@@ -675,7 +708,7 @@ export function VideoSocial({
           space={space}
           id={id}
           src={src}
-          title={meta.title}
+          title={title}
           locked={isLocked(watch)}
           ready={!finishing}
           image={image}
@@ -685,9 +718,9 @@ export function VideoSocial({
           later={later?.enabled ? { saved: later.saved, toggle: toggleLater } : null}
         />
       )}
-      <button type="button" onClick={copyLink} className={btn(owner ? "primary" : "secondary")}>
+      <button type="button" onClick={copyLink} aria-label={copied ? "Link copied" : "Copy link"} className={btn(owner ? "primary" : "secondary", "md", "max-[359px]:w-9 max-[359px]:px-0!")}>
         <Icon name={copied ? "check" : "link"} />
-        {copied ? "Link copied" : "Copy link"}
+        <span className="max-[359px]:hidden">{copied ? "Link copied" : "Copy link"}</span>
       </button>
       {!owner && social && !social.me && (
         <button type="button" onClick={() => setSignInOpen(true)} className={btn("quiet", "md", "max-sm:hidden!")}>
@@ -697,82 +730,40 @@ export function VideoSocial({
     </header>
   );
 
-  // The ones people used, filled up to three; the rest are one press away.
-  const reactions = enabled?.reactions ?? [];
-  const used = reactions.filter((r) => r.count > 0);
-  const chips = reactions.filter((r) => r.count > 0 || reactions.filter((x) => x.count === 0).indexOf(r) < 3 - used.length);
+  // Every reaction, in the middle under the video.
   const reactionBar = commentsOn && (enabled || social === null) && (
-    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Reactions">
-      {enabled
-        ? chips.map((r) => (
-            <button
-              key={r.emoji}
-              type="button"
-              onClick={() => tapReaction(r.emoji)}
-              aria-pressed={r.mine}
-              aria-label={r.count ? `${r.emoji}, ${r.count}` : r.emoji}
-              className={`relative inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-control border px-2.5 font-medium transition-colors duration-75 hover:bg-sunken ${r.mine ? "border-text bg-sunken" : "border-line-strong bg-surface"}`}
-            >
-              <span className="text-base leading-none">{r.emoji}</span>
-              {r.count > 0 && <span className="tabular">{r.count}</span>}
-              {burst?.emoji === r.emoji && (
-                <span key={burst.key} aria-hidden className="reaction-burst pointer-events-none absolute -top-2 left-1/2 text-xl">
-                  {r.emoji}
-                </span>
-              )}
-            </button>
-          ))
-        : [0, 1, 2].map((i) => <span key={i} aria-hidden className="h-9 w-14 animate-pulse rounded-control bg-sunken" />)}
-      {enabled && chips.length < reactions.length && (
-        <DropdownMenu>
-          <DropdownMenuTrigger aria-label="More reactions" title="More reactions" className={iconBtn()}>
-            <Icon name="smile-plus" size={18} />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" sideOffset={6} className="flex min-w-0! gap-0.5">
-            {reactions
-              .filter((r) => !chips.includes(r))
-              .map((r) => (
-                <DropdownMenuItem key={r.emoji} onClick={() => tapReaction(r.emoji)} aria-label={r.emoji} className="grid size-10 place-items-center p-0! text-xl">
-                  {r.emoji}
-                </DropdownMenuItem>
-              ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )}
+    <div className="mt-4 flex justify-center">
+      <div role="group" aria-label="Reactions" className="inline-flex gap-0.5 rounded-full border border-line bg-surface p-1">
+        {enabled
+          ? enabled.reactions.map((r) => (
+              <button
+                key={r.emoji}
+                type="button"
+                onClick={() => tapReaction(r.emoji)}
+                aria-pressed={r.mine}
+                aria-label={r.count ? `${r.emoji}, ${r.count}` : r.emoji}
+                className={`reaction relative inline-flex h-10 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2.5 transition-colors duration-75 hover:bg-sunken max-[380px]:min-w-10 max-[380px]:px-2 ${r.mine ? "bg-sunken ring-1 ring-text ring-inset" : ""}`}
+              >
+                <span className="text-xl leading-none">{r.emoji}</span>
+                {r.count > 0 && <span className={`tabular text-small font-semibold ${r.mine ? "" : "text-muted"}`}>{r.count}</span>}
+                {burst?.emoji === r.emoji && (
+                  <span key={burst.key} aria-hidden className="reaction-burst pointer-events-none absolute -top-2 left-1/2 text-xl">
+                    {r.emoji}
+                  </span>
+                )}
+              </button>
+            ))
+          : [0, 1, 2, 3, 4, 5].map((i) => <span key={i} aria-hidden className="mx-0.5 size-10 animate-pulse rounded-full bg-sunken" />)}
+      </div>
     </div>
   );
 
   const below = (
     <>
-      <div className="mt-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-3 sm:mt-[18px]">
-        <div className="min-w-0 flex-1 basis-[300px]">
-          {meta.title ? (
-            owner ? (
-              <EditableTitle id={id} title={meta.title} onSaved={(title) => setMeta((m) => ({ ...m, title }))} />
-            ) : (
-              <h1 className="text-pretty text-title">{meta.title}</h1>
-            )
-          ) : (
-            <span aria-hidden className="block h-[26px] w-56 max-w-full animate-pulse rounded-[6px] bg-sunken" />
-          )}
-          <p className="mt-1.5 flex min-h-5 flex-wrap items-center gap-x-3 text-muted">
-            {/* Worked out on the server too, where the clock, time zone and date format differ:
-                let the browser's version win instead of failing the whole page's hydration. */}
-            {meta.createdAt && (
-              <span suppressHydrationWarning>
-                {image ? "Captured" : "Recorded"} {recordedAgo(meta.createdAt)}
-              </span>
-            )}
-            {commentsOn && (enabled ? <span className="tabular">{plural(enabled.views, "view")}</span> : social === null ? <span aria-hidden className="h-3.5 w-16 animate-pulse rounded bg-sunken" /> : null)}
-          </p>
-        </div>
-        {reactionBar}
-      </div>
+      {reactionBar}
       <CtaButtons cta={cta} owner={owner} />
       {description && <p className="mt-5 max-w-[75ch] whitespace-pre-line break-words text-muted">{description}</p>}
-      {ai?.status === "working" && owner && <AiWorking ai={ai} />}
-      {aiDone && <AiSummary ai={aiDone} onSeek={seek} />}
-      {(ai?.status === "failed" || ai?.status === "quota") && owner && <AiProblem ai={ai} />}
+      {ai && <AiSummary ai={ai} summing={handle.summing} video={videoRef} onSeek={seek} />}
       {badge && (
         <p className="mt-6 text-small text-faint">
           {image ? "Captured with" : "Recorded with"}{" "}
@@ -790,7 +781,7 @@ export function VideoSocial({
         {/* eslint-disable-next-line @next/next/no-img-element -- served from the sender's own Cloudflare */}
         <img
           src={image}
-          alt={meta.title || "Screenshot"}
+          alt={title || "Screenshot"}
           ref={(img) => {
             if (img?.complete && img.naturalWidth) setTallShot(img.naturalHeight > img.naturalWidth * 2);
           }}
@@ -811,8 +802,9 @@ export function VideoSocial({
       bare
       marks={marks}
       belowVideo={below}
-      captions={aiDone?.captions ?? null}
-      captionsLanguage={aiDone?.language ?? null}
+      captions={ai?.captions ?? null}
+      captionsLanguage={ai?.language ?? null}
+      chapters={ai?.chapters}
     />
   );
 
@@ -834,7 +826,7 @@ export function VideoSocial({
     "block w-full resize-none rounded-control border border-control bg-surface px-3 py-2 text-sm outline-none! placeholder:text-faint focus:border-text focus:ring-1 focus:ring-text max-sm:text-base";
   const moment = "tabular cursor-pointer rounded-[6px] bg-sunken px-1.5 text-xs leading-[18px] font-medium transition-colors duration-75 hover:bg-line-strong";
   const small = "cursor-pointer text-small font-medium text-faint hover:text-text";
-  const shownTab = aiDone?.transcript ? tab : "comments";
+  const shownTab = handle.shown ? tab : "comments";
 
   const panel = (
     // On wide screens a full-height column on the right edge, under the top bar, where the list
@@ -842,7 +834,7 @@ export function VideoSocial({
     <aside aria-label="Comments" className="flex flex-1 flex-col px-4 pt-6 lg:w-[360px] lg:flex-none lg:border-l lg:border-line lg:px-5 lg:pt-[18px]">
       <div role="tablist" className="flex gap-5 border-b border-line">
         {(["comments", "transcript"] as const)
-          .filter((key) => key === "comments" || aiDone?.transcript)
+          .filter((key) => key === "comments" || handle.shown)
           .map((key) => (
             <button key={key} type="button" role="tab" aria-selected={shownTab === key} onClick={() => setTab(key)} className={tabClass(shownTab === key)}>
               {key === "comments" ? "Comments" : "Transcript"}
@@ -852,7 +844,7 @@ export function VideoSocial({
       </div>
 
       {shownTab === "transcript" ? (
-        <Transcript lines={lines} video={videoRef} onSeek={seek} />
+        <Transcript handle={handle} video={videoRef} onSeek={seek} />
       ) : social === null ? (
         <>
           {skeletonRows}
@@ -1187,13 +1179,13 @@ function EditableTitle({ id, title, onSaved }: { id: string; title: string; onSa
         }}
         // As wide as the title (field-sizing in Chrome and Safari; `size` elsewhere), never wider than the bar.
         size={Math.max(8, draft.length + 1)}
-        className="-mx-2 -my-1 field-sizing-content min-w-[8ch] max-w-full rounded-control bg-surface px-2 py-1 text-title outline-none! ring-1 ring-text"
+        className="-mx-2 block field-sizing-content min-w-[8ch] max-w-full rounded-control bg-surface px-2 py-0.5 text-name outline-none! ring-1 ring-text"
       />
     );
   }
   return (
-    <div className="flex min-w-0 items-start gap-1.5">
-      <h1 onDoubleClick={start} title="Double-click to rename" className={`min-w-0 cursor-text text-pretty text-title ${saving ? "opacity-60" : ""}`}>
+    <div className="flex min-w-0 items-center gap-1">
+      <h1 onDoubleClick={start} title={title} className={`min-w-0 cursor-text text-name sm:truncate ${saving ? "opacity-60" : ""}`}>
         {title}
       </h1>
       <button type="button" onClick={start} aria-label="Rename" title="Rename" className={iconBtn("sm")}>

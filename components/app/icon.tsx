@@ -31,6 +31,7 @@ const PATHS = {
   "bookmark": "<path d='m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z' />",
   "building-2": "<path d='M10 12h4' /> <path d='M10 8h4' /> <path d='M14 21v-3a2 2 0 0 0-4 0v3' /> <path d='M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2' /> <path d='M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16' />",
   "camera": "<path d='M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z' /> <circle cx='12' cy='13' r='3' />",
+  "mic-off": "<path d='M12 19v3' /> <path d='M15 9.34V5a3 3 0 0 0-5.68-1.33' /> <path d='M16.95 16.95A7 7 0 0 1 5 12v-2' /> <path d='M18.89 13.23A7 7 0 0 0 19 12v-2' /> <path d='m2 2 20 20' /> <path d='M9 9v3a3 3 0 0 0 5.12 2.12' />",
   "captions": "<rect width='18' height='14' x='3' y='5' rx='2' ry='2' /> <path d='M7 15h4M15 15h2M7 11h2M13 11h4' />",
   "check": "<path d='M20 6 9 17l-5-5' />",
   "chevron-down": "<path d='m6 9 6 6 6-6' />",

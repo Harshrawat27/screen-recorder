@@ -6,7 +6,7 @@
 
 import { backgroundBlob, loadBackground } from "@/lib/studio/backgrounds";
 import type { StreamTargetChunk } from "mediabunny";
-import { IMMUTABLE, PLAYLIST_TYPE, Uploader, type Grant } from "@/lib/upload-video";
+import { CAPTIONS_WANTED, IMMUTABLE, PLAYLIST_TYPE, Uploader, type Grant } from "@/lib/upload-video";
 import { type CloudStudio, type CursorFixes, type Edits, type Input, type StudioRecording, aspectRatio, buildPaths, keptLength, keptRanges, pathAt, sourceTime } from "@/lib/studio/project";
 import { drawFrame } from "@/lib/studio/render";
 import { loadTextFonts } from "@/lib/studio/text";
@@ -398,6 +398,7 @@ export async function exportToCloud({
   const master = playlists.get("master.m3u8");
   if (!master) throw new Error("The video couldn't be prepared.");
   await uploader.put("master.m3u8", master, PLAYLIST_TYPE, "public, max-age=300");
+  await uploader.put("ai.json", CAPTIONS_WANTED, "application/json", "no-cache");
   await uploader.put(
     "meta.json",
     JSON.stringify({ id: grant.id, title, createdAt: recording.project.createdAt || Date.now(), durationSec: duration, thumbnail: "thumb.jpg", kind: "studio" }),

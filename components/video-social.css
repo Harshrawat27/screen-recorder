@@ -1,3 +1,11 @@
+/* Under the pointer an emoji leans in. */
+.reaction > span:first-child {
+  transition: transform 160ms;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .reaction:hover > span:first-child { transform: scale(1.2); }
+}
+
 /* A reaction floats up from its button when tapped. */
 .reaction-burst {
   animation: reaction-burst 0.9s ease-out forwards;

@@ -52,12 +52,3 @@ export function readButtons(saved: unknown): Cta[] {
   const buttons = cleanButtons(Array.isArray(raw) ? raw.slice(0, CTA_MAX) : []);
   return typeof buttons === "string" ? [] : buttons;
 }
-
-/** "cal.com" from "https://www.cal.com/you": shown next to the button so viewers know where it goes. */
-export const ctaHost = (url: string) => {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return "";
-  }
-};

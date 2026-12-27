@@ -34,6 +34,7 @@ export const privacyFr: LegalDoc = {
         "Quand quelqu’un ouvre un lien de partage, la vidéo est diffusée depuis votre stockage Cloudflare via notre adresse média (media.showthrough.com), qui peut garder une copie en cache de courte durée pour accélérer la lecture.",
         "Quand vous ouvrez votre tableau de bord, notre serveur demande à votre app vidéo la liste de vos vidéos (titres, dates et durées) pour vous l’afficher. Nous ne conservons pas cette liste.",
         "Nous ne copions, ne conservons, ne regardons ni n’analysons vos vidéos.",
+        "Avec les offres payantes, l’IA de Cloudflare, dans votre propre compte Cloudflare, transforme ce qui est dit dans une vidéo en sous-titres, en titre et en résumé. Ils y sont aussi conservés, et toute personne qui peut regarder la vidéo peut les lire. Vous pouvez désactiver cela dans les réglages, sous « Share pages ».",
         "Les commentaires, réactions et nombres de vues sont stockés dans le compte Cloudflare du propriétaire de la vidéo (dans une base de données créée pendant l’installation), pas sur nos serveurs.",
         "Sauf si vous choisissez qui peut regarder, toute personne disposant d’un lien de partage peut regarder la vidéo. Ne partagez les liens qu’avec les personnes concernées.",
       ],

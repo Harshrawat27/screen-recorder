@@ -11,6 +11,7 @@ import { Face } from "@/components/app/ui";
 // Keys, once the player has focus: space or K plays, arrows move 5 seconds, J and L 10, M is
 // sound, F full screen, C captions.
 
+export type Chapter = { at: number; title: string };
 export type Mark = { id: string; at: number; name: string; image: string | null };
 
 const SPEEDS = [1, 1.25, 1.5, 1.75, 2, 0.75];
@@ -58,6 +59,7 @@ export function PlayerControls({
   length,
   marks = [],
   captions = false,
+  chapters = [],
   live = false,
   square = false,
 }: {
@@ -68,6 +70,7 @@ export function PlayerControls({
   length: number | null;
   marks?: Mark[];
   captions?: boolean;
+  chapters?: Chapter[];
   /** Still being recorded: the end keeps moving. */
   live?: boolean;
   /** Edge to edge (embeds). */
@@ -208,6 +211,20 @@ export function PlayerControls({
     };
   }, [frame, video, toggle, seek, toggleFull, toggleCaptions, captions, wake]);
 
+  // Captions can be replaced while the video is open (the last words arrived): the new ones show too.
+  useEffect(() => {
+    const onTrack = () => showCaptions(video, cc);
+    video.textTracks.addEventListener("addtrack", onTrack);
+    return () => video.textTracks.removeEventListener("addtrack", onTrack);
+  }, [video, cc]);
+
+  // The track has a small gap where a chapter begins, and the one being played is named.
+  const parted = total > 0 && chapters.length > 1;
+  const part = parted ? chapters.findLast((c) => c.at <= time + 0.2)?.title : undefined;
+  const gaps = chapters.map((c) => (c.at / total) * 100).filter((p) => p > 0 && p < 100);
+  const mask = parted
+    ? `linear-gradient(90deg, #000 0, ${gaps.map((p) => `#000 calc(${p}% - 1.5px), transparent calc(${p}% - 1.5px), transparent calc(${p}% + 1.5px), #000 calc(${p}% + 1.5px)`).join(", ")}, #000 100%)`
+    : undefined;
   const shown = awake || !playing;
   // Comments close together share the first one's face.
   const faces: Mark[] = [];
@@ -247,7 +264,7 @@ export function PlayerControls({
         className={`absolute inset-x-0 bottom-0 bg-linear-to-t from-black/72 to-transparent px-4 pb-3 pt-14 transition-opacity duration-150 ${square ? "" : "rounded-b-[inherit]"} ${shown ? "opacity-100" : "pointer-events-none opacity-0"}`}
       >
         <div ref={track} className="group/track relative h-1">
-          <div className="absolute inset-0 overflow-hidden rounded-full bg-white/32">
+          <div className="absolute inset-0 overflow-hidden rounded-full bg-white/32" style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}>
             <div className="absolute inset-y-0 left-0 bg-white/30" style={{ width: "var(--loaded)" }} />
             <div className="absolute inset-y-0 left-0 bg-white" style={{ width: "var(--at)" }} />
           </div>
@@ -300,6 +317,7 @@ export function PlayerControls({
           <span className="tabular ml-1.5 text-small">
             {clock(time)} <span className="opacity-72">{live ? "so far" : `of ${clock(total)}`}</span>
           </span>
+          {part && <span className="ml-3 min-w-0 truncate text-small max-sm:hidden">{part}</span>}
           <span className="flex-1" />
           {!live && (
             <button

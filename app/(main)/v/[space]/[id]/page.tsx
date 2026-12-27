@@ -9,10 +9,12 @@ import { site } from "@/lib/site";
 import { spaceForDomain } from "@/lib/custom-domain";
 import { emailConfigured } from "@/lib/email";
 import { ReadyProvider } from "@/components/app/ready";
-import { ownerAccess, ownerFeatures, showsBadge } from "@/lib/plan";
+import { featuresFor, getCaptionsOff, lockOf, ownerAccess, showsBadge } from "@/lib/plan";
 import { standingOf } from "@/lib/standing";
 import { firstName, getPerson } from "@/lib/team";
 import { getSession } from "@/lib/session";
+import { AI_VERSION, type AiMode } from "@/lib/video-ai";
+import { readAi } from "@/lib/video-ai-server";
 import { managesVideo } from "@/lib/video-files";
 import { SHOT_FILE, isScreenshot } from "@/lib/screenshots";
 import { videoFileNames } from "@/lib/video-files-names";
@@ -102,15 +104,30 @@ export default async function SharedVideoPage({ params, searchParams }: PageProp
   const base = access.ok ? access.base : `${MEDIA_URL}/${space}/videos/${id}`;
   // Read on the server so the page arrives with its title and its final layout: comments need
   // version 2 of the owner's Worker.
-  const meta = await readMeta(base);
+  // Its captions and summary come along too, so nothing moves when they appear.
+  const captions = Boolean(ws && access.ok && ws.worker_version >= AI_VERSION);
   // What the sender's plan includes: comments (paid), and whether "Recorded with" shows.
-  const [features, badge] = ws ? await Promise.all([ownerFeatures(ws.owner_id), showsBadge(ws.owner_id)]) : [null, true];
+  const [meta, stored, plan, badge, off] = await Promise.all([
+    readMeta(base),
+    captions && access.ok ? readAi(access, true) : null,
+    ws ? ownerAccess(ws.owner_id) : null,
+    ws ? showsBadge(ws.owner_id) : true,
+    ws ? getCaptionsOff(ws.owner_id).catch(() => false) : false,
+  ]);
+  const features = plan && featuresFor(plan);
   // On the free plan only the sender sees the comments panel (locked: using it offers the upgrade).
   const shot = isScreenshot(meta);
   const files = videoFileNames(meta?.thumbnail);
   const viewer = ws ? (await getSession())?.user.id : undefined;
   const owner = Boolean(ws && viewer && (await managesVideo(ws, id, viewer)));
   const ownerOnFree = Boolean(ws && features && !features.comments && owner);
+  // Captions: only whoever may change the video sees what's missing for them.
+  const locked = plan ? lockOf(plan, "ai") : "plan";
+  // Someone who may have just switched them on or off sees that at once, not in a minute.
+  if (ws && owner) getCaptionsOff.clear(ws.owner_id);
+  const captionsOff = ws && owner ? await getCaptionsOff(ws.owner_id).catch(() => off) : off;
+  const aiMode: AiMode = shot || !ws ? "none" : locked === "plan" ? (owner ? "plan" : "none") : ws.worker_version < AI_VERSION || locked ? (owner ? "update" : "none") : captionsOff ? "none" : "on";
+  const ai = aiMode !== "on" || !stored ? null : owner || stored.captions || stored.status === "working" ? stored : null;
   const video = (
     <VideoSocial
       space={space}
@@ -128,7 +145,8 @@ export default async function SharedVideoPage({ params, searchParams }: PageProp
       image={shot ? `${base}/${SHOT_FILE}` : null}
       downloadLocked={!features?.screenshotDownload}
       editLocked={!features?.editor}
-      aiOn={Boolean(ws && ws.worker_version >= 8 && features?.ai)}
+      aiMode={aiMode}
+      ai={ai && !owner && ai.status !== "working" ? { ...ai, status: "done", again: false } : ai}
       owner={owner}
       watch={owner && access.ok ? { access: access.watch.access, hasPassword: access.watch.hasPassword } : undefined}
       signInUrl={onDomain ? `${site.url}/v/${space}/${id}` : null}

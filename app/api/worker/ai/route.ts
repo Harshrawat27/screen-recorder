@@ -1,10 +1,11 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getWorkspaceBySpace } from "@/lib/db";
-import { AI_PAUSED, ownerFeatures } from "@/lib/plan";
+import { AI_PAUSED, writesCaptions } from "@/lib/plan";
+import { AI_VERSION } from "@/lib/video-ai";
 
 // Asked by a user's own Worker before it writes captions, titles and summaries with Workers AI:
-// is that part of the account owner's plan? The question is signed with the Worker's key, which
+// is that part of the account owner's plan, and switched on? The question is signed with the Worker's key, which
 // only that Worker and this website hold. The Worker remembers the answer for ten minutes.
 
 export const dynamic = "force-dynamic";
@@ -30,5 +31,6 @@ export async function GET(request: Request) {
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
-  return NextResponse.json({ allowed: (await ownerFeatures(ws.owner_id)).ai });
+  // Older versions write them too late to be useful.
+  return NextResponse.json({ allowed: ws.worker_version >= AI_VERSION && (await writesCaptions(ws.owner_id)) });
 }

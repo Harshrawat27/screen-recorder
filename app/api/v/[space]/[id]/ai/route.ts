@@ -1,59 +1,65 @@
 import { NextResponse } from "next/server";
-import { ownerFeatures } from "@/lib/plan";
+import { editAccess } from "@/lib/edit-access";
+import { can, ownerAccess, writesCaptions } from "@/lib/plan";
+import { planRequired } from "@/lib/plan-response";
 import { getSession } from "@/lib/session";
+import { memberKey } from "@/lib/team";
+import { AI_VERSION } from "@/lib/video-ai";
+import { NO_AI, readAi } from "@/lib/video-ai-server";
 import { managesVideo } from "@/lib/video-files";
 import { watchAccess } from "@/lib/watch-access";
 
-// Captions, title, summary and chapters of a shared video, written by the sender's own Worker
-// with Workers AI (version 8) and kept next to the video as ai.json. Read from the Worker
-// itself (not the media cache), because the share page asks again every few seconds while
-// they're being written. Part of the sender's paid plan, and only for people who may watch the video.
+// Captions, title, summary and chapters of a shared video, written by the sender's own Worker with
+// Workers AI and kept next to the video.
+//   GET   what there is, for people who may watch the video. Asked every second while it's written.
+//   POST  { action: "write" }    where to send the sound, for a video that wasn't written while it
+//                                was recorded (lib/write-captions.ts does the work in the browser)
+//         { action: "summary" }  the summary again, if it didn't come
+//         Both only for whoever may change the video.
 
 export const dynamic = "force-dynamic";
 
-const FILE = /^[A-Za-z0-9._-]{1,100}$/;
-const AI_VERSION = 8;
+type Params = { params: Promise<{ space: string; id: string }> };
+const noStore = { "cache-control": "private, no-store" };
 
-type Stored = {
-  status?: string;
-  stage?: string | null;
-  title?: string | null;
-  summary?: string | null;
-  chapters?: { at: number; title: string }[];
-  captions?: string | null;
-  transcript?: string | null;
-  language?: string | null;
-  empty?: boolean;
-};
-
-export async function GET(_request: Request, { params }: { params: Promise<{ space: string; id: string }> }) {
+export async function GET(_request: Request, { params }: Params) {
   const { space, id } = await params;
   const access = await watchAccess(space, id);
-  if (!access.ok) return NextResponse.json({ status: "none" });
-  const { ws, base } = access;
-  if (ws.worker_version < AI_VERSION || !(await ownerFeatures(ws.owner_id)).ai) return NextResponse.json({ status: "none" });
-  let stored: Stored | null = null;
-  try {
-    const res = await fetch(`${access.workerBase}/ai.json`, { cache: "no-store", signal: AbortSignal.timeout(5000) });
-    stored = res.ok ? ((await res.json()) as Stored) : null;
-  } catch {
-    stored = null;
+  if (!access.ok || access.ws.worker_version < AI_VERSION || !(await writesCaptions(access.ws.owner_id))) return NextResponse.json(NO_AI, { headers: noStore });
+  const ai = await readAi(access, true);
+  const problem = ai.status === "wanted" || ai.status === "failed" || ai.status === "quota";
+  const seen = problem && !(await managesVideo(access.ws, id, (await getSession())?.user.id)) ? await readAi(access, false) : ai;
+  return NextResponse.json(seen, { headers: noStore });
+}
+
+export async function POST(request: Request, { params }: Params) {
+  const { space, id } = await params;
+  const session = await getSession();
+  if (!session) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
+  const access = await editAccess(session.user.id, space, id);
+  if (!access.ok) return NextResponse.json({ error: access.error }, { status: access.status });
+  const { ws, role } = access;
+  if (!can(await ownerAccess(ws.owner_id), "ai")) return planRequired("Captions and summaries come with the paid plan.");
+  if (ws.worker_version < AI_VERSION || !(await writesCaptions(ws.owner_id))) return NextResponse.json({ error: "Captions are off for this organization." }, { status: 409 });
+
+  const { action } = (await request.json().catch(() => ({}))) as { action?: unknown };
+  if (action === "summary") {
+    const res = await fetch(`${ws.worker_url}/api/ai/${id}/summary`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${ws.upload_key}` },
+      signal: AbortSignal.timeout(15_000),
+    }).catch(() => null);
+    return NextResponse.json({ ok: Boolean(res?.ok) }, { status: res?.ok ? 200 : 502 });
   }
-  if (!stored) return NextResponse.json({ status: "none" });
-  const status = ["working", "done", "failed", "quota"].includes(stored.status ?? "") ? stored.status : "none";
-  // Problems are only worth telling whoever recorded it.
-  const isOwner = status === "failed" || status === "quota" ? await managesVideo(ws, id, (await getSession())?.user.id) : false;
-  if ((status === "failed" || status === "quota") && !isOwner) return NextResponse.json({ status: "none" });
-  const file = (name?: string | null) => (name && FILE.test(name) ? `${base}/${name}` : null);
-  return NextResponse.json({
-    status,
-    stage: stored.stage ?? null,
-    title: stored.title ?? null,
-    summary: stored.summary ?? null,
-    chapters: Array.isArray(stored.chapters) ? stored.chapters.filter((c) => typeof c.at === "number" && typeof c.title === "string") : [],
-    captions: file(stored.captions),
-    transcript: file(stored.transcript),
-    language: stored.language ?? null,
-    empty: Boolean(stored.empty),
-  });
+  // The admin sends with the workspace key, a member with their own, like uploads and edits.
+  let uploadKey = ws.upload_key;
+  if (role === "member") {
+    try {
+      uploadKey = await memberKey(ws, session.user.id);
+    } catch (err) {
+      console.error("Could not get a member upload key", err);
+      return NextResponse.json({ error: "Your Cloudflare didn’t answer. Try again in a moment." }, { status: 502 });
+    }
+  }
+  return NextResponse.json({ id, uploadUrl: ws.worker_url, uploadKey }, { headers: noStore });
 }

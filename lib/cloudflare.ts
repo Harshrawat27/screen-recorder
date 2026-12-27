@@ -12,7 +12,7 @@ const TOKEN_URL = process.env.CLOUDFLARE_TOKEN_URL ?? "https://dash.cloudflare.c
 
 // The version of worker/video-worker.mjs. Raise it whenever the Worker changes: users on an
 // older version then see "New version available" in the dashboard (see lib/updates.ts).
-export const WORKER_VERSION = 10;
+export const WORKER_VERSION = 11;
 // The Durable Object migration that creates the Inbox (version 7). Never change it.
 const INBOX_MIGRATION = "inbox-v1";
 

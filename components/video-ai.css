@@ -9,12 +9,11 @@
   to { background-position: -120% 0; }
 }
 
-.ai-pop {
-  animation: ai-pop 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
-}
-@keyframes ai-pop {
-  from { transform: scale(0.4); opacity: 0; }
-  to { transform: scale(1); opacity: 1; }
+/* The word being looked for in the transcript. */
+.ai-mark {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--signal) 30%, transparent);
+  color: inherit;
 }
 
 /* The summary arriving. */
@@ -27,5 +26,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ai-shimmer, .ai-pop, .ai-reveal { animation: none; }
+  .ai-shimmer, .ai-reveal { animation: none; }
 }

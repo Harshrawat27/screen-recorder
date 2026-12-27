@@ -49,6 +49,8 @@ const titleOf = (name: string) =>
 const MAX_PENDING_BYTES = 64 * 1024 * 1024;
 export const IMMUTABLE = "public, max-age=31536000, immutable";
 export const PLAYLIST_TYPE = "application/vnd.apple.mpegurl";
+/** ai.json of a video whose captions are still to be written, by whoever opens it and may change it. */
+export const CAPTIONS_WANTED = JSON.stringify({ version: 1, status: "wanted" });
 
 export class Cancelled extends Error {
   constructor() {
@@ -502,6 +504,7 @@ export async function uploadFile(
       thumbnail: thumbs ? "thumb.jpg" : null,
       ...(file instanceof File ? {} : { description: file.description, importedFrom: `https://www.loom.com/share/${file.id}` }),
     };
+    await uploader.put("ai.json", CAPTIONS_WANTED, "application/json", "no-cache");
     await uploader.put(
       "meta.json",
       JSON.stringify(meta),
@@ -515,6 +518,13 @@ export async function uploadFile(
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ folderId, org }),
       }).catch(() => {});
+    }
+    // Captions, from the file while it's still here. Not waited for, and nothing depends on it: if this
+    // page is closed first, they're written when the video's page is opened (lib/video-ai.ts, "wanted").
+    if (file instanceof File) {
+      void import("@/lib/write-captions")
+        .then(({ writeCaptions }) => writeCaptions({ grant, source: file, title: meta.title }))
+        .catch(() => {});
     }
     return grant.shareUrl;
   } catch (err) {

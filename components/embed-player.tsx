@@ -7,6 +7,7 @@ import { Player } from "@/components/player";
 import { LogoMark } from "@/components/ui";
 import { EmbedPassword, type WatchSources } from "@/components/watch-password";
 import { site } from "@/lib/site";
+import type { VideoAi } from "@/lib/video-ai";
 
 type Files = { src: string; poster: string; image?: string | null; title?: string | null };
 
@@ -21,6 +22,8 @@ export function EmbedPlayer({ space, id, open, badge }: { space: string; id: str
   const [files, setFiles] = useState<Files | null>(open);
   const [refused, setRefused] = useState<"password" | "private" | null>(null);
   const counted = useRef(false);
+  // Its captions and chapters, asked for once it plays.
+  const [ai, setAi] = useState<VideoAi | null>(null);
   const onVideo = useCallback(
     (video: HTMLVideoElement | null) => {
       if (!video) return;
@@ -32,6 +35,9 @@ export function EmbedPlayer({ space, id, open, badge }: { space: string; id: str
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ action: "view" }),
         }).catch(() => {});
+        fetch(`/api/v/${space}/${id}/ai`)
+          .then((res) => (res.ok ? res.json() : null))
+          .then(setAi, () => {});
       });
     },
     [space, id],
@@ -88,7 +94,7 @@ export function EmbedPlayer({ space, id, open, badge }: { space: string; id: str
           <img src={files.image} alt={files.title || "Screenshot"} className="max-h-full max-w-full object-contain" />
         </div>
       ) : (
-        <Player src={files.src} poster={files.poster} onVideo={onVideo} onRefused={onRefused} bare fill />
+        <Player src={files.src} poster={files.poster} onVideo={onVideo} onRefused={onRefused} bare fill captions={ai?.captions ?? null} captionsLanguage={ai?.language ?? null} chapters={ai?.chapters} />
       )}
       {badge && (
         <a

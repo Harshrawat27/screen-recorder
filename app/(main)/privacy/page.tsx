@@ -68,6 +68,11 @@ export default function Privacy() {
         </li>
         <li>We don&rsquo;t copy, store, watch or analyse your videos.</li>
         <li>
+          On paid plans, Cloudflare&rsquo;s AI in your own Cloudflare account turns what&rsquo;s said in a video into
+          captions, a title and a summary. They&rsquo;re stored there too, and whoever can watch the video can read them. You
+          can turn this off in Settings, under Share pages.
+        </li>
+        <li>
           Comments, reactions and view counts are stored in the video owner&rsquo;s Cloudflare account (in a database
           created during setup), not on our servers.
         </li>

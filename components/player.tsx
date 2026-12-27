@@ -4,7 +4,7 @@ import Hls from "hls.js";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "@/components/app/icon";
-import { type Mark, PlayerControls } from "@/components/app/player-controls";
+import { type Chapter, type Mark, PlayerControls } from "@/components/app/player-controls";
 import { Light, btn } from "@/components/app/ui";
 import { MovingPreview } from "@/components/moving-preview";
 import { previewPart } from "@/lib/preview-part";
@@ -74,6 +74,7 @@ export function Player({
   fill = false,
   captions = null,
   captionsLanguage = null,
+  chapters,
   previewDuration = null,
   marks,
   onRefused,
@@ -93,6 +94,8 @@ export function Player({
   /** Captions (WebVTT) for the CC button. */
   captions?: string | null;
   captionsLanguage?: string | null;
+  /** The track is cut where one begins, and the one being played is named next to the time. */
+  chapters?: Chapter[];
   /** The video's length: until it's played, a few silent seconds of it loop instead of the picture. */
   previewDuration?: number | null;
   /** Comments, shown as faces above the track. */
@@ -323,7 +326,7 @@ export function Player({
         ) : (
           <video ref={attach} playsInline preload="auto" poster={poster} className="absolute inset-0 size-full" aria-label="Shared screen recording" />
         )}
-        {video && !problem && shown !== "preparing" && <PlayerControls video={video} frame={frame} length={length} marks={marks} captions={Boolean(captions)} live={shown === "live" && !finishing} square={fill} />}
+        {video && !problem && shown !== "preparing" && <PlayerControls video={video} frame={frame} length={length} marks={marks} captions={Boolean(captions)} chapters={chapters} live={shown === "live" && !finishing} square={fill} />}
         {preview && src && (
           <MovingPreview
             src={src}

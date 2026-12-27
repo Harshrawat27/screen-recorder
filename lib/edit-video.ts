@@ -9,7 +9,7 @@
 // lib/video-files-names.ts), then deletes the old pieces: the original can't be brought back.
 
 import { wholeFileFetch } from "@/lib/whole-file-fetch";
-import { Cancelled, IMMUTABLE, PLAYLIST_TYPE, Uploader } from "@/lib/upload-video";
+import { CAPTIONS_WANTED, Cancelled, IMMUTABLE, PLAYLIST_TYPE, Uploader } from "@/lib/upload-video";
 import { namesForTag, videoFileNames } from "@/lib/video-files-names";
 import { type Overlay, activeAt, drawOverlay } from "@/lib/video-overlays";
 
@@ -243,6 +243,14 @@ async function thumbnails(mb: typeof import("mediabunny"), video: import("mediab
     return new Uint8Array(await (await canvas.convertToBlob({ type: "image/jpeg", quality })).arrayBuffer());
   };
   return { large: await encode(1280, 0.82), small: await encode(480, 0.78) };
+}
+
+/** The captions and the transcript a video has now. */
+async function captionFiles(fileBase: string): Promise<string[]> {
+  const ai = await fetch(`${fileBase}/ai.json`, { cache: "no-store" })
+    .then((res) => (res.ok ? (res.json() as Promise<{ captions?: string | null; transcript?: string | null }>) : null))
+    .catch(() => null);
+  return [ai?.captions, ai?.transcript].filter((name): name is string => Boolean(name));
 }
 
 /**
@@ -483,6 +491,10 @@ export async function saveEdit({
             durationSec: newDuration,
             thumbnail,
           };
+    // Captions and the summary were for the old cut, and may hold words that were cut out: from now on
+    // they're gone, and written again from the new sound when the video is opened.
+    const oldWords = old && fresh ? await captionFiles(fileBase) : [];
+    if (fresh) await uploader.put("ai.json", CAPTIONS_WANTED, "application/json", "no-cache");
     // Sent last: it makes the new version the one the dashboard and the share page show.
     await uploader.put("meta.json", JSON.stringify(nextMeta), "application/json", "no-cache");
     // From here the new version is live; tidying up can't undo that, so it never fails the save.
@@ -501,8 +513,7 @@ export async function saveEdit({
       if (oldNames.master !== "master.m3u8") gone.add(oldNames.master);
       // With only a new cover, the new playlist still uses the old pieces.
       if (fresh) for (const name of old.files) gone.add(name);
-      // Captions and the summary were for the old cut: they'd no longer match.
-      if (fresh) gone.add("ai.json");
+      for (const name of oldWords) gone.add(name);
       // Old separate sound tracks: replaced, or no longer matching the video.
       if (fresh && stems && stems.file !== stemsFile) {
         gone.add(stems.file);

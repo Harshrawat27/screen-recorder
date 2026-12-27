@@ -187,6 +187,10 @@
   --text-small--line-height: 18px;
   --text-heading: 16px;
   --text-heading--line-height: 22px;
+  --text-name: 18px;
+  --text-name--line-height: 26px;
+  --text-name--font-weight: 600;
+  --text-name--letter-spacing: -0.01em;
   --text-title: 20px;
   --text-title--line-height: 26px;
   --text-display: 28px;

@@ -8,7 +8,18 @@ import { LogoMark } from "@/components/ui";
 
 // Paid plan: show or hide "Recorded with Showthrough" under your videos on their share pages. The
 // small page above the switch shows what changes.
-export function BadgeSetting({ org, initialHidden, video }: { org: string; initialHidden: boolean; video: { title: string; thumb: string } | null }) {
+export function BadgeSetting({
+  org,
+  initialHidden,
+  video,
+  children,
+}: {
+  org: string;
+  initialHidden: boolean;
+  video: { title: string; thumb: string } | null;
+  /** Other rows about what people see, between the small page and the switch. */
+  children?: React.ReactNode;
+}) {
   const [hidden, setHidden] = useState(initialHidden);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -55,6 +66,7 @@ export function BadgeSetting({ org, initialHidden, video }: { org: string; initi
           </div>
         </div>
       )}
+      {children}
       <Row
         title="Show “Recorded with Showthrough”"
         note={

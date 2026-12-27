@@ -27,7 +27,8 @@ export const PAID_FEATURES = {
   folders: { label: "Folders", since: 4 },
   team: { label: "Team members", since: 7 },
   notifications: { label: "Live notifications", since: 7 },
-  ai: { label: "AI captions, titles and summaries", since: 8 },
+  // Written while recording from version 11 on (before that they came too late).
+  ai: { label: "AI captions, titles and summaries", since: 11 },
   cta: { label: "Buttons under your videos", since: 0 },
   hideBadge: { label: "Hiding “Recorded with Showthrough”", since: 0 },
   // Needs nothing new in the Worker: uploaded files are stored exactly like a recording.
@@ -59,11 +60,11 @@ export type Lock = "plan" | "update" | "upgrade" | "business";
 export const planOf = (access: Access): "free" | "paid" => (access.paid ? "paid" : "free");
 
 /**
- * AI captions, titles and summaries are switched off for everyone while they're polished. Every
- * Worker asks this website before writing them (/api/worker/ai), so they stop within ten
- * minutes without a Worker update; share pages hide them. Set to false to turn them back on.
+ * Switches AI captions, titles and summaries off for everyone. Every Worker asks this website before
+ * writing them (/api/worker/ai), so they stop within ten minutes without a Worker update, and
+ * share pages hide them.
  */
-export const AI_PAUSED = true;
+export const AI_PAUSED = false;
 
 export function lockOf(access: Access, feature: PaidFeature): Lock | null {
   if (feature === "ai" && AI_PAUSED) return "plan";
@@ -109,7 +110,8 @@ create table if not exists share_setting (
   owner_id text primary key,
   hide_badge boolean not null default false,
   updated_at timestamptz not null default now()
-);`;
+);
+alter table share_setting add column if not exists captions_off boolean not null default false;`;
 
 const globalForSettings = globalThis as unknown as { shareSettingReady?: Promise<void> };
 function ensureSettings() {
@@ -134,6 +136,27 @@ export async function setHideBadge(ownerId: string, hide: boolean) {
     [ownerId, hide],
   );
   getHideBadge.clear(ownerId);
+}
+
+export const getCaptionsOff = memo(60_000, async (ownerId: string): Promise<boolean> => {
+  await ensureSettings();
+  const { rows } = await pool.query<{ captions_off: boolean }>("select captions_off from share_setting where owner_id = $1", [ownerId]);
+  return rows[0]?.captions_off ?? false;
+});
+
+export async function setCaptionsOff(ownerId: string, off: boolean) {
+  await ensureSettings();
+  await pool.query(
+    `insert into share_setting (owner_id, captions_off) values ($1, $2)
+     on conflict (owner_id) do update set captions_off = excluded.captions_off, updated_at = now()`,
+    [ownerId, off],
+  );
+  getCaptionsOff.clear(ownerId);
+}
+
+/** Whether captions are written for an organization's videos, and shown: in its plan, and not switched off. */
+export async function writesCaptions(ownerId: string): Promise<boolean> {
+  return (await ownerFeatures(ownerId)).ai && !(await getCaptionsOff(ownerId).catch(() => false));
 }
 
 /** Whether a share page shows "Recorded with Showthrough": always on free; paid owners choose. */

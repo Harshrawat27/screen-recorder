@@ -7,6 +7,7 @@ import { memo } from "@/lib/memo";
 import { getSession } from "@/lib/session";
 import { getMembership } from "@/lib/team";
 import { canManage } from "@/lib/team-access";
+import { AI_VERSION } from "@/lib/video-ai";
 import { WATCH_VERSION, type WatchRules, confirmedEmail, isLocked, onList } from "@/lib/watch";
 
 // Who may watch a video, checked on the server. Every page and route that returns something about a
@@ -163,7 +164,7 @@ export const watchAccess = cache(async (space: string, id: string, current?: "al
   if (!SPACE.test(space) || !ID.test(id)) return { ok: false, ws: null, watch: null, reason: "not_found", email: null };
   let ws = await getWorkspaceBySpace(space).catch(() => null);
   // Remembered for a minute: its admin may have pressed Update just before this.
-  if (ws && ws.worker_version < WATCH_VERSION && current && (await getViewer()).id === ws.admin_id) {
+  if (ws && ws.worker_version < AI_VERSION && current && (await getViewer()).id === ws.admin_id) {
     getWorkspaceBySpace.clear(space);
     ws = await getWorkspaceBySpace(space).catch(() => null);
   }
