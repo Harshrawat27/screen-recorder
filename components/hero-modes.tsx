@@ -138,6 +138,13 @@ const I = {
     </>
   ),
   upload: <path d='M12 15V4M7.5 8.5 12 4l4.5 4.5M4.5 15v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3' />,
+  captions: (
+    <>
+      <rect x='3.5' y='5.5' width='17' height='13' rx='2.5' />
+      <path d='M7 11.5h3.5M13 11.5h4M7 15h6M15.5 15H17' />
+    </>
+  ),
+  chapters: <path d='M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01' />,
   search: (
     <>
       <circle cx='11' cy='11' r='6.5' />
@@ -219,12 +226,30 @@ const MODES: {
         title: 'Link ready when you stop.',
         body: 'It uploads while you talk and lands on your clipboard.',
       },
-      // Hidden for now:
-      // { icon: I.text, title: 'Title, summary and captions.', body: 'AI writes them for every video. Nothing to press.' },
       {
         icon: I.chat,
         title: 'Comments and reactions.',
         body: 'Feedback lands on the exact second it is about, and you see the views.',
+      },
+      {
+        icon: I.captions,
+        title: 'Captions on every video.',
+        body: 'Written while you talk, and shown on the video line by line.',
+      },
+      {
+        icon: I.sparkle,
+        title: 'A title and a summary.',
+        body: 'AI names the video and sums it up, so people know what’s inside before they press play.',
+      },
+      {
+        icon: I.chapters,
+        title: 'Chapters.',
+        body: 'Longer videos are split into parts, and viewers jump to the one they need.',
+      },
+      {
+        icon: I.search,
+        title: 'A transcript you can search.',
+        body: 'Find any word and go straight to the moment it was said.',
       },
       {
         icon: I.scissors,

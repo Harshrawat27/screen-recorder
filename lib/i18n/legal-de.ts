@@ -5,7 +5,7 @@ export const privacyDe: LegalDoc = {
   title: "Datenschutz",
   description:
     "Was Showthrough speichert, was es nie sieht und wie Analyse und Cookies funktionieren. Deine Videos bleiben in deinem eigenen Cloudflare-Konto, nicht auf unseren Servern.",
-  updated: "26. Dezember 2026",
+  updated: "27. Dezember 2026",
   intro: [
     "Showthrough ist ein Bildschirmrekorder (eine Website und eine Chrome-Erweiterung), der so gebaut ist, dass deine Aufnahmen in deinem eigenen Cloudflare-Konto liegen, nicht in unserem. Diese Seite erklärt, was wir speichern, was durch unsere Dienste läuft und was die Erweiterung auf deinem Computer tut.",
   ],
@@ -34,7 +34,7 @@ export const privacyDe: LegalDoc = {
         "Wenn jemand einen Link öffnet, wird das Video aus deinem Cloudflare-Speicher über unsere Medienadresse (media.showthrough.com) gestreamt, die eine kurzlebige Kopie zwischenspeichern kann, damit die Wiedergabe schnell startet.",
         "Wenn du dein Dashboard öffnest, fragt unser Server deine Video-App nach der Liste deiner Videos (Titel, Datum und Länge), um sie dir anzuzeigen. Diese Liste behalten wir nicht.",
         "Wir kopieren, speichern, sehen oder analysieren deine Videos nicht.",
-        "In den bezahlten Tarifen macht die KI von Cloudflare in deinem eigenen Cloudflare-Konto aus dem Gesprochenen Untertitel, einen Titel und eine Zusammenfassung. Sie werden auch dort gespeichert, und wer das Video ansehen kann, kann sie lesen. Du kannst das in den Einstellungen unter „Share pages“ ausschalten.",
+        "In den bezahlten Tarifen macht die KI von Cloudflare in deinem eigenen Cloudflare-Konto aus dem Gesprochenen Untertitel, einen Titel, eine Zusammenfassung und Kapitel. Sie werden auch dort gespeichert, und wer das Video ansehen kann, kann sie lesen. Du kannst das in den Einstellungen unter „Share pages“ ausschalten.",
         "Kommentare, Reaktionen und Aufrufzahlen werden im Cloudflare-Konto der Person gespeichert, der das Video gehört (in einer bei der Einrichtung erstellten Datenbank), nicht auf unseren Servern.",
         "Solange du nicht bestimmst, wer zuschauen kann, kann jeder mit einem Link das Video ansehen. Teile Links nur mit Personen, die es sehen sollen.",
       ],

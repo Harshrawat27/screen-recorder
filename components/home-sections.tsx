@@ -533,11 +533,11 @@ export function Pricing({ notice, locale = "en" }: { sold?: number; price?: numb
 const faqs: { q: string; a: React.ReactNode; text?: string }[] = [
   {
     q: "Is Showthrough really free?",
-    a: "Yes, free forever, with no catch. Record as many videos as you like, as long as you like: no video limit, no time limit, no watermark on the video and no card needed. Your recordings live in your own Cloudflare account, not on our servers, so they cost us nothing to keep and we never have to cap them. The paid plans are a one-time payment that adds comments and reactions, live notifications, video editing, folders and buttons under your videos, and with Team, your whole team.",
+    a: "Yes, free forever, with no catch. Record as many videos as you like, as long as you like: no video limit, no time limit, no watermark on the video and no card needed. Your recordings live in your own Cloudflare account, not on our servers, so they cost us nothing to keep and we never have to cap them. The paid plans are a one-time payment that adds comments and reactions, live notifications, AI captions and summaries, video editing, folders and buttons under your videos, and with Team, your whole team.",
   },
   {
     q: "What's the difference between Free and paid?",
-    a: "Free gives you everything to record and share: unlimited recordings of any length, screen, camera and mic, share links anyone can watch, search, Recent and Watch later, and MP4 downloads. Paid, a one-time payment, adds comments and reactions with view counts, live notifications, video editing, folders, buttons under your videos, and share pages without \"Recorded with Showthrough\". Team adds your whole team, with no per-seat pricing, and lets you choose who can watch. Business adds unlimited organizations.",
+    a: "Free gives you everything to record and share: unlimited recordings of any length, screen, camera and mic, share links anyone can watch, search, Recent and Watch later, and MP4 downloads. Paid, a one-time payment, adds comments and reactions with view counts, live notifications, AI captions, titles, summaries and chapters, video editing, folders, buttons under your videos, and share pages without \"Recorded with Showthrough\". Team adds your whole team, with no per-seat pricing, and lets you choose who can watch. Business adds unlimited organizations.",
   },
   {
     q: "Do I need a Cloudflare account?",
@@ -578,6 +578,10 @@ const faqs: { q: string; a: React.ReactNode; text?: string }[] = [
   {
     q: "Who can watch my videos?",
     a: "Anyone you send the link to, without an account. With Team and Business you can also choose who can watch: with a password, only your team, or only people you add, by email or a whole company.",
+  },
+  {
+    q: "How do the AI captions and summaries work?",
+    a: "By themselves. While you record, Cloudflare's AI writes the captions inside your own Cloudflare account. When you stop, the video gets captions, a title and a summary, and chapters too if it's 3 minutes or longer. It comes with every paid plan, and Cloudflare's free amount covers about 2 hours of recordings a day. You can turn it off in Settings.",
   },
   {
     q: "Does it work on Windows and Chromebooks?",

@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "@/components/app/icon";
 import { Face } from "@/components/app/ui";
+import { type CaptionLine, lineAt } from "@/lib/caption-lines";
 
 // The controls over a shared video, on share pages and in embeds. The dot on the track is our
 // light: it marks now, the same as in the editors. The small faces above it are comments; pressing
-// one goes to that moment.
+// one goes to that moment. Under the pointer the track grows, and says which chapter and time it's at.
 //
 // Keys, once the player has focus: space or K plays, arrows move 5 seconds, J and L 10, M is
 // sound, F full screen, C captions.
@@ -40,8 +41,23 @@ const rate = (video: HTMLVideoElement, speed: number) => {
   video.playbackRate = speed;
 };
 
-const showCaptions = (video: HTMLVideoElement, on: boolean) => {
-  for (const t of Array.from(video.textTracks)) t.mode = on ? "showing" : "hidden";
+/** Has the browser draw the captions itself (an iPhone's own full screen), or not. */
+const browserCaptions = (video: HTMLVideoElement, on: boolean) => {
+  for (const t of Array.from(video.textTracks)) if (t.kind === "captions") t.mode = on ? "showing" : "hidden";
+};
+// Captions are on until someone turns them off, and stay the way they left them.
+const CAPTIONS_KEY = "showthrough:captions";
+const wantsCaptions = () => {
+  try {
+    return window.localStorage.getItem(CAPTIONS_KEY) !== "off";
+  } catch {
+    return true;
+  }
+};
+const rememberCaptions = (on: boolean) => {
+  try {
+    window.localStorage.setItem(CAPTIONS_KEY, on ? "on" : "off");
+  } catch {}
 };
 const fullScreen = (frame: React.RefObject<HTMLElement | null>, video: HTMLVideoElement) => {
   const box = frame.current;
@@ -58,7 +74,7 @@ export function PlayerControls({
   frame,
   length,
   marks = [],
-  captions = false,
+  captions = null,
   chapters = [],
   live = false,
   square = false,
@@ -69,7 +85,8 @@ export function PlayerControls({
   /** The length, known before the video loads. */
   length: number | null;
   marks?: Mark[];
-  captions?: boolean;
+  /** What's said, line by line. Null: this video has no captions. */
+  captions?: CaptionLine[] | null;
   chapters?: Chapter[];
   /** Still being recorded: the end keeps moving. */
   live?: boolean;
@@ -84,11 +101,15 @@ export function PlayerControls({
   const [muted, setMuted] = useState(video.muted);
   const [volume, setVolume] = useState(video.volume);
   const [speed, setSpeed] = useState(1);
-  const [cc, setCc] = useState(false);
+  const [cc, setCc] = useState(wantsCaptions);
+  const [line, setLine] = useState("");
+  /** Where the pointer is along the track, 0 to 1. */
+  const [over, setOver] = useState<number | null>(null);
   const [full, setFull] = useState(false);
   const [awake, setAwake] = useState(true);
   const root = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
+  const tip = useRef<HTMLDivElement>(null);
   const sleep = useRef(0);
 
   /** Shows the controls, and hides them again after a moment while it plays. */
@@ -105,10 +126,11 @@ export function PlayerControls({
     const { buffered } = video;
     let loaded = 0;
     for (let i = 0; i < buffered.length; i++) if (buffered.start(i) <= video.currentTime + 0.5) loaded = Math.max(loaded, buffered.end(i));
-    track.current?.style.setProperty("--at", `${end ? Math.min(100, (video.currentTime / end) * 100) : 0}%`);
-    track.current?.style.setProperty("--loaded", `${end ? Math.min(100, (loaded / end) * 100) : 0}%`);
+    track.current?.style.setProperty("--at", String(end ? Math.min(100, (video.currentTime / end) * 100) : 0));
+    track.current?.style.setProperty("--loaded", String(end ? Math.min(100, (loaded / end) * 100) : 0));
+    setLine(captions ? lineAt(captions, video.currentTime) : "");
     if (end) setTotal((t) => (Math.abs(t - end) > 0.25 ? end : t));
-  }, [video, length]);
+  }, [video, length, captions]);
 
   useEffect(() => {
     let loop = 0;
@@ -168,9 +190,9 @@ export function PlayerControls({
   );
   const toggleFull = useCallback(() => fullScreen(frame, video), [frame, video]);
   const toggleCaptions = useCallback(() => {
-    showCaptions(video, !cc);
+    rememberCaptions(!cc);
     setCc(!cc);
-  }, [cc, video]);
+  }, [cc]);
 
   useEffect(() => {
     const box = frame.current;
@@ -211,20 +233,32 @@ export function PlayerControls({
     };
   }, [frame, video, toggle, seek, toggleFull, toggleCaptions, captions, wake]);
 
-  // Captions can be replaced while the video is open (the last words arrived): the new ones show too.
+  // An iPhone's own full screen shows only the video, without what's drawn here.
   useEffect(() => {
-    const onTrack = () => showCaptions(video, cc);
-    video.textTracks.addEventListener("addtrack", onTrack);
-    return () => video.textTracks.removeEventListener("addtrack", onTrack);
+    const enter = () => browserCaptions(video, cc);
+    const leave = () => browserCaptions(video, false);
+    video.addEventListener("webkitbeginfullscreen", enter);
+    video.addEventListener("webkitendfullscreen", leave);
+    return () => {
+      video.removeEventListener("webkitbeginfullscreen", enter);
+      video.removeEventListener("webkitendfullscreen", leave);
+    };
   }, [video, cc]);
 
   // The track has a small gap where a chapter begins, and the one being played is named.
   const parted = total > 0 && chapters.length > 1;
   const part = parted ? chapters.findLast((c) => c.at <= time + 0.2)?.title : undefined;
-  const gaps = chapters.map((c) => (c.at / total) * 100).filter((p) => p > 0 && p < 100);
-  const mask = parted
-    ? `linear-gradient(90deg, #000 0, ${gaps.map((p) => `#000 calc(${p}% - 1.5px), transparent calc(${p}% - 1.5px), transparent calc(${p}% + 1.5px), #000 calc(${p}% + 1.5px)`).join(", ")}, #000 100%)`
-    : undefined;
+  const parts = parted
+    ? chapters.map((c, i) => ({ from: i ? c.at : 0, to: Math.min(total, chapters[i + 1]?.at ?? total), title: c.title })).filter((p) => p.to > p.from)
+    : [{ from: 0, to: total || 1, title: "" }];
+  const overAt = over === null || !total ? null : over * total;
+  const overPart = overAt === null ? undefined : (parts.find((p) => overAt < p.to) ?? parts.at(-1));
+  // Its label stays over the pointer, but never sticks out past the ends of the track.
+  useLayoutEffect(() => {
+    const box = tip.current;
+    const width = track.current?.clientWidth ?? 0;
+    if (box && over !== null) box.style.left = `${Math.max(0, Math.min(width - box.offsetWidth, over * width - box.offsetWidth / 2))}px`;
+  });
   const shown = awake || !playing;
   // Comments close together share the first one's face.
   const faces: Mark[] = [];
@@ -233,7 +267,7 @@ export function PlayerControls({
   }
 
   return (
-    <div ref={root} className={`absolute inset-0 text-white ${shown ? "" : "cursor-none"}`}>
+    <div ref={root} className={`@container absolute inset-0 text-white ${shown ? "" : "cursor-none"}`}>
       {/* Pressing the picture plays or pauses. On a touch screen a tap brings the controls back first. */}
       <button
         type="button"
@@ -263,12 +297,26 @@ export function PlayerControls({
       <div
         className={`absolute inset-x-0 bottom-0 bg-linear-to-t from-black/72 to-transparent px-4 pb-3 pt-14 transition-opacity duration-150 ${square ? "" : "rounded-b-[inherit]"} ${shown ? "opacity-100" : "pointer-events-none opacity-0"}`}
       >
-        <div ref={track} className="group/track relative h-1">
-          <div className="absolute inset-0 overflow-hidden rounded-full bg-white/32" style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}>
-            <div className="absolute inset-y-0 left-0 bg-white/30" style={{ width: "var(--loaded)" }} />
-            <div className="absolute inset-y-0 left-0 bg-white" style={{ width: "var(--at)" }} />
-          </div>
-          <i aria-hidden className="absolute top-1/2 -ml-1.5 -mt-1.5 size-3 rounded-full bg-signal shadow-[0_0_0_4px_rgb(243_87_51/0.35)]" style={{ left: "var(--at)" }} />
+        <div ref={track} className="relative h-1" style={{ "--over": (over ?? 0) * 100 } as React.CSSProperties}>
+          {parts.map((p, i) => {
+            const from = (p.from / (total || 1)) * 100;
+            const size = ((p.to - p.from) / (total || 1)) * 100;
+            const upTo = (name: string) => ({ width: `calc((var(${name}, 0) - ${from}) * ${100 / size} * 1%)` });
+            return (
+              <div
+                key={p.from}
+                className={`absolute transition-[top,bottom] duration-100 ${overPart === undefined ? "inset-y-0" : parted && p === overPart ? "-inset-y-0.5" : "-inset-y-px"}`}
+                style={{ left: `calc(${from}% + ${i ? 1.5 : 0}px)`, right: `calc(${100 - from - size}% + ${i < parts.length - 1 ? 1.5 : 0}px)` }}
+              >
+                <div className={`absolute inset-0 overflow-hidden transition-colors duration-100 ${overPart ? "bg-white/42" : "bg-white/32"} ${i ? "" : "rounded-l-full"} ${i < parts.length - 1 ? "" : "rounded-r-full"}`}>
+                  <div className="absolute inset-y-0 left-0 bg-white/30" style={upTo("--loaded")} />
+                  {overPart && <div className="absolute inset-y-0 left-0 bg-white/40" style={upTo("--over")} />}
+                  <div className="absolute inset-y-0 left-0 bg-white" style={upTo("--at")} />
+                </div>
+              </div>
+            );
+          })}
+          <i aria-hidden className="absolute top-1/2 -ml-1.5 -mt-1.5 size-3 rounded-full bg-signal shadow-[0_0_0_4px_rgb(243_87_51/0.35)]" style={{ left: "calc(var(--at, 0) * 1%)" }} />
           {/* The real control: the whole strip around the track, for a mouse, a finger or a screen reader. */}
           <input
             type="range"
@@ -277,10 +325,29 @@ export function PlayerControls({
             step={0.1}
             value={Math.min(time, total || 1)}
             onChange={(e) => seek(Number(e.target.value))}
+            onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+            onPointerMove={(e) => {
+              const box = e.currentTarget.getBoundingClientRect();
+              setOver(Math.min(1, Math.max(0, (e.clientX - box.left) / box.width)));
+            }}
+            onPointerUp={(e) => e.pointerType !== "mouse" && setOver(null)}
+            onPointerLeave={() => setOver(null)}
+            onPointerCancel={() => setOver(null)}
             aria-label="Position in the video"
-            aria-valuetext={`${clock(time)} of ${clock(total)}`}
-            className="absolute -inset-y-2.5 inset-x-0 h-6 w-full cursor-pointer opacity-0"
+            aria-valuetext={`${clock(time)} of ${clock(total)}${part ? `, ${part}` : ""}`}
+            // The handle is one pixel wide, so a press goes exactly where the pointer is.
+            className="absolute -inset-y-2.5 inset-x-0 h-6 w-full cursor-pointer appearance-none opacity-0 [&::-moz-range-thumb]:h-6 [&::-moz-range-thumb]:w-px [&::-moz-range-thumb]:border-0 [&::-webkit-slider-thumb]:h-6 [&::-webkit-slider-thumb]:w-px [&::-webkit-slider-thumb]:appearance-none"
           />
+          {overAt !== null && (
+            <div
+              ref={tip}
+              aria-hidden
+              className={`pointer-events-none absolute z-10 flex max-w-full gap-2 whitespace-nowrap rounded-[6px] bg-[rgb(14_14_14/0.92)] px-2 py-1 text-small ${faces.length ? "bottom-10" : "bottom-[18px]"}`}
+            >
+              {overPart?.title && <span className="min-w-0 truncate font-medium">{overPart.title}</span>}
+              <span className={`tabular ${overPart?.title ? "opacity-72" : ""}`}>{clock(overAt)}</span>
+            </div>
+          )}
           {faces.map((m) => (
             <button
               key={m.id}
@@ -339,6 +406,17 @@ export function PlayerControls({
           </button>
         </div>
       </div>
+
+      {/* What's being said, one line at a time. It moves up when the controls are there. */}
+      {cc && started && line && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 flex justify-center px-3 transition-[bottom] duration-150"
+          style={{ bottom: !shown ? "max(14px, 5%)" : `${(overAt === null ? 72 : 108) + (faces.length ? 26 : 0)}px` }}
+        >
+          <p className="max-w-full rounded-[6px] bg-black/76 px-[0.55em] py-[0.18em] text-center text-[clamp(14px,2.2cqw,36px)] font-medium leading-[1.35] text-balance">{line}</p>
+        </div>
+      )}
     </div>
   );
 }

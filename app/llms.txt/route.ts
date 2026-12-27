@@ -28,7 +28,7 @@ export function GET() {
     "Key facts:",
     "",
     "- Free forever: unlimited recordings with no time limit. Free Studio exports carry a small Showthrough mark.",
-    "- Paid is a single payment, not a subscription or per-seat price. It adds comments, reactions, view counts, notifications, folders, team members, the editor, and AI captions, titles and summaries (in beta).",
+    "- Paid is a single payment, not a subscription or per-seat price. It adds comments, reactions, view counts, notifications, folders, team members, the editor, and AI captions, titles, summaries, chapters and a searchable transcript, written by Cloudflare's AI in the user's own account.",
     "- Videos are stored in the user's own Cloudflare account, connected in one click, not on Showthrough's servers.",
     `- Contact: ${site.contactEmail}`,
     "",

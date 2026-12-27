@@ -382,8 +382,8 @@ const gratuits: PostFr = {
       </p>
       <p>
         <strong>Le hic :</strong> il faut un compte Cloudflare gratuit. Les commentaires, les notifications et les équipes font partie de l’offre
-        payante, pour laquelle vous <Link href={PRICING}>payez une seule fois</Link> au lieu de chaque mois. Pas encore d’éditeur ni de résumés par
-        IA. C’est nous qui le développons.
+        payante, pour laquelle vous <Link href={PRICING}>payez une seule fois</Link> au lieu de chaque mois. Elle ajoute aussi un éditeur, des
+        sous-titres et des résumés par IA. C’est nous qui le développons.
       </p>
 
       <h2>2. Les outils déjà intégrés à votre ordinateur</h2>
@@ -950,8 +950,8 @@ const mac: PostFr = {
         <Link href="/fr">Showthrough</Link> est l’outil que j’ai créé : une extension Chrome qui enregistre l’écran, une fenêtre ou un onglet avec
         la caméra et la voix, et copie un lien dès que vous arrêtez. Je travaille moi-même sur un MacBook, et c’est avec Showthrough que j’enregistre
         toutes mes vidéos de travail. Pas de limite de vidéos ni de durée, vos destinataires regardent dans le
-        navigateur, et c’est gratuit. Pour les fonctions en plus, <Link href={PRICING}>vous payez une seule fois</Link>. Il n’a pas encore
-        d’éditeur : pour des démos montées avec soin, les outils intégrés plus un logiciel de montage restent meilleurs. D’autres outils sont
+        navigateur, et c’est gratuit. Pour les fonctions en plus, comme l’éditeur et les sous-titres par IA,{" "}
+        <Link href={PRICING}>vous payez une seule fois</Link>. Pour des démos montées avec soin, les outils intégrés plus un logiciel de montage restent meilleurs. D’autres outils sont
         comparés dans <Link href="/fr/blog/meilleurs-enregistreurs-ecran-gratuits">les meilleurs enregistreurs d’écran gratuits</Link>, et pour
         Windows, voyez <Link href="/fr/blog/enregistrer-son-ecran-windows">enregistrer son écran sur PC Windows 11 et 10</Link>.
       </p>

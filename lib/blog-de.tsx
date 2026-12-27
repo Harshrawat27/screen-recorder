@@ -641,7 +641,7 @@ const mac: PostDe = {
       <p>
         <Link href="/de">Showthrough</Link> ist der, den ich gebaut habe: eine Chrome-Erweiterung, die Bildschirm, Fenster oder Tab mit Kamera und
         Stimme aufnimmt und beim Stoppen einen Link kopiert. Es gibt kein Video- und kein Zeitlimit, Zuschauer schauen im Browser, und es ist
-        kostenlos. Für Extras <Link href={PRICING}>zahlst du einmal</Link>. Einen Editor hat es noch nicht; für aufwendig geschnittene Demos sind
+        kostenlos. Für Extras wie den Editor und KI-Untertitel <Link href={PRICING}>zahlst du einmal</Link>. Für aufwendig geschnittene Demos sind
         die eingebauten Werkzeuge plus ein Schnittprogramm besser. Weitere Programme findest du in{" "}
         <Link href="/de/blog/bildschirmaufnahme-programme">die besten Programme für Bildschirmaufnahmen</Link>.
       </p>
@@ -803,8 +803,8 @@ const programme: PostDe = {
       </p>
       <p>
         <strong>Der Haken:</strong> Du brauchst ein kostenloses Cloudflare-Konto, und Kommentare und Teams gibt es im bezahlten Plan, für den du{" "}
-        <Link href={PRICING}>einmal zahlst</Link> statt jeden Monat. Einen Editor und KI-Zusammenfassungen gibt es noch nicht; es ist für Updates
-        gemacht, nicht für polierte Videos. Wir haben es gebaut.
+        <Link href={PRICING}>einmal zahlst</Link> statt jeden Monat. Dort sind auch ein Editor, KI-Untertitel und Zusammenfassungen
+        dabei. Wir haben es gebaut.
       </p>
 
       <h2>2. Loom: das bekannteste Tool für Video-Nachrichten</h2>
@@ -1175,8 +1175,9 @@ const loomKosten: PostDe = {
       <p>
         Deshalb habe ich <Link href="/de">Showthrough</Link> gebaut. Es ist eine Chrome-Erweiterung, die Bildschirm, Kamera und Stimme aufnimmt und
         beim Stoppen einen Link kopiert. Es gibt kein Video- und kein Zeitlimit, die Videos liegen in deinem eigenen Cloudflare-Konto, und es ist
-        kostenlos. Für Extras wie Kommentare und dein Team <Link href={PRICING}>zahlst du einmal</Link>, statt jeden Monat pro Person. Looms
-        KI-Funktionen und eine Desktop-App hat es noch nicht; es passt eher zu schnellen Updates als zu polierten, geschnittenen Videos.
+        kostenlos. Für Extras wie Kommentare und dein Team <Link href={PRICING}>zahlst du einmal</Link>, statt jeden Monat pro Person. Im
+        bezahlten Plan schreibt die KI auch Untertitel, Titel, Zusammenfassungen und Kapitel. Für polierte Demos gibt es eine <Link href="/mac">Mac-App</Link>;
+        eine App für Windows oder das Handy fehlt noch.
       </p>
 
       <Faqs items={loomKostenFaqs} />
@@ -1510,7 +1511,7 @@ const loomAlternativen: PostDe = {
       </p>
       <p>
         <strong>Der Haken:</strong> Du brauchst ein kostenloses Cloudflare-Konto. Kommentare, Reaktionen, Teammitglieder und Benachrichtigungen gibt
-        es im bezahlten Plan, für den du <Link href={PRICING}>einmal zahlst</Link>, kein Abo. KI-Zusammenfassungen und einen Editor gibt es noch nicht.
+        es im bezahlten Plan, für den du <Link href={PRICING}>einmal zahlst</Link>, kein Abo. KI-Untertitel, Zusammenfassungen und ein Editor sind dort auch dabei.
       </p>
 
       <h2>2. Screenity: kostenlos und unbegrenzt in Chrome</h2>

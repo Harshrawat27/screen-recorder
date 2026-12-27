@@ -11,28 +11,10 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Roadmap",
   alternates: { canonical: "/roadmap" },
-  description: `What ${site.name} has shipped since launch, including the Mac app, Studio mode and custom domains, and what's coming next: AI titles and chapters, a Windows app and more.`,
+  description: `What ${site.name} has shipped since launch, including the Mac app, Studio mode and AI captions, summaries and chapters, and what's coming next: a Windows app and more.`,
 };
 
 const big: { title: string; body: string; points: string[]; icon: React.ReactNode; featured?: boolean; label?: string }[] = [
-  {
-    featured: true,
-    label: "Coming back soon",
-    title: "AI titles, summaries and chapters",
-    body: "Every recording gets transcribed, then titled, summarized and split into chapters automatically. It all runs on Cloudflare's AI inside your own account, so your audio never goes to us or anyone else. It's built, and paused while we make it more reliable.",
-    points: [
-      "A clear title instead of “Recording, 4 Nov”",
-      "A two-line summary at the top of every video",
-      "Chapters with timestamps viewers can click to jump",
-      "Captions and a searchable transcript",
-    ],
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" className="size-5" aria-hidden>
-        <path d="M12 3l1.8 4.6L18.5 9.5l-4.7 1.9L12 16l-1.8-4.6L5.5 9.5l4.7-1.9z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
-        <path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-      </svg>
-    ),
-  },
   {
     title: "Windows app",
     body: "Everything the Mac app does, on Windows: record any app, then let Studio add the zooms, the smooth cursor and the background.",
@@ -63,6 +45,10 @@ const shipped: { week: string; items: ShippedItem[] }[] = [
   {
     week: "Week 6",
     items: [
+      {
+        title: "AI captions, titles, summaries and chapters",
+        body: "Written while you record, so they're ready when you stop. Captions play on the video line by line, the transcript can be searched, and viewers jump between chapters. It all runs on Cloudflare's AI inside your own account, so your audio never goes to us. Part of every paid plan.",
+      },
       {
         title: "Who can watch",
         body: "Add a password to a video, or let in only your team or only people you add, by email or a whole company. Part of the Team and Business plans.",

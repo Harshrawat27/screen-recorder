@@ -25,11 +25,11 @@ import {
 } from "@/components/ui/dialog";
 import "./video-social.css";
 import { openUpgrade } from "@/components/upgrade";
-import { AiSummary, Transcript, useVideoAi } from "@/components/video-ai";
+import { AiSummary, Chapters, Transcript, useVideoAi } from "@/components/video-ai";
 import type { AiMode, VideoAi } from "@/lib/video-ai";
 
 // The share page. At the top its title and what you can do; the video, and under it the reactions, the
-// buttons and the summary; comments and the transcript in a panel on the right. The panel is there from the first paint with
+// buttons and the summary; comments, the transcript and the chapters in a panel on the right. The panel is there from the first paint with
 // placeholder rows, so the video never jumps when comments arrive.
 // Anyone can type a comment or tap a reaction; if they aren't signed in, a sign-in dialog
 // opens and what they did is posted as soon as they're back.
@@ -216,7 +216,7 @@ export function VideoSocial({
   // A full-page screenshot is shown at the full width and scrolls with the page, not shrunk to fit.
   const [tallShot, setTallShot] = useState(false);
   // Just recorded: whoever recorded it sees what they said first. Nobody can have commented yet.
-  const [tab, setTab] = useState<"comments" | "transcript">(owner && fresh && aiMode === "on" ? "transcript" : "comments");
+  const [tab, setTab] = useState<"comments" | "transcript" | "chapters">(owner && fresh && aiMode === "on" ? "transcript" : "comments");
   useContinue("captions", () => {
     setTab("transcript");
     ready("ai", handle.write, { as: "captions:write" });
@@ -763,7 +763,7 @@ export function VideoSocial({
       {reactionBar}
       <CtaButtons cta={cta} owner={owner} />
       {description && <p className="mt-5 max-w-[75ch] whitespace-pre-line break-words text-muted">{description}</p>}
-      {ai && <AiSummary ai={ai} summing={handle.summing} video={videoRef} onSeek={seek} />}
+      {ai && <AiSummary summary={ai.summary} summing={handle.summing} />}
       {badge && (
         <p className="mt-6 text-small text-faint">
           {image ? "Captured with" : "Recorded with"}{" "}
@@ -826,18 +826,24 @@ export function VideoSocial({
     "block w-full resize-none rounded-control border border-control bg-surface px-3 py-2 text-sm outline-none! placeholder:text-faint focus:border-text focus:ring-1 focus:ring-text max-sm:text-base";
   const moment = "tabular cursor-pointer rounded-[6px] bg-sunken px-1.5 text-xs leading-[18px] font-medium transition-colors duration-75 hover:bg-line-strong";
   const small = "cursor-pointer text-small font-medium text-faint hover:text-text";
-  const shownTab = handle.shown ? tab : "comments";
+  const chapters = ai?.chapters ?? [];
+  const tabs = [
+    { key: "comments", name: "Comments", on: true },
+    { key: "transcript", name: "Transcript", on: handle.shown },
+    { key: "chapters", name: "Chapters", on: chapters.length > 1 },
+  ] as const;
+  const shownTab = tabs.find((t) => t.key === tab && t.on)?.key ?? "comments";
 
   const panel = (
     // On wide screens a full-height column on the right edge, under the top bar, where the list
     // scrolls on its own. On phones it follows the video, and the box to write in stays at the bottom.
     <aside aria-label="Comments" className="flex flex-1 flex-col px-4 pt-6 lg:w-[360px] lg:flex-none lg:border-l lg:border-line lg:px-5 lg:pt-[18px]">
       <div role="tablist" className="flex gap-5 border-b border-line">
-        {(["comments", "transcript"] as const)
-          .filter((key) => key === "comments" || handle.shown)
-          .map((key) => (
+        {tabs
+          .filter((t) => t.on)
+          .map(({ key, name }) => (
             <button key={key} type="button" role="tab" aria-selected={shownTab === key} onClick={() => setTab(key)} className={tabClass(shownTab === key)}>
-              {key === "comments" ? "Comments" : "Transcript"}
+              {name}
               {key === "comments" && count !== null && <span className="tabular ml-1 font-normal text-faint">{count}</span>}
             </button>
           ))}
@@ -845,6 +851,8 @@ export function VideoSocial({
 
       {shownTab === "transcript" ? (
         <Transcript handle={handle} video={videoRef} onSeek={seek} />
+      ) : shownTab === "chapters" ? (
+        <Chapters chapters={chapters} video={videoRef} onSeek={seek} />
       ) : social === null ? (
         <>
           {skeletonRows}

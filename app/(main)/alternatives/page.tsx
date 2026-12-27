@@ -56,13 +56,13 @@ function tools(price: number): Tool[] {
       platform: "Chrome on Windows, Mac, Linux and ChromeOS",
       body: [
         "We make Showthrough, so read this one with that in mind. It’s a Chrome extension that records your screen, camera and voice, and gives you a share link the moment you stop. It’s free forever, with no limit on how many videos you record or how long they are, and viewers watch without an account.",
-        "The difference is where your videos live and how you pay. Recordings are stored in your own Cloudflare account, connected in one click while we handle the setup, which is why the free plan has no limits. The paid plan is one payment for your whole team and adds comments, reactions, live notifications, team members and folders, so there’s no per-seat bill that grows with your team. Cloudflare’s first 10 GB a month are free, which is about 8 hours of recordings, and you can delete old videos to stay under it; after that it’s $0.015 per GB.",
+        "The difference is where your videos live and how you pay. Recordings are stored in your own Cloudflare account, connected in one click while we handle the setup, which is why the free plan has no limits. The paid plan is one payment for your whole team and adds comments, reactions, live notifications, AI captions, summaries and chapters, team members and folders, so there’s no per-seat bill that grows with your team. Cloudflare’s first 10 GB a month are free, which is about 8 hours of recordings, and you can delete old videos to stay under it; after that it’s $0.015 per GB.",
       ],
       good: ["Anyone who wants Loom-style links free, with no video or time limit", "Freelancers and small teams who send updates every day", "Anyone who wants to keep their videos in an account they own"],
       watch: [
         "Needs a free Cloudflare account, connected in one click",
         "Comments, team members and notifications are on the one-time paid plan",
-        "AI captions and summaries are in beta, and there’s no mobile app yet",
+        "There’s no Windows or mobile app yet",
       ],
     },
     {
@@ -418,7 +418,7 @@ export default async function AlternativesPage() {
 
           <h2>When Loom is still the right choice</h2>
           <p>
-            Stay with Loom if you rely on its AI summaries and chapters, need its mobile app, or your company already runs on Atlassian tools like
+            Stay with Loom if you rely on it to cut filler words for you, need its Windows or mobile app, or your company already runs on Atlassian tools like
             Jira and Confluence. None of the alternatives here match all of that in one product. If price is the only problem, compare what your
             team actually pays first in <Link href="/blog/loom-pricing">Loom pricing explained</Link>.
           </p>

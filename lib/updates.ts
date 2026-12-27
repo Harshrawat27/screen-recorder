@@ -13,7 +13,7 @@ export const WORKER_RELEASES: Record<number, string> = {
   8: "Replies: answer any comment on your videos, in threads.",
   9: "Import from Loom: paste your public Loom links and bring the videos into your library.",
   10: "Who can watch: put a password on a video, or keep it to your team or the people you add.",
-  11: "Captions, a title and a summary for every video, written while you record.",
+  11: "Captions, a title, a summary and chapters for every video, written while you record.",
 };
 
 /**

@@ -58,7 +58,7 @@ export const de: HomeCopy = {
     },
     price: {
       title: "Kostenlos, dann einmal zahlen",
-      body: "Kostenlos aufnehmen und teilen, für immer. Einmalig {price} $ schaltet Kommentare, Bearbeitung und mehr frei; einmalig {team} $ für dein ganzes Team. Keine Lizenzen pro Person, kein Abo.",
+      body: "Kostenlos aufnehmen und teilen, für immer. Einmalig {price} $ schaltet Kommentare, KI-Untertitel und mehr frei; einmalig {team} $ für dein ganzes Team. Keine Lizenzen pro Person, kein Abo.",
     },
     bubble: { title: "Kamerablase", body: "Zeig dein Gesicht in der Ecke, damit es sich wie ein Gespräch anfühlt." },
     viewer: { title: "Jeder kann zuschauen", body: "Zuschauer öffnen einfach den Link. Er läuft in jedem Browser und auf jedem Handy, ohne Konto." },
@@ -129,7 +129,7 @@ export const de: HomeCopy = {
       "Alles aus Kostenlos",
       "Kommentare, Reaktionen und Aufrufzahlen bei jedem Video",
       "Live-Benachrichtigungen, wenn jemand zuschaut, kommentiert oder reagiert",
-      // Paused while they're polished (lib/plan.ts, AI_PAUSED): "KI-Untertitel, -Titel und -Zusammenfassungen",
+      "KI-Untertitel, Titel, Zusammenfassungen und Kapitel",
       "Ordner und Buttons unter deinen Videos (Termin buchen, Dokument öffnen)",
       "Videos bearbeiten, eigene hochladen, Teilen-Seiten ohne „Recorded with Showthrough“",
     ],
@@ -166,7 +166,7 @@ export const de: HomeCopy = {
   faqs: [
     {
       q: "Ist Showthrough wirklich kostenlos?",
-      a: "Ja, für immer und ohne Haken. Nimm so viele Videos auf, wie du willst, so lange du willst: kein Videolimit, kein Zeitlimit, kein Wasserzeichen und keine Kreditkarte. Deine Aufnahmen liegen in deinem eigenen Cloudflare-Konto, nicht auf unseren Servern, deshalb kosten sie uns nichts und wir müssen sie nie begrenzen. Der bezahlte Plan ist eine einmalige Zahlung und fügt Kommentare, Reaktionen, Live-Benachrichtigungen, Ordner und Buttons unter deinen Videos hinzu; mit Team auch dein ganzes Team.",
+      a: "Ja, für immer und ohne Haken. Nimm so viele Videos auf, wie du willst, so lange du willst: kein Videolimit, kein Zeitlimit, kein Wasserzeichen und keine Kreditkarte. Deine Aufnahmen liegen in deinem eigenen Cloudflare-Konto, nicht auf unseren Servern, deshalb kosten sie uns nichts und wir müssen sie nie begrenzen. Der bezahlte Plan ist eine einmalige Zahlung und fügt Kommentare, Reaktionen, Live-Benachrichtigungen, KI-Untertitel und Zusammenfassungen, Videobearbeitung, Ordner und Buttons unter deinen Videos hinzu; mit Team auch dein ganzes Team.",
     },
     {
       q: "Brauche ich ein Cloudflare-Konto?",
@@ -187,6 +187,10 @@ export const de: HomeCopy = {
     {
       q: "Wer kann meine Videos ansehen?",
       a: "Jeder, dem du den Link schickst, ohne Konto. Mit Team und Business kannst du auch bestimmen, wer zuschauen kann: mit einem Passwort, nur dein Team oder nur Personen, die du hinzufügst, per E-Mail oder gleich eine ganze Firma.",
+    },
+    {
+      q: "Wie funktionieren die KI-Untertitel und Zusammenfassungen?",
+      a: "Von allein. Während du aufnimmst, schreibt die KI von Cloudflare die Untertitel in deinem eigenen Cloudflare-Konto. Wenn du stoppst, bekommt das Video Untertitel, einen Titel und eine Zusammenfassung, ab 3 Minuten auch Kapitel. Das gehört zu jedem bezahlten Plan, und das kostenlose Kontingent von Cloudflare reicht für etwa 2 Stunden Aufnahmen am Tag. In den Einstellungen kannst du es ausschalten.",
     },
     {
       q: "Funktioniert es unter Windows und auf Chromebooks?",
@@ -211,7 +215,7 @@ export const de: HomeCopy = {
   ],
   cta: {
     title: "Kostenlos aufnehmen. Ohne Limits.",
-    body: "Unbegrenzt viele Videos, kein Zeitlimit, für immer kostenlos. Kommentare, Bearbeitung und mehr gewünscht? Zahl einmalig {price} $ oder {team} $ für dein ganzes Team, mit allen künftigen Updates.",
+    body: "Unbegrenzt viele Videos, kein Zeitlimit, für immer kostenlos. Kommentare, KI-Untertitel und mehr gewünscht? Zahl einmalig {price} $ oder {team} $ für dein ganzes Team, mit allen künftigen Updates.",
     start: "Kostenlos starten",
     buy: "Für {price} $ kaufen",
   },

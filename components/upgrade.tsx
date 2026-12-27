@@ -37,7 +37,7 @@ export function openUpgrade(feature?: Feature | "upgrade" | "upgrade-appsumo", o
 // What the paid plan adds, in the order people care about. Kept in step with lib/plan.ts.
 const PERKS: { key: Feature; title: string; body: string }[] = [
   { key: "comments", title: "Comments and reactions", body: "Viewers reply at the exact moment in the video, and you see the views." },
-  { key: "ai", title: "Captions, a title and a summary", body: "Written while you record, ready when you stop." },
+  { key: "ai", title: "Captions, a title, a summary and chapters", body: "Written while you record, ready when you stop." },
   { key: "notifications", title: "Live notifications", body: "Know the moment someone watches, comments or reacts." },
   { key: "team", title: "Your whole team, on the Team plan", body: "Invite people into one shared library. No per-seat pricing." },
   { key: "whoCanWatch", title: "Choose who can watch, on the Team plan", body: "A password on any link, only your team, or people you add." },

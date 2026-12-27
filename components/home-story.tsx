@@ -237,7 +237,7 @@ export function MacComingSoon({ locale = "en" }: { price?: number; locale?: Loca
 
       {/* The Mac app's 3D MacBook, as recorded. */}
       <div className="relative mt-14 sm:mt-16">
-        <div aria-hidden className="absolute -inset-x-6 -inset-y-10 -z-10 rounded-[48px] bg-[radial-gradient(60%_60%_at_50%_45%,rgb(243_87_51/0.16),transparent_70%)] blur-2xl" />
+        <div aria-hidden className="absolute inset-x-0 -inset-y-10 -z-10 sm:-inset-x-6 rounded-[48px] bg-[radial-gradient(60%_60%_at_50%_45%,rgb(243_87_51/0.16),transparent_70%)] blur-2xl" />
         <div className="overflow-hidden rounded-[24px] border border-line bg-canvas shadow-[0_50px_100px_-50px_rgb(0_0_0/0.55)]" style={{ aspectRatio: "16 / 9" }}>
           <video
             src={MAC_MOCKUP_CLIP}

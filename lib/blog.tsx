@@ -1043,8 +1043,9 @@ export const posts: Post[] = [
         <p>
           That&rsquo;s why I built <Link href="/">Showthrough</Link>. It&rsquo;s a Chrome extension that records your screen, camera and voice and
           copies the link the moment you stop. There&rsquo;s no limit on the number of videos or their length, videos are stored in your own
-          Cloudflare account, and it&rsquo;s free, with a <Link href="/pricing">one-time payment</Link> for extras instead of a monthly bill per person. It doesn&rsquo;t
-          have Loom&rsquo;s AI tools or a desktop app yet, so it suits quick updates more than polished, edited videos.
+          Cloudflare account, and it&rsquo;s free, with a <Link href="/pricing">one-time payment</Link> for extras instead of a monthly bill per person. That payment
+          also adds AI captions, titles, summaries and chapters. There&rsquo;s a <Link href="/mac">Mac app</Link> for polished demos, but no
+          Windows or mobile app yet.
         </p>
         <p>
           For a side-by-side look, see <Link href="/alternatives/loom">Showthrough vs Loom</Link> or{" "}
@@ -1492,8 +1493,8 @@ export const posts: Post[] = [
         <p>
           Some screen recorders are free and open source if you host them yourself; others charge once instead of every month. I built{" "}
           <Link href="/">Showthrough</Link> after hitting Loom&rsquo;s limits: there&rsquo;s no cap on the number of videos or their length, your
-          videos are stored in your own Cloudflare account, and it&rsquo;s free forever (the paid plan is a <Link href="/pricing">one-time payment</Link>). It
-          doesn&rsquo;t have Loom&rsquo;s AI tools yet. For a full comparison, see <Link href="/alternatives/loom">Showthrough vs Loom</Link> or{" "}
+          videos are stored in your own Cloudflare account, and it&rsquo;s free forever (the paid plan is a <Link href="/pricing">one-time payment</Link>). That
+          payment also adds AI captions, titles, summaries and chapters. For a full comparison, see <Link href="/alternatives/loom">Showthrough vs Loom</Link> or{" "}
           <Link href="/alternatives">all the alternatives we compare</Link>.
         </p>
 
@@ -1627,8 +1628,8 @@ export const posts: Post[] = [
           Cloudflare account, which you connect in one click while we handle the setup.
         </p>
         <p>
-          <strong>The catch:</strong> you need a free Cloudflare account. Comments, reactions, team members and notifications are on the paid
-          plan, which is a <Link href="/pricing">one-time payment</Link>, not a subscription. AI captions, titles and summaries are in beta.
+          <strong>The catch:</strong> you need a free Cloudflare account. Comments, reactions, team members, notifications, and AI captions
+          and summaries are on the paid plan, which is a <Link href="/pricing">one-time payment</Link>, not a subscription.
         </p>
 
         <h2>2. Screenity: free and unlimited in Chrome</h2>
@@ -2322,8 +2323,8 @@ export const posts: Post[] = [
           handle the setup.
         </p>
         <p>
-          <strong>The catch:</strong> you need a free Cloudflare account. Comments, team members and notifications are on the paid plan, a 
-          <Link href="/pricing">one-time payment</Link> instead of a subscription. AI captions, titles and summaries are in beta.
+          <strong>The catch:</strong> you need a free Cloudflare account. Comments, team members, notifications, and AI captions and
+          summaries are on the paid plan, a <Link href="/pricing">one-time payment</Link> instead of a subscription.
         </p>
 
         <h2>3. Loom: the best-known option, with tight free limits</h2>
@@ -2612,7 +2613,7 @@ export const posts: Post[] = [
             </strong>{" "}
             is a Chrome extension that works the same way: record your screen, a tab or a window with your camera, and a link is copied the moment
             you stop. It&rsquo;s free with no limit on videos or length, and the paid plan is one payment instead of every month (see{" "}
-            <Link href="/pricing">pricing</Link>). The catch: its AI captions, titles and summaries are in beta. We make it.
+            <Link href="/pricing">pricing</Link>). The catch: you need a free Cloudflare account, which is where your videos are stored. We make it.
           </li>
           <li>
             <strong>Screenity</strong> is free and open source with no time limit, but it saves a file you have to upload and share yourself.
@@ -3516,7 +3517,7 @@ export const posts: Post[] = [
           <Link href="/pricing">pricing</Link>).
         </p>
         <p>
-          To be clear about the trade-off: it has no sales analytics, CRM integrations or AI features. If you need those, Vidyard or Loom is the
+          To be clear about the trade-off: it has no sales analytics, CRM integrations or AI avatars. If you need those, Vidyard or Loom is the
           better pick. We make Showthrough. Compare it directly with{" "}
           <Link href="/alternatives/loom">Loom</Link> or <Link href="/alternatives/vidyard">Vidyard</Link>, or see{" "}
           <Link href="/alternatives">the best Loom alternatives</Link>.
@@ -4151,8 +4152,8 @@ export const posts: Post[] = [
           </strong>{" "}
           is a free Chrome extension that copies a share link the moment you stop recording, with no limit on how many videos you make or how
           long they are. Anyone can watch in a browser without an account, and the videos are stored in your own Cloudflare account. A paid plan,
-          a <Link href="/pricing">one-time payment</Link> instead of a monthly fee, adds comments and reactions, notifications, folders and your
-          whole team. Its AI captions, titles and summaries are in beta.
+          a <Link href="/pricing">one-time payment</Link> instead of a monthly fee, adds comments and reactions, AI captions and summaries,
+          notifications, folders and your whole team.
         </p>
         <p>
           <strong>Loom</strong> is the best-known option, with comments, AI summaries and lots of integrations. Its free plan stops at 25 videos

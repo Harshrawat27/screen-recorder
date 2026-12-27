@@ -20,7 +20,7 @@ const PLANS = [
     name: "Individual",
     price: INDIVIDUAL_PRICE,
     note: "Every feature, for one person.",
-    perks: ["Comments, reactions and views", "Folders", "Trim, cut and blur", "Upload and import from Loom", "Your share pages without our name", `${MACS.individual} Mac licenses`],
+    perks: ["Comments, reactions and views", "Captions, summaries and chapters", "Folders", "Trim, cut and blur", "Upload and import from Loom", "Your share pages without our name", `${MACS.individual} Mac licenses`],
   },
   {
     id: "team",

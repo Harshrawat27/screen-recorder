@@ -228,48 +228,40 @@ const Bars = ({ widths }: { widths: number[] }) => (
   </span>
 );
 
-/** The summary and the chapters, under the video. */
-export function AiSummary({ ai, summing, video, onSeek }: { ai: VideoAi; summing: boolean; video: React.RefObject<HTMLVideoElement | null>; onSeek: (sec: number) => void }) {
-  const { summary, chapters } = ai;
-  const now = useTime(video, chapters.length > 0);
-  const on = chapterAt(chapters, now);
-  if (!summary && !chapters.length && !summing) return null;
+/** The summary, under the video. */
+export function AiSummary({ summary, summing }: { summary: string | null; summing: boolean }) {
+  if (!summary && !summing) return null;
   return (
-    <section className={`mt-6 border-t border-line pt-5 ${chapters.length ? "grid gap-x-10 gap-y-6 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" : ""}`}>
-      {(summary || summing) && (
-        <div aria-busy={!summary}>
-          <h2 className="text-heading">Summary</h2>
-          {summary ? (
-            <p className="ai-reveal mt-1.5 max-w-[68ch] text-pretty">{summary}</p>
-          ) : (
-            <div className="mt-3 max-w-[620px]">
-              <span className="sr-only">Writing the summary</span>
-              <Bars widths={[96, 88, 54]} />
-            </div>
-          )}
-        </div>
-      )}
-      {chapters.length > 0 && (
-        <div className="ai-reveal">
-          <h2 className="text-heading">Chapters</h2>
-          <ol className="-ml-2 mt-1">
-            {chapters.map((c, i) => (
-              <li key={`${c.at}-${c.title}`}>
-                <button
-                  type="button"
-                  onClick={() => onSeek(c.at)}
-                  aria-current={i === on || undefined}
-                  className="flex w-full cursor-pointer items-baseline gap-3 rounded-control px-2 py-1.5 text-left transition-colors duration-75 hover:bg-sunken aria-[current]:bg-sunken"
-                >
-                  <span className="tabular w-8 shrink-0 text-small text-faint">{clock(c.at)}</span>
-                  <span className="min-w-0 truncate">{c.title}</span>
-                </button>
-              </li>
-            ))}
-          </ol>
+    <section aria-busy={!summary} className="mt-6 border-t border-line pt-5">
+      <h2 className="text-heading">Summary</h2>
+      {summary ? (
+        <p className="ai-reveal mt-1.5 max-w-[68ch] text-pretty">{summary}</p>
+      ) : (
+        <div className="mt-3 max-w-[620px]">
+          <span className="sr-only">Writing the summary</span>
+          <Bars widths={[96, 88, 54]} />
         </div>
       )}
     </section>
+  );
+}
+
+const rowStyle = "flex w-full cursor-pointer items-baseline gap-3 rounded-control p-2 text-left transition-colors duration-75 hover:bg-sunken aria-[current]:bg-sunken";
+
+/** The Chapters tab. The one being played is marked; pressing one goes there. */
+export function Chapters({ chapters, video, onSeek }: { chapters: VideoAi["chapters"]; video: React.RefObject<HTMLVideoElement | null>; onSeek: (sec: number) => void }) {
+  const on = chapterAt(chapters, useTime(video, true));
+  return (
+    <ol className="-mx-2 flex-1 pb-4 pt-3 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain">
+      {chapters.map((c, i) => (
+        <li key={`${c.at}-${c.title}`}>
+          <button type="button" onClick={() => onSeek(c.at)} aria-current={i === on || undefined} className={rowStyle}>
+            <span className="tabular min-w-8 shrink-0 text-small text-faint">{clock(c.at)}</span>
+            <span className="min-w-0 break-words text-pretty font-medium">{c.title}</span>
+          </button>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -430,7 +422,7 @@ function Lines({ lines, more, video, onSeek }: { lines: Line[]; more: boolean; v
                 onSeek(line.start);
               }}
               aria-current={i === current || undefined}
-              className="flex w-full cursor-pointer items-baseline gap-3 rounded-control p-2 text-left transition-colors duration-75 hover:bg-sunken aria-[current]:bg-sunken"
+              className={rowStyle}
             >
               <span className="tabular min-w-8 shrink-0 text-small text-faint">{clock(line.start)}</span>
               <span className="min-w-0 break-words text-pretty">

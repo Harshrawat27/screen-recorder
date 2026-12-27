@@ -58,7 +58,7 @@ export const fr: HomeCopy = {
     },
     price: {
       title: "Gratuit, puis un seul paiement",
-      body: "Enregistrez et partagez gratuitement, pour toujours. {price} $ une fois ajoute les commentaires, le montage et plus ; {team} $ une fois pour toute votre équipe. Pas de licence par personne, pas d’abonnement.",
+      body: "Enregistrez et partagez gratuitement, pour toujours. {price} $ une fois ajoute les commentaires, les sous-titres par IA et plus ; {team} $ une fois pour toute votre équipe. Pas de licence par personne, pas d’abonnement.",
     },
     bubble: { title: "Bulle caméra", body: "Montrez votre visage dans un coin pour que ça ressemble à une vraie conversation." },
     viewer: { title: "Tout le monde peut regarder", body: "Les spectateurs ouvrent simplement le lien. Il fonctionne dans n’importe quel navigateur et sur n’importe quel téléphone, sans compte." },
@@ -129,7 +129,7 @@ export const fr: HomeCopy = {
       "Tout ce qui est dans Gratuit",
       "Commentaires, réactions et nombre de vues sur chaque vidéo",
       "Notifications en direct quand quelqu’un regarde, commente ou réagit",
-      // Paused while they're polished (lib/plan.ts, AI_PAUSED): "Sous-titres, titres et résumés par IA",
+      "Sous-titres, titres, résumés et chapitres par IA",
       "Dossiers et boutons sous vos vidéos (réserver un appel, ouvrir un document)",
       "Montage, import de vos vidéos, pages de partage sans « Recorded with Showthrough »",
     ],
@@ -166,7 +166,7 @@ export const fr: HomeCopy = {
   faqs: [
     {
       q: "Showthrough est-il vraiment gratuit ?",
-      a: "Oui, pour toujours et sans piège. Enregistrez autant de vidéos que vous voulez, aussi longtemps que vous voulez : aucune limite de vidéos ni de durée, pas de filigrane, pas de carte bancaire. Vos enregistrements restent dans votre propre compte Cloudflare, pas sur nos serveurs, donc ils ne nous coûtent rien et nous n’avons jamais besoin de les limiter. La version payante est un paiement unique qui ajoute les commentaires, les réactions, les notifications en direct, les dossiers et les boutons sous vos vidéos ; avec Team, toute votre équipe.",
+      a: "Oui, pour toujours et sans piège. Enregistrez autant de vidéos que vous voulez, aussi longtemps que vous voulez : aucune limite de vidéos ni de durée, pas de filigrane, pas de carte bancaire. Vos enregistrements restent dans votre propre compte Cloudflare, pas sur nos serveurs, donc ils ne nous coûtent rien et nous n’avons jamais besoin de les limiter. La version payante est un paiement unique qui ajoute les commentaires, les réactions, les notifications en direct, les sous-titres et résumés par IA, le montage, les dossiers et les boutons sous vos vidéos ; avec Team, toute votre équipe.",
     },
     {
       q: "Ai-je besoin d’un compte Cloudflare ?",
@@ -187,6 +187,10 @@ export const fr: HomeCopy = {
     {
       q: "Qui peut regarder mes vidéos ?",
       a: "Toute personne à qui vous envoyez le lien, sans compte. Avec Team et Business, vous pouvez aussi choisir qui peut regarder : avec un mot de passe, seulement votre équipe, ou seulement les personnes que vous ajoutez, par e-mail ou toute une entreprise.",
+    },
+    {
+      q: "Comment fonctionnent les sous-titres et résumés par IA ?",
+      a: "Tout seuls. Pendant que vous enregistrez, l’IA de Cloudflare écrit les sous-titres dans votre propre compte Cloudflare. À l’arrêt, la vidéo reçoit des sous-titres, un titre et un résumé, ainsi que des chapitres à partir de 3 minutes. C’est inclus dans chaque offre payante, et la part gratuite de Cloudflare couvre environ 2 heures d’enregistrement par jour. Vous pouvez désactiver cela dans les réglages.",
     },
     {
       q: "Est-ce que ça marche sur Windows et Chromebook ?",
@@ -211,7 +215,7 @@ export const fr: HomeCopy = {
   ],
   cta: {
     title: "Enregistrez gratuitement. Sans limite.",
-    body: "Vidéos illimitées, aucune limite de durée, gratuit pour toujours. Besoin des commentaires, du montage et plus ? Payez {price} $ une fois, ou {team} $ pour toute votre équipe, avec toutes les mises à jour futures.",
+    body: "Vidéos illimitées, aucune limite de durée, gratuit pour toujours. Besoin des commentaires, des sous-titres par IA et plus ? Payez {price} $ une fois, ou {team} $ pour toute votre équipe, avec toutes les mises à jour futures.",
     start: "Commencer gratuitement",
     buy: "Acheter pour {price} $",
   },

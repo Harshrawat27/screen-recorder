@@ -28,7 +28,7 @@ export const PAID_FEATURES = {
   team: { label: "Team members", since: 7 },
   notifications: { label: "Live notifications", since: 7 },
   // Written while recording from version 11 on (before that they came too late).
-  ai: { label: "AI captions, titles and summaries", since: 11 },
+  ai: { label: "AI captions, titles, summaries and chapters", since: 11 },
   cta: { label: "Buttons under your videos", since: 0 },
   hideBadge: { label: "Hiding “Recorded with Showthrough”", since: 0 },
   // Needs nothing new in the Worker: uploaded files are stored exactly like a recording.

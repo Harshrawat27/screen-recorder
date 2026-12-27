@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function Privacy() {
   return (
-    <LegalPage title="Privacy" updated="26 December 2026" path="/privacy">
+    <LegalPage title="Privacy" updated="27 December 2026" path="/privacy">
       <p>
         {site.name} is a screen recorder (a website and a Chrome extension) built so that your recordings live in your
         own Cloudflare account, not ours. This page explains what we keep, what passes through our services, and what
@@ -69,7 +69,7 @@ export default function Privacy() {
         <li>We don&rsquo;t copy, store, watch or analyse your videos.</li>
         <li>
           On paid plans, Cloudflare&rsquo;s AI in your own Cloudflare account turns what&rsquo;s said in a video into
-          captions, a title and a summary. They&rsquo;re stored there too, and whoever can watch the video can read them. You
+          captions, a title, a summary and chapters. They&rsquo;re stored there too, and whoever can watch the video can read them. You
           can turn this off in Settings, under Share pages.
         </li>
         <li>

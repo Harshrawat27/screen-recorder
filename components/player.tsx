@@ -7,6 +7,7 @@ import { Icon } from "@/components/app/icon";
 import { type Chapter, type Mark, PlayerControls } from "@/components/app/player-controls";
 import { Light, btn } from "@/components/app/ui";
 import { MovingPreview } from "@/components/moving-preview";
+import { type CaptionLine, captionLines } from "@/lib/caption-lines";
 import { previewPart } from "@/lib/preview-part";
 import { site } from "@/lib/site";
 
@@ -91,7 +92,7 @@ export function Player({
   bare?: boolean;
   /** Fill the whole window edge to edge, with no rounded corners (embeds). */
   fill?: boolean;
-  /** Captions (WebVTT) for the CC button. */
+  /** Captions (WebVTT), shown on the video until someone turns them off. */
   captions?: string | null;
   captionsLanguage?: string | null;
   /** The track is cut where one begins, and the one being played is named next to the time. */
@@ -149,7 +150,9 @@ export function Player({
   // The <video> is swapped for a message while there's a problem; captions go on the new one.
   const broken = status === "missing" || status === "blocked" || status === "unsupported";
   // Captions come from the sender's storage, another site: read them here and hand the player a
-  // local copy, so the browser shows them without the video itself needing CORS mode.
+  // local copy, so the browser has them without the video itself needing CORS mode. The controls
+  // draw them; the browser does it itself only in an iPhone's own full screen.
+  const [captionsShown, setCaptionsShown] = useState<CaptionLine[]>([]);
   useEffect(() => {
     const video = videoRef.current;
     if (!video || !captions) return;
@@ -171,7 +174,13 @@ export function Player({
           label = new Intl.DisplayNames([navigator.language || "en"], { type: "language" }).of(lang) ?? label;
         } catch {}
         track.label = label;
-        video.appendChild(track);
+        const added = track;
+        added.addEventListener("load", () => {
+          const cues = Array.from(added.track.cues ?? []) as VTTCue[];
+          setCaptionsShown(captionLines(cues.map((c) => ({ start: c.startTime, end: c.endTime, text: c.getCueAsHTML().textContent ?? "" }))));
+        });
+        video.appendChild(added);
+        added.track.mode = "hidden"; // read, not drawn
       })
       .catch(() => {});
     return () => {
@@ -326,7 +335,7 @@ export function Player({
         ) : (
           <video ref={attach} playsInline preload="auto" poster={poster} className="absolute inset-0 size-full" aria-label="Shared screen recording" />
         )}
-        {video && !problem && shown !== "preparing" && <PlayerControls video={video} frame={frame} length={length} marks={marks} captions={Boolean(captions)} chapters={chapters} live={shown === "live" && !finishing} square={fill} />}
+        {video && !problem && shown !== "preparing" && <PlayerControls video={video} frame={frame} length={length} marks={marks} captions={captions ? captionsShown : null} chapters={chapters} live={shown === "live" && !finishing} square={fill} />}
         {preview && src && (
           <MovingPreview
             src={src}
