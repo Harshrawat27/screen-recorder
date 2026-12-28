@@ -482,13 +482,88 @@ body {
   }
 }
 
-/* No finish in the app: its buttons are flat. */
+/* The website's finish is off in the app: app buttons get theirs from the block below. */
 @layer components {
   :root:has([data-ui="app"]) .btn-primary {
     background-image: none;
     box-shadow: none;
   }
 }
+
+/* ===== RAISED BUTTONS START =====
+   The look of btn() in components/app/ui.tsx: raised-ink (primary), raised-danger (danger) and
+   raised-line (secondary, danger-quiet). Remove everything down to RAISED BUTTONS END and every
+   button in the app is flat again; nothing else depends on it. Only light and shade: no sizes. */
+:root {
+  /* On a dark button: the same light and depth as the home page. */
+  --raise-dark: linear-gradient(180deg, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0) 55%);
+  --raise-dark-edge: inset 0 1px 0 rgb(255 255 255 / 0.28), inset 0 -1px 0 rgb(0 0 0 / 0.35), 0 1px 2px rgb(0 0 0 / 0.18), 0 4px 12px -4px rgb(0 0 0 / 0.25);
+
+  --raise-ink: var(--raise-dark);
+  --raise-ink-edge: var(--raise-dark-edge);
+  /* Pressed: dark at the top and light at the bottom edge, so it reads as pushed in. */
+  --press-ink: linear-gradient(180deg, rgb(0 0 0 / 0.55), rgb(255 255 255 / 0.16));
+  --press-ink-edge: inset 0 2px 3px rgb(0 0 0 / 0.55), inset 0 -1px 0 rgb(255 255 255 / 0.22);
+
+  /* The second choice: the same idea, quieter. */
+  --raise-line: linear-gradient(180deg, rgb(0 0 0 / 0) 40%, rgb(0 0 0 / 0.035));
+  --raise-line-edge: inset 0 1px 0 rgb(255 255 255 / 0.9), inset 0 -1px 0 rgb(0 0 0 / 0.05), 0 1px 2px rgb(0 0 0 / 0.07), 0 3px 8px -4px rgb(0 0 0 / 0.14);
+}
+:root[data-theme="dark"],
+:root:has([data-ui="app"][data-lights="off"]) {
+  /* The main button is white here: a brighter top and a soft shade at the bottom. */
+  --raise-ink: linear-gradient(180deg, rgb(255 255 255 / 0.6), rgb(0 0 0 / 0.06));
+  --raise-ink-edge: inset 0 1px 0 rgb(255 255 255 / 0.9), inset 0 -1px 0 rgb(0 0 0 / 0.18), 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 14px -4px rgb(0 0 0 / 0.6);
+  --press-ink: linear-gradient(180deg, rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.03));
+  --press-ink-edge: inset 0 2px 3px rgb(0 0 0 / 0.35);
+
+  --raise-line: linear-gradient(180deg, rgb(255 255 255 / 0.09), rgb(255 255 255 / 0.03));
+  --raise-line-edge: inset 0 1px 0 rgb(255 255 255 / 0.1), 0 1px 2px rgb(0 0 0 / 0.5), 0 4px 10px -4px rgb(0 0 0 / 0.6);
+}
+@utility raised-ink {
+  background-image: var(--raise-ink);
+  box-shadow: var(--raise-ink-edge);
+  &:active {
+    background-image: var(--press-ink);
+    box-shadow: var(--press-ink-edge);
+    transform: translateY(1px);
+  }
+  &:is(:disabled, [aria-disabled="true"]) {
+    background-image: none;
+    box-shadow: none;
+    transform: none;
+  }
+}
+@utility raised-danger {
+  background-image: var(--raise-dark);
+  box-shadow: var(--raise-dark-edge);
+  &:active {
+    background-image: var(--press-ink);
+    box-shadow: var(--press-ink-edge);
+    transform: translateY(1px);
+  }
+  &:is(:disabled, [aria-disabled="true"]) {
+    background-image: none;
+    box-shadow: none;
+    transform: none;
+  }
+}
+@utility raised-line {
+  background-origin: border-box;
+  background-image: var(--raise-line);
+  box-shadow: var(--raise-line-edge);
+  &:active {
+    background-image: linear-gradient(180deg, rgb(0 0 0 / 0.1), rgb(0 0 0 / 0) 60%);
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.3);
+    transform: translateY(1px);
+  }
+  &:is(:disabled, [aria-disabled="true"]) {
+    background-image: none;
+    box-shadow: none;
+    transform: none;
+  }
+}
+/* ===== RAISED BUTTONS END ===== */
 
 /* The settings window opens the way dialogs do. */
 @keyframes settings-in {

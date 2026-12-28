@@ -94,6 +94,7 @@ Everything people use after the website: the dashboard, settings, share pages, b
 
 - **Orange is a light, not a color.** Only for: recording, live, unread, "this needs you", and now (the playhead, the player's position). `Light` draws it. Never on buttons, links or decoration.
 - **Ink does the work.** The main button is black (white in dark). One per screen: what most people came to do.
+- **Buttons stand up a little.** Black, white and red ones have a soft light on top and a small shade below, go down when pressed and lie flat when they can't be used. Text buttons and dashed ones stay flat. The look is one marked block in `app/globals.css` (RAISED BUTTONS); `btn` adds it.
 - **A dashed edge means "add something here"**: New folder, Invite, Add a cut. `btn("new")`.
 - **The picture first.** A video is its picture, its name and one quiet line. No box around it.
 - **People are circles, organizations are rounded squares.** `Face` and `OrgMark`.

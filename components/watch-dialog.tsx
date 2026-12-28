@@ -379,7 +379,7 @@ function Choices({ space, id, start, busy, setBusy, onClose, onSaved }: { space:
         )}
       </div>
       <div className={foot}>
-        <button type="button" onClick={copy} className={btn("quiet", "md", "mr-auto -ml-3 max-sm:m-0 max-sm:h-11 max-sm:flex-1 max-sm:border max-sm:border-line-strong max-sm:bg-surface")}>
+        <button type="button" onClick={copy} className={btn("quiet", "md", "mr-auto -ml-3 max-sm:m-0 max-sm:h-11 max-sm:flex-1 max-sm:raised-line max-sm:border max-sm:border-line-strong max-sm:bg-surface")}>
           <Icon name={copied ? "check" : "link"} />
           {copied ? "Copied" : "Copy link"}
         </button>

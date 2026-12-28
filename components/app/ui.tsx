@@ -7,18 +7,19 @@ import { Icon, type IconName } from "@/components/app/icon";
 type Variant = "primary" | "secondary" | "quiet" | "new" | "danger" | "danger-quiet";
 type Size = "sm" | "md" | "lg";
 
+// raised-*: the light and shade of a button that stands up a little. It's one block in app/globals.css.
 const variants: Record<Variant, string> = {
   /** One per screen: what most people came to do. */
-  primary: "bg-brand text-on-brand hover:bg-brand-hover",
-  secondary: "border border-line-strong bg-surface text-text hover:bg-sunken",
+  primary: "raised-ink bg-brand text-on-brand hover:bg-brand-hover",
+  secondary: "raised-line border border-line-strong bg-surface text-text hover:bg-sunken",
   /** Cancel, and small actions inside rows. */
   quiet: "text-text hover:bg-sunken",
   /** Dashed: makes something that isn't there yet. */
   new: "border-[1.5px] border-dashed border-control text-text hover:border-text hover:bg-sunken",
   /** Only inside a dialog that has said what will be lost. */
-  danger: "bg-danger text-on-danger hover:opacity-90",
+  danger: "raised-danger bg-danger text-on-danger hover:opacity-90",
   /** Opens that dialog. */
-  "danger-quiet": "border border-line-strong bg-surface text-danger hover:bg-sunken",
+  "danger-quiet": "raised-line border border-line-strong bg-surface text-danger hover:bg-sunken",
 };
 const sizes: Record<Size, string> = {
   sm: "h-7 gap-1.5 rounded-[6px] px-2.5 text-small",
