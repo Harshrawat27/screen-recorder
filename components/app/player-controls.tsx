@@ -316,7 +316,7 @@ export function PlayerControls({
               </div>
             );
           })}
-          <i aria-hidden className="absolute top-1/2 -ml-1.5 -mt-1.5 size-3 rounded-full bg-signal shadow-[0_0_0_4px_rgb(243_87_51/0.35)]" style={{ left: "calc(var(--at, 0) * 1%)" }} />
+          <i aria-hidden className="absolute top-1/2 -ml-1.5 -mt-1.5 size-3 rounded-full bg-(--playhead,var(--signal)) shadow-[0_0_0_4px_var(--playhead-glow,rgb(243_87_51/0.35))]" style={{ left: "calc(var(--at, 0) * 1%)" }} />
           {/* The real control: the whole strip around the track, for a mouse, a finger or a screen reader. */}
           <input
             type="range"

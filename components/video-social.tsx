@@ -14,6 +14,8 @@ import { useContinue, useReady } from "@/components/app/ready";
 import { WatchDialog, type WatchStart } from "@/components/watch-dialog";
 import type { WatchSources } from "@/components/watch-password";
 import { VideoDownloads } from "@/components/video-download";
+import { PageLogo } from "@/components/page-logo";
+import { OUR_LOOK, type PageLook } from "@/lib/page-theme";
 import { site } from "@/lib/site";
 import { type WatchRules, isLocked, watchLabel } from "@/lib/watch";
 import {
@@ -33,6 +35,8 @@ import type { AiMode, VideoAi } from "@/lib/video-ai";
 // placeholder rows, so the video never jumps when comments arrive.
 // Anyone can type a comment or tap a reaction; if they aren't signed in, a sign-in dialog
 // opens and what they did is posted as soon as they're back.
+// "Customize page" can put another logo on it and switch parts off (lib/page-look.ts). Without anything
+// for the panel, the page is just the video, with its title under it.
 
 type Comment = {
   id: string;
@@ -59,7 +63,8 @@ type Social =
       replies?: boolean;
       isOwner: boolean;
       me: Me | null;
-      views: number;
+      /** Null: the date and views are off. */
+      views: number | null;
       comments: Comment[];
       reactions: Reaction[];
       moments?: Moment[];
@@ -133,6 +138,9 @@ export function VideoSocial({
   watch: firstWatch = {},
   signInUrl = null,
   emailSignIn = false,
+  look = OUR_LOOK,
+  lookLocked = false,
+  recorder = null,
 }: {
   space: string;
   id: string;
@@ -169,7 +177,14 @@ export function VideoSocial({
   signInUrl?: string | null;
   /** Email sign-in is set up on the server (lib/email.ts). */
   emailSignIn?: boolean;
+  /** Its logo and what's on the page. The page around this already has its colors. */
+  look?: PageLook;
+  /** "Customize page" is in every paid plan: on free it offers the upgrade. */
+  lookLocked?: boolean;
+  /** Whoever recorded it, for the page without a panel. */
+  recorder?: { name: string; image: string | null } | null;
 }) {
+  const { show } = look;
   const api = `/api/v/${space}/${id}/social`;
   const cta = useCta(space, id);
   const [{ src, metaUrl, poster, image }, setFiles] = useState({ src: firstSrc, metaUrl: firstMetaUrl, poster: firstPoster, image: firstImage });
@@ -216,7 +231,7 @@ export function VideoSocial({
   // A full-page screenshot is shown at the full width and scrolls with the page, not shrunk to fit.
   const [tallShot, setTallShot] = useState(false);
   // Just recorded: whoever recorded it sees what they said first. Nobody can have commented yet.
-  const [tab, setTab] = useState<"comments" | "transcript" | "chapters">(owner && fresh && aiMode === "on" ? "transcript" : "comments");
+  const [tab, setTab] = useState<string>(owner && fresh && aiMode === "on" ? "transcript" : "comments");
   useContinue("captions", () => {
     setTab("transcript");
     ready("ai", handle.write, { as: "captions:write" });
@@ -456,6 +471,11 @@ export function VideoSocial({
       setSignInOpen(true);
       return false;
     }
+    // Switched off while this page was open: get the page as it is now.
+    if (res.status === 403 && ((await res.clone().json().catch(() => null)) as { error?: string } | null)?.error === "off") {
+      window.location.reload();
+      return false;
+    }
     if (!res.ok) throw new Error("Couldn't post that. Try again.");
     if (action.type === "comment") {
       const { comment } = (await res.json()) as { comment: Comment };
@@ -647,62 +667,89 @@ export function VideoSocial({
   // The moments people commented on, as faces above the video's track.
   const marks: Mark[] = comments.filter((c) => c.atSec !== null).map((c) => ({ id: c.id, at: c.atSec as number, name: c.name, image: c.image }));
 
+  const chapters = ai?.chapters ?? [];
+  const tabs = [
+    { key: "comments", name: "Comments", on: show.comments },
+    { key: "transcript", name: "Transcript", on: show.transcript && handle.shown },
+    { key: "chapters", name: "Chapters", on: show.chapters && chapters.length > 1 },
+  ].filter((t) => t.on);
+  const shownTab = (tabs.find((t) => t.key === tab) ?? tabs[0])?.key;
+  const hasPanel = commentsOn && tabs.length > 0;
+  // Comments are off and there's nothing else for the panel: just the video, larger, with its title under it.
+  const alone = !show.comments && !hasPanel;
+
   const choice = watchLabel(watch);
   const laterLabel = later?.saved ? "Saved for later" : "Save for later";
-  // Its name, with when it was recorded, who watched it and who may. On a phone it goes under the bar.
-  const heading = (
-    <div className="min-w-0 max-sm:order-last max-sm:basis-full max-sm:pt-3 sm:flex-1">
-      {title ? (
-        owner ? (
-          <EditableTitle id={id} title={title} onSaved={(title) => setMeta((m) => ({ ...m, title }))} />
-        ) : (
-          <h1 title={title} className="text-name sm:truncate">
-            {title}
-          </h1>
-        )
-      ) : (
-        <span aria-hidden className="my-1 block h-5 w-64 max-w-full animate-pulse rounded-[6px] bg-sunken" />
-      )}
-      <p className="flex min-h-[18px] flex-wrap items-center gap-x-3 text-small text-muted">
-        {/* Worked out on the server too, where the clock, time zone and date format differ:
-            let the browser's version win instead of failing the whole page's hydration. */}
-        {meta.createdAt && (
-          <span suppressHydrationWarning>
-            {image ? "Captured" : "Recorded"} {recordedAgo(meta.createdAt)}
-          </span>
-        )}
-        {commentsOn &&
-          (enabled ? <span className="tabular">{plural(enabled.views, "view")}</span> : social === null ? <span aria-hidden className="h-3 w-12 animate-pulse rounded bg-sunken" /> : null)}
-        {owner && (
-          <button type="button" onClick={() => openWatch()} aria-label={`Who can watch: ${choice.text}`} title="Who can watch" className="inline-flex min-w-0 cursor-pointer items-center gap-1.5 hover:text-text max-sm:py-1.5">
-            <Icon name={choice.icon} size={14} />
-            <span className="truncate">{choice.text}</span>
-          </button>
-        )}
-      </p>
-    </div>
+  const big = "text-balance break-words text-display font-semibold tracking-[-0.02em] max-sm:text-title";
+  const name = title ? (
+    owner ? (
+      <EditableTitle id={id} title={title} big={alone ? big : undefined} onSaved={(title) => setMeta((m) => ({ ...m, title }))} />
+    ) : (
+      <h1 title={title} className={alone ? big : "text-name sm:truncate"}>
+        {title}
+      </h1>
+    )
+  ) : (
+    <span aria-hidden className={`my-1 block w-64 max-w-full animate-pulse rounded-[6px] bg-sunken ${alone ? "h-7" : "h-5"}`} />
   );
+  // When it was recorded, who watched it and who may.
+  const about = (
+    <>
+      {/* Worked out on the server too, where the clock, time zone and date format differ:
+          let the browser's version win instead of failing the whole page's hydration. */}
+      {show.date && meta.createdAt && (
+        <span suppressHydrationWarning>
+          {image ? "Captured" : "Recorded"} {recordedAgo(meta.createdAt)}
+        </span>
+      )}
+      {show.date &&
+        commentsOn &&
+        (enabled ? enabled.views !== null && <span className="tabular">{plural(enabled.views, "view")}</span> : social === null ? <span aria-hidden className="h-3 w-12 animate-pulse rounded bg-sunken" /> : null)}
+      {owner && (
+        <button type="button" onClick={() => openWatch()} aria-label={`Who can watch: ${choice.text}`} title="Who can watch" className="inline-flex min-w-0 cursor-pointer items-center gap-1.5 hover:text-text max-sm:py-1.5">
+          <Icon name={choice.icon} size={14} />
+          <span className="truncate">{choice.text}</span>
+        </button>
+      )}
+    </>
+  );
+  // The logo, for viewers. Whoever may change the page has the way back there, and their own logo next to it.
+  const logo = look.logo ? <PageLogo logo={look.logo} colors={look.colors} className="max-sm:max-w-[140px]" /> : !owner && <Logo />;
+  // Only the video, no panel: the bar is as wide as the video and has no line under it.
+  const aloneWidth = "mx-auto w-full max-w-[max(1040px,min(1480px,calc((100dvh-315px)*1.7778)))]";
   const topBar = (
-    <header className="flex shrink-0 flex-wrap items-center gap-x-2 border-b border-line px-4 max-sm:pb-3 max-sm:pt-2 sm:min-h-[72px] sm:flex-nowrap sm:px-5 sm:py-2.5">
-      {owner ? (
+    <header
+      className={
+        alone
+          ? `flex h-[88px] shrink-0 items-center gap-x-2 max-sm:h-16 ${aloneWidth}`
+          : "flex shrink-0 flex-wrap items-center gap-x-2 border-b border-line px-4 max-sm:pb-3 max-sm:pt-2 sm:min-h-[72px] sm:flex-nowrap sm:px-5 sm:py-2.5"
+      }
+    >
+      {owner && (
         <Link href="/dashboard" aria-label="Back to the library" title="Back to the library" className={iconBtn("md", "-ml-2")}>
           <Icon name="arrow-left" size={18} />
         </Link>
-      ) : (
-        <span className="flex h-7 shrink-0 items-center sm:mr-3 sm:border-r sm:border-line sm:pr-5">
-          <Logo />
-        </span>
       )}
-      {heading}
-      <span className="flex-1 sm:hidden" />
+      {logo && <span className={`flex h-8 items-center ${look.logo ? "min-w-0" : "shrink-0"} ${alone ? "" : "sm:mr-3 sm:shrink-0 sm:border-r sm:border-line sm:pr-5"}`}>{logo}</span>}
+      {!alone && (
+        // On a phone it goes under the bar.
+        <div className="min-w-0 max-sm:order-last max-sm:basis-full max-sm:pt-3 sm:flex-1">
+          {name}
+          <p className="flex min-h-[18px] flex-wrap items-center gap-x-3 text-small text-muted">{about}</p>
+        </div>
+      )}
+      <span className={`flex-1 ${alone ? "" : "sm:hidden"}`} />
       {!owner && later?.enabled && (
         <button type="button" onClick={toggleLater} aria-pressed={later.saved} aria-label={laterLabel} title={laterLabel} className={iconBtn()}>
           <Icon name="bookmark" size={18} className={later.saved ? "fill-current text-text" : ""} />
         </button>
       )}
-      <button type="button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Light colors" : "Dark colors"} title={theme === "dark" ? "Light colors" : "Dark colors"} className={iconBtn()}>
-        <Icon name={theme === "dark" ? "sun" : "moon"} size={18} />
-      </button>
+      {/* A page with its own colors has them for everyone. */}
+      {!look.colors && (
+        <button type="button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Light colors" : "Dark colors"} title={theme === "dark" ? "Light colors" : "Dark colors"} className={iconBtn()}>
+          <Icon name={theme === "dark" ? "sun" : "moon"} size={18} />
+        </button>
+      )}
       {owner && (
         <OwnerTools
           space={space}
@@ -710,19 +757,23 @@ export function VideoSocial({
           src={src}
           title={title}
           locked={isLocked(watch)}
-          ready={!finishing}
+          finished={!finishing}
           image={image}
           downloadLocked={downloadLocked}
           editLocked={editLocked}
           fresh={fresh}
+          poster={image ?? poster}
+          lookLocked={lookLocked}
           later={later?.enabled ? { saved: later.saved, toggle: toggleLater } : null}
         />
       )}
-      <button type="button" onClick={copyLink} aria-label={copied ? "Link copied" : "Copy link"} className={btn(owner ? "primary" : "secondary", "md", "max-[359px]:w-9 max-[359px]:px-0!")}>
-        <Icon name={copied ? "check" : "link"} />
-        <span className="max-[359px]:hidden">{copied ? "Link copied" : "Copy link"}</span>
-      </button>
-      {!owner && social && !social.me && (
+      {(owner || !alone) && (
+        <button type="button" onClick={copyLink} aria-label={copied ? "Link copied" : "Copy link"} className={btn(owner ? "primary" : "secondary", "md", "max-[359px]:w-9 max-[359px]:px-0!")}>
+          <Icon name={copied ? "check" : "link"} />
+          <span className="max-[359px]:hidden">{copied ? "Link copied" : "Copy link"}</span>
+        </button>
+      )}
+      {!owner && !alone && social && !social.me && (
         <button type="button" onClick={() => setSignInOpen(true)} className={btn("quiet", "md", "max-sm:hidden!")}>
           Sign in
         </button>
@@ -731,7 +782,7 @@ export function VideoSocial({
   );
 
   // Every reaction, in the middle under the video.
-  const reactionBar = commentsOn && (enabled || social === null) && (
+  const reactionBar = commentsOn && show.reactions && (enabled ? enabled.reactions.length > 0 : social === null) && (
     <div className="mt-4 flex justify-center">
       <div role="group" aria-label="Reactions" className="inline-flex gap-0.5 rounded-full border border-line bg-surface p-1">
         {enabled
@@ -760,10 +811,27 @@ export function VideoSocial({
 
   const below = (
     <>
+      {alone && (
+        <div className="mt-6 flex items-center gap-6 max-sm:mt-5 max-sm:flex-wrap max-sm:gap-5">
+          <div className="min-w-0 flex-1 max-sm:basis-full">
+            {name}
+            <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-muted">
+              {recorder && (
+                <span className="inline-flex min-w-0 items-center gap-2">
+                  <Face name={recorder.name} image={recorder.image} size="xs" />
+                  <span className="truncate">{recorder.name}</span>
+                </span>
+              )}
+              {about}
+            </p>
+          </div>
+          <CtaButtons cta={cta} owner={owner} aside />
+        </div>
+      )}
       {reactionBar}
-      <CtaButtons cta={cta} owner={owner} />
+      {!alone && <CtaButtons cta={cta} owner={owner} />}
       {description && <p className="mt-5 max-w-[75ch] whitespace-pre-line break-words text-muted">{description}</p>}
-      {ai && <AiSummary summary={ai.summary} summing={handle.summing} />}
+      {ai && show.summary && <AiSummary summary={ai.summary} summing={handle.summing} />}
       {badge && (
         <p className="mt-6 text-small text-faint">
           {image ? "Captured with" : "Recorded with"}{" "}
@@ -804,7 +872,7 @@ export function VideoSocial({
       belowVideo={below}
       captions={ai?.captions ?? null}
       captionsLanguage={ai?.language ?? null}
-      chapters={ai?.chapters}
+      chapters={show.chapters ? chapters : undefined}
     />
   );
 
@@ -826,27 +894,18 @@ export function VideoSocial({
     "block w-full resize-none rounded-control border border-control bg-surface px-3 py-2 text-sm outline-none! placeholder:text-faint focus:border-text focus:ring-1 focus:ring-text max-sm:text-base";
   const moment = "tabular cursor-pointer rounded-[6px] bg-sunken px-1.5 text-xs leading-[18px] font-medium transition-colors duration-75 hover:bg-line-strong";
   const small = "cursor-pointer text-small font-medium text-faint hover:text-text";
-  const chapters = ai?.chapters ?? [];
-  const tabs = [
-    { key: "comments", name: "Comments", on: true },
-    { key: "transcript", name: "Transcript", on: handle.shown },
-    { key: "chapters", name: "Chapters", on: chapters.length > 1 },
-  ] as const;
-  const shownTab = tabs.find((t) => t.key === tab && t.on)?.key ?? "comments";
 
-  const panel = (
+  const panel = hasPanel && (
     // On wide screens a full-height column on the right edge, under the top bar, where the list
     // scrolls on its own. On phones it follows the video, and the box to write in stays at the bottom.
-    <aside aria-label="Comments" className="flex flex-1 flex-col px-4 pt-6 lg:w-[360px] lg:flex-none lg:border-l lg:border-line lg:px-5 lg:pt-[18px]">
+    <aside aria-label={tabs[0]?.name} className="flex flex-1 flex-col px-4 pt-6 lg:w-[360px] lg:flex-none lg:border-l lg:border-line lg:px-5 lg:pt-[18px]">
       <div role="tablist" className="flex gap-5 border-b border-line">
-        {tabs
-          .filter((t) => t.on)
-          .map(({ key, name }) => (
-            <button key={key} type="button" role="tab" aria-selected={shownTab === key} onClick={() => setTab(key)} className={tabClass(shownTab === key)}>
-              {name}
-              {key === "comments" && count !== null && <span className="tabular ml-1 font-normal text-faint">{count}</span>}
-            </button>
-          ))}
+        {tabs.map(({ key, name }) => (
+          <button key={key} type="button" role="tab" aria-selected={shownTab === key} onClick={() => setTab(key)} className={tabClass(shownTab === key)}>
+            {name}
+            {key === "comments" && count !== null && <span className="tabular ml-1 font-normal text-faint">{count}</span>}
+          </button>
+        ))}
       </div>
 
       {shownTab === "transcript" ? (
@@ -1074,9 +1133,11 @@ export function VideoSocial({
     <VideoDownloads>
       {/* Wide screens: the page fills the window. The top bar spans it, the video scrolls on
           the left and comments fill the right edge. Phones: one normal scrolling page. */}
-      <div className="flex min-h-dvh flex-col lg:h-dvh">
+      <div className={`flex min-h-dvh flex-col ${alone ? "px-4 sm:px-6" : "lg:h-dvh"}`}>
         {topBar}
-        {commentsOn ? (
+        {alone ? (
+          <main className={`pb-12 ${aloneWidth}`}>{player}</main>
+        ) : panel ? (
           <div className="flex flex-1 flex-col lg:min-h-0 lg:flex-row">
             <main className="min-w-0 px-4 sm:pt-6 lg:flex-1 lg:overflow-y-auto lg:px-8 lg:pb-8">
               <div className="mx-auto max-w-6xl">{player}</div>
@@ -1138,7 +1199,7 @@ export function VideoSocial({
  * click, turns it into a text box. Enter or clicking away saves, Escape cancels. Saved through
  * /api/videos/<id>, which also updates the library and the link previews.
  */
-function EditableTitle({ id, title, onSaved }: { id: string; title: string; onSaved: (title: string) => void }) {
+function EditableTitle({ id, title, big, onSaved }: { id: string; title: string; /** Its style where it stands under the video. */ big?: string; onSaved: (title: string) => void }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(title);
   const [saving, setSaving] = useState(false);
@@ -1187,13 +1248,13 @@ function EditableTitle({ id, title, onSaved }: { id: string; title: string; onSa
         }}
         // As wide as the title (field-sizing in Chrome and Safari; `size` elsewhere), never wider than the bar.
         size={Math.max(8, draft.length + 1)}
-        className="-mx-2 block field-sizing-content min-w-[8ch] max-w-full rounded-control bg-surface px-2 py-0.5 text-name outline-none! ring-1 ring-text"
+        className={`-mx-2 block field-sizing-content min-w-[8ch] max-w-full rounded-control bg-surface px-2 py-0.5 outline-none! ring-1 ring-text ${big ?? "text-name"}`}
       />
     );
   }
   return (
     <div className="flex min-w-0 items-center gap-1">
-      <h1 onDoubleClick={start} title={title} className={`min-w-0 cursor-text text-name sm:truncate ${saving ? "opacity-60" : ""}`}>
+      <h1 onDoubleClick={start} title={title} className={`min-w-0 cursor-text ${big ?? "text-name sm:truncate"} ${saving ? "opacity-60" : ""}`}>
         {title}
       </h1>
       <button type="button" onClick={start} aria-label="Rename" title="Rename" className={iconBtn("sm")}>

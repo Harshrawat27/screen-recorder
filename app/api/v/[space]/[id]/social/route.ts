@@ -5,6 +5,8 @@ import { getMembership, getPerson, getTeamContext, personCached } from "@/lib/te
 import { managesVideo } from "@/lib/video-files";
 import { addPersonal, personalEnabled } from "@/lib/personal";
 import { getSession } from "@/lib/session";
+import { pageLook } from "@/lib/page-look";
+import type { Show } from "@/lib/page-theme";
 import { ownerFeatures } from "@/lib/plan";
 import { planRequired } from "@/lib/plan-response";
 import { type Watch, couldWatch, watchAccess } from "@/lib/watch-access";
@@ -13,7 +15,8 @@ import { type Watch, couldWatch, watchAccess } from "@/lib/watch-access";
 // Cloudflare (D1, through their Worker). This route is the only way in: it checks who is
 // signed in, then calls the owner's Worker with the key we hold for it. Viewers never get
 // that key, and the Worker never has to trust a stranger. For a locked video it only answers people
-// who may watch it.
+// who may watch it. What's switched off for this video ("Customize page") isn't sent, and new comments
+// or reactions are refused then. Views are still counted.
 
 export const dynamic = "force-dynamic";
 
@@ -102,7 +105,8 @@ async function moments(data: WorkerSocial, meId: string | null) {
 }
 
 /** What a viewer sees. Other people's account ids are never sent to the browser. */
-function shape(data: WorkerSocial, meId: string | null, isOwner: boolean) {
+function shape(all: WorkerSocial, meId: string | null, isOwner: boolean, show: Show) {
+  const data = { comments: show.comments ? all.comments : [], reactions: show.reactions ? all.reactions : [], views: show.date ? all.views : null };
   const ids = new Set(data.comments.map((c) => c.id));
   const counts: Record<string, number> = Object.fromEntries(EMOJIS.map((e) => [e, 0]));
   const mine = new Set<string>();
@@ -124,7 +128,7 @@ function shape(data: WorkerSocial, meId: string | null, isOwner: boolean) {
       mine: Boolean(meId && c.userId === meId),
       canDelete: isOwner || Boolean(meId && c.userId === meId),
     })),
-    reactions: EMOJIS.map((emoji) => ({ emoji, count: counts[emoji] ?? 0, mine: mine.has(emoji) })),
+    reactions: show.reactions ? EMOJIS.map((emoji) => ({ emoji, count: counts[emoji] ?? 0, mine: mine.has(emoji) })) : [],
   };
 }
 
@@ -143,7 +147,10 @@ export async function GET(_request: Request, { params }: Params) {
   if (locked && !isOwner) return NextResponse.json({ enabled: false, reason: "plan", isOwner, me });
   // Comments arrived with version 2 of the Worker; older ones need the owner to update.
   if (ws.worker_version < 2) return NextResponse.json({ enabled: false, reason: "update", isOwner, me });
-  const res = await workerCall<WorkerSocial>(ws, id);
+  const { show } = await pageLook(ws, id, isOwner);
+  // Nothing of it is on the page: no need to ask for it.
+  const none = !show.comments && !show.reactions && !show.date;
+  const res = none ? { ok: true, data: { comments: [], reactions: [], views: 0 } } : await workerCall<WorkerSocial>(ws, id);
   if (!res.ok || !res.data) return NextResponse.json({ enabled: false, reason: "unreachable", isOwner, me });
   return NextResponse.json({
     enabled: true,
@@ -151,8 +158,9 @@ export async function GET(_request: Request, { params }: Params) {
     replies: ws.worker_version >= REPLIES_VERSION,
     isOwner,
     me,
-    ...shape(res.data, me?.id ?? null, isOwner),
-    moments: await moments(res.data, me?.id ?? null),
+    ...shape(res.data, me?.id ?? null, isOwner, show),
+    // Who reacted when: they're between the comments.
+    moments: show.comments && show.reactions ? await moments(res.data, me?.id ?? null) : [],
   });
 }
 
@@ -205,10 +213,15 @@ export async function POST(request: Request, { params }: Params) {
     const res = await workerCall<{ views: number }>(ws, `${id}/views`, { method: "POST", body: about });
     if (!res.ok) return NextResponse.json({ counted: false }, { status: 502 });
     jar.set(cookie, "1", { maxAge: VIEW_WINDOW_SECONDS, httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/" });
-    return NextResponse.json({ counted: true, views: res.data?.views ?? null });
+    const { show } = await pageLook(ws, id);
+    return NextResponse.json({ counted: true, views: show.date ? (res.data?.views ?? null) : null });
   }
 
   if (!paid) return planRequired();
+  if (input.action === "comment" || input.action === "react") {
+    const { show } = await pageLook(ws, id);
+    if (!(input.action === "comment" ? show.comments : show.reactions)) return NextResponse.json({ error: "off" }, { status: 403 });
+  }
   // Everything else needs a signed-in account.
   if (!session) return NextResponse.json({ error: "sign_in" }, { status: 401 });
   const me = viewer(session.user);

@@ -31,6 +31,9 @@ export const PAID_FEATURES = {
   ai: { label: "AI captions, titles, summaries and chapters", since: 11 },
   cta: { label: "Buttons under your videos", since: 0 },
   hideBadge: { label: "Hiding “Recorded with Showthrough”", since: 0 },
+  // Kept in our database (lib/page-look.ts): nothing in the customer's Worker. In every paid plan. When
+  // it ends, pages go back to our look and what was chosen stays saved.
+  pageLook: { label: "Your own logo and colors on video pages", since: 0 },
   // Needs nothing new in the Worker: uploaded files are stored exactly like a recording.
   upload: { label: "Uploading your own videos", since: 0 },
   editor: { label: "Trimming and cutting videos", since: 0 },

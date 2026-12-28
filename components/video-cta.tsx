@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Icon } from "@/components/app/icon";
-import { btn, iconBtn, input } from "@/components/app/ui";
+import { useContinue, useReady } from "@/components/app/ready";
+import { Badge, btn, iconBtn, input } from "@/components/app/ui";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useVideoDownload } from "@/components/video-download";
 import Link from "next/link";
@@ -11,6 +12,7 @@ import { type Cta, CTA_LABEL_MAX, CTA_MAX, cleanButtons } from "@/lib/cta";
 import { openUpgrade } from "@/components/upgrade";
 import { EmailDialog } from "@/components/email-dialog";
 import { EmbedDialog } from "@/components/embed-dialog";
+import { PageLookDialog } from "@/components/page-look";
 import { prepareEmailPreview } from "@/lib/email-preview";
 
 // The call-to-action buttons under a shared video, which the owner adds and changes right on the
@@ -60,8 +62,8 @@ export function useCta(space: string, id: string) {
 }
 export type CtaHandle = ReturnType<typeof useCta>;
 
-/** The buttons under the video. The owner adds and changes them here. */
-export function CtaButtons({ cta, owner }: { cta: CtaHandle; owner: boolean }) {
+/** The buttons under the video. The owner adds and changes them here. `aside`: larger, on the right of the title. */
+export function CtaButtons({ cta, owner, aside = false }: { cta: CtaHandle; owner: boolean; aside?: boolean }) {
   const [editing, setEditing] = useState(false);
   const { buttons } = cta;
   const canEdit = owner && cta.loaded && cta.isOwner;
@@ -69,9 +71,9 @@ export function CtaButtons({ cta, owner }: { cta: CtaHandle; owner: boolean }) {
   const edit = () => (cta.enabled ? setEditing(true) : openUpgrade("cta"));
   if (!buttons.length && !canEdit) return null;
   return (
-    <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+    <div className={`flex flex-wrap items-center gap-2 ${aside ? "justify-end max-sm:w-full sm:max-w-[60%]" : "mt-4 justify-center"}`}>
       {buttons.map((b, i) => (
-        <a key={`${b.url}-${i}`} href={b.url} target="_blank" rel="noopener noreferrer nofollow ugc" title={b.url} className={btn(i === 0 ? "primary" : "secondary", "md", "max-w-full max-sm:h-11 max-sm:w-full")}>
+        <a key={`${b.url}-${i}`} href={b.url} target="_blank" rel="noopener noreferrer nofollow ugc" title={b.url} className={btn(i === 0 ? "primary" : "secondary", aside ? "lg" : "md", "max-w-full max-sm:h-11 max-sm:w-full")}>
           <span className="truncate">{b.label}</span>
           <Icon name="arrow-up-right" />
         </a>
@@ -99,11 +101,13 @@ export function OwnerTools({
   src,
   title,
   locked,
-  ready,
+  finished,
   image,
   downloadLocked,
   editLocked,
   fresh,
+  poster,
+  lookLocked,
   later,
 }: {
   space: string;
@@ -114,17 +118,25 @@ export function OwnerTools({
   /** Not everyone with the link can watch it: its name stays out of the embed code. */
   locked: boolean;
   /** False while its last seconds are still uploading. */
-  ready: boolean;
+  finished: boolean;
   /** A screenshot: its picture. */
   image: string | null;
   downloadLocked: boolean;
   editLocked: boolean;
   /** Just recorded: get the email preview ready in the background. */
   fresh: boolean;
+  /** Its picture, for the small preview in "Customize page". */
+  poster: string;
+  /** "Customize page" isn't in their plan. */
+  lookLocked: boolean;
   later: { saved: boolean; toggle: () => void } | null;
 }) {
   const [embed, setEmbed] = useState(false);
   const [email, setEmail] = useState(false);
+  const [look, setLook] = useState(false);
+  const { ready } = useReady();
+  const customize = () => ready("pageLook", () => setLook(true), { as: `look:${id}` });
+  useContinue("look", (video) => (video === id ? customize() : false));
   const download = useVideoDownload();
   const prepare = fresh && !image;
   useEffect(() => (prepare ? prepareEmailPreview(space, id) : undefined), [prepare, space, id]);
@@ -148,37 +160,41 @@ export function OwnerTools({
           <span className="hidden sm:inline">Edit</span>
         </Link>
       )}
-      {(!image || later) && (
-        <DropdownMenu>
-          <DropdownMenuTrigger aria-label="More" title="More" className={iconBtn()}>
-            <Icon name="ellipsis" size={18} />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" sideOffset={6} className="w-52">
-            {!image && (
-              <>
-                <DropdownMenuItem disabled={!ready} onClick={() => download(src, title ?? "")}>
-                  <Icon name="download" />
-                  Download MP4
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setEmbed(true)}>
-                  <Icon name="code" />
-                  Embed
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setEmail(true)}>
-                  <Icon name="mail" />
-                  Copy for email
-                </DropdownMenuItem>
-              </>
-            )}
-            {later && (
-              <DropdownMenuItem onClick={later.toggle}>
-                <Icon name="bookmark" className={later.saved ? "fill-current" : ""} />
-                {later.saved ? "Saved for later" : "Save for later"}
+      <DropdownMenu>
+        <DropdownMenuTrigger aria-label="More" title="More" className={iconBtn()}>
+          <Icon name="ellipsis" size={18} />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" sideOffset={6} className={lookLocked ? "w-60" : "w-52"}>
+          {!image && (
+            <>
+              <DropdownMenuItem disabled={!finished} onClick={() => download(src, title ?? "")}>
+                <Icon name="download" />
+                Download MP4
               </DropdownMenuItem>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )}
+              <DropdownMenuItem onClick={() => setEmbed(true)}>
+                <Icon name="code" />
+                Embed
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setEmail(true)}>
+                <Icon name="mail" />
+                Copy for email
+              </DropdownMenuItem>
+            </>
+          )}
+          <DropdownMenuItem onClick={customize}>
+            <Icon name="palette" />
+            <span className="flex-1">Customize page</span>
+            {lookLocked && <Badge tone="line">Individual</Badge>}
+          </DropdownMenuItem>
+          {later && (
+            <DropdownMenuItem onClick={later.toggle}>
+              <Icon name="bookmark" className={later.saved ? "fill-current" : ""} />
+              {later.saved ? "Saved for later" : "Save for later"}
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <PageLookDialog space={space} id={id} title={title} poster={poster} shot={Boolean(image)} open={look} onClose={() => setLook(false)} />
       {!image && (
         <>
           <EmbedDialog space={space} id={id} title={locked ? null : title} open={embed} onOpenChange={setEmbed} />

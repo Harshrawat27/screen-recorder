@@ -5,7 +5,7 @@ import { NextResponse } from "next/server";
  * browser open the upgrade popup (components/upgrade.tsx), wherever the request came from.
  * `feature`: which one, for a popup of its own.
  */
-export const planRequired = (message = "This comes with the paid plan.", feature?: "whoCanWatch") => NextResponse.json({ error: message, plan: true, feature }, { status: 402 });
+export const planRequired = (message = "This comes with the paid plan.", feature?: "whoCanWatch" | "pageLook") => NextResponse.json({ error: message, plan: true, feature }, { status: 402 });
 
 /**
  * An Individual buyer adding team members: the browser offers the upgrade to Team instead.

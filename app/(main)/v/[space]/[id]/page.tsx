@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { VideoSocial } from "@/components/video-social";
@@ -9,16 +9,19 @@ import { site } from "@/lib/site";
 import { spaceForDomain } from "@/lib/custom-domain";
 import { emailConfigured } from "@/lib/email";
 import { ReadyProvider } from "@/components/app/ready";
+import { pageLook, shownAi } from "@/lib/page-look";
+import { OUR_LOOK, lightLabel, schemeOf, themeVars } from "@/lib/page-theme";
 import { featuresFor, getCaptionsOff, lockOf, ownerAccess, showsBadge } from "@/lib/plan";
 import { standingOf } from "@/lib/standing";
-import { firstName, getPerson } from "@/lib/team";
+import { TEAM_VERSION, firstName, getPerson, personCached } from "@/lib/team";
 import { getSession } from "@/lib/session";
 import { AI_VERSION, type AiMode } from "@/lib/video-ai";
 import { readAi } from "@/lib/video-ai-server";
-import { managesVideo } from "@/lib/video-files";
+import { getVideo, managesVideo } from "@/lib/video-files";
 import { SHOT_FILE, isScreenshot } from "@/lib/screenshots";
 import { videoFileNames } from "@/lib/video-files-names";
-import { watchAccess } from "@/lib/watch-access";
+import { WATCH_VERSION } from "@/lib/watch";
+import { type WatchAccess, watchAccess } from "@/lib/watch-access";
 
 const SPACE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const ID = /^[a-z0-9]{8,64}$/;
@@ -33,6 +36,22 @@ async function readMeta(base: string): Promise<Meta | null> {
   } catch {
     return null;
   }
+}
+
+/** A phone's browser takes the page's own color too. */
+export async function generateViewport({ params }: PageProps<"/v/[space]/[id]">): Promise<Viewport> {
+  const { space, id } = await params;
+  const access = await watchAccess(space, id, "manager");
+  const colors = access.ok ? (await pageLook(access.ws, id)).colors : null;
+  return colors ? { themeColor: colors.background, colorScheme: schemeOf(colors) } : {};
+}
+
+/** Whoever recorded it. Workers from before "Who can watch" are asked for the video itself. */
+async function recorder({ ws, watch }: Extract<WatchAccess, { ok: true }>, id: string) {
+  const asked = !watch.recordedBy && ws.worker_version >= TEAM_VERSION && ws.worker_version < WATCH_VERSION;
+  const by = asked ? (await getVideo(ws, id).catch(() => null))?.recordedBy : watch.recordedBy;
+  const person = await personCached(by || ws.admin_id).catch(() => null);
+  return person && { name: person.name, image: person.image };
 }
 
 // Link previews (Slack, WhatsApp, X, iMessage): the recording's title and thumbnail. For a locked
@@ -127,9 +146,15 @@ export default async function SharedVideoPage({ params, searchParams }: PageProp
   if (ws && owner) getCaptionsOff.clear(ws.owner_id);
   const captionsOff = ws && owner ? await getCaptionsOff(ws.owner_id).catch(() => off) : off;
   const aiMode: AiMode = shot || !ws ? "none" : locked === "plan" ? (owner ? "plan" : "none") : ws.worker_version < AI_VERSION || locked ? (owner ? "update" : "none") : captionsOff ? "none" : "on";
-  const ai = aiMode !== "on" || !stored ? null : owner || stored.captions || stored.status === "working" ? stored : null;
+  const written = aiMode !== "on" || !stored ? null : owner || stored.captions || stored.status === "working" ? stored : null;
+  // Its own logo, colors and parts ("Customize page"). What's off is never sent; whoever may change it
+  // sees the same page, straight after a change.
+  const look = ws ? await pageLook(ws, id, owner) : OUR_LOOK;
+  const ai = written && shownAi(written, look.show);
   const video = (
     <VideoSocial
+      // Other parts on the page: it starts again with what's sent now.
+      key={Object.values(look.show).join()}
       space={space}
       id={id}
       src={`${base}/${files.master}`}
@@ -139,7 +164,10 @@ export default async function SharedVideoPage({ params, searchParams }: PageProp
       durationSec={typeof meta?.durationSec === "number" ? meta.durationSec : null}
       title={meta?.title || null}
       description={typeof meta?.description === "string" ? meta.description : null}
-      createdAt={typeof meta?.createdAt === "number" ? meta.createdAt : null}
+      createdAt={typeof meta?.createdAt === "number" && (owner || look.show.date) ? meta.createdAt : null}
+      look={look}
+      lookLocked={!features?.pageLook}
+      recorder={access.ok && !look.show.comments ? await recorder(access, id) : null}
       commentsOn={Boolean(ws && ws.worker_version >= 2 && (features?.comments || ownerOnFree))}
       badge={badge}
       image={shot ? `${base}/${SHOT_FILE}` : null}
@@ -155,8 +183,18 @@ export default async function SharedVideoPage({ params, searchParams }: PageProp
   );
   // Whoever manages it may press something that needs an update or an upgrade first.
   const admin = ws && owner && viewer !== ws.admin_id ? await getPerson(ws.admin_id) : null;
+  const { colors } = look;
   return (
-    <div data-ui="app" className="min-h-dvh">
+    // Painted here on the server, so the page never shows our colors first. Only what's inside: popups
+    // and menus are drawn outside this element and stay in our theme.
+    <div
+      data-ui="app"
+      data-look={colors ? (lightLabel(colors) ? "light-label" : "dark-label") : undefined}
+      style={colors ? { ...themeVars(colors), colorScheme: schemeOf(colors) } : undefined}
+      className={`min-h-dvh ${colors ? "bg-canvas text-text" : ""}`}
+    >
+      {/* What shows when the page is pulled past its end. */}
+      {colors && <style>{`html{background:${colors.background}}`}</style>}
       {!shot && <FrameToEmbed space={space} id={id} />}
       {ws && owner ? <ReadyProvider standing={standingOf(ws, await ownerAccess(ws.owner_id), admin && firstName(admin))}>{video}</ReadyProvider> : video}
     </div>

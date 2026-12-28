@@ -4,6 +4,7 @@ import { wholeFileFetch } from "@/lib/whole-file-fetch";
 import { Icon } from "@/components/app/icon";
 import { Meter, btn, iconBtn } from "@/components/app/ui";
 import { createContext, useCallback, useContext, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 // Download a recording as one MP4 file. Recordings are stored as streaming chunks (HLS), so the
 // browser joins them into a single MP4 with Mediabunny. Nothing is re-encoded: it's the original
@@ -88,26 +89,29 @@ export function VideoDownloads({ children }: { children: React.ReactNode }) {
   return (
     <DownloadContext.Provider value={start}>
       {children}
-      {job && (
-        <div role="status" className="fixed inset-x-4 bottom-4 z-50 mx-auto max-h-[calc(100dvh-2rem)] max-w-sm overflow-y-auto rounded-card bg-surface p-4 text-text shadow-pop sm:left-auto sm:right-5 sm:bottom-5">
-          <div className="flex items-start justify-between gap-3">
-            <p className="min-w-0">
-              <span className="block font-semibold">{job.error ? "Download failed" : job.done ? "Downloaded" : "Getting your MP4 ready"}</span>
-              <span className="block truncate text-small text-muted">{job.error ?? job.title}</span>
-            </p>
-            {!job.done && !job.error ? (
-              <button type="button" onClick={() => cancelRef.current?.()} className={btn("quiet", "sm", "-mr-1.5 -mt-1")}>
-                Cancel
-              </button>
-            ) : (
-              <button type="button" onClick={() => setJob(null)} aria-label="Close" className={iconBtn("sm", "-mr-1.5 -mt-1")}>
-                <Icon name="x" />
-              </button>
-            )}
-          </div>
-          {!job.error && <Meter value={job.progress * 100} label="Download" calm className="mt-3" />}
-        </div>
-      )}
+      {/* On the document, like popups: a share page may have colors of its own. */}
+      {job &&
+        createPortal(
+          <div role="status" className="fixed inset-x-4 bottom-4 z-50 mx-auto max-h-[calc(100dvh-2rem)] max-w-sm overflow-y-auto rounded-card bg-surface p-4 text-text shadow-pop sm:left-auto sm:right-5 sm:bottom-5">
+            <div className="flex items-start justify-between gap-3">
+              <p className="min-w-0">
+                <span className="block font-semibold">{job.error ? "Download failed" : job.done ? "Downloaded" : "Getting your MP4 ready"}</span>
+                <span className="block truncate text-small text-muted">{job.error ?? job.title}</span>
+              </p>
+              {!job.done && !job.error ? (
+                <button type="button" onClick={() => cancelRef.current?.()} className={btn("quiet", "sm", "-mr-1.5 -mt-1")}>
+                  Cancel
+                </button>
+              ) : (
+                <button type="button" onClick={() => setJob(null)} aria-label="Close" className={iconBtn("sm", "-mr-1.5 -mt-1")}>
+                  <Icon name="x" />
+                </button>
+              )}
+            </div>
+            {!job.error && <Meter value={job.progress * 100} label="Download" calm className="mt-3" />}
+          </div>,
+          document.body,
+        )}
     </DownloadContext.Provider>
   );
 }

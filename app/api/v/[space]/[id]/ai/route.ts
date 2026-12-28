@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { editAccess } from "@/lib/edit-access";
+import { pageLook, shownAi } from "@/lib/page-look";
 import { can, ownerAccess, writesCaptions } from "@/lib/plan";
 import { planRequired } from "@/lib/plan-response";
 import { getSession } from "@/lib/session";
@@ -29,7 +30,8 @@ export async function GET(_request: Request, { params }: Params) {
   const ai = await readAi(access, true);
   const problem = ai.status === "wanted" || ai.status === "failed" || ai.status === "quota";
   const seen = problem && !(await managesVideo(access.ws, id, (await getSession())?.user.id)) ? await readAi(access, false) : ai;
-  return NextResponse.json(seen, { headers: noStore });
+  // Without the parts that are switched off for this video.
+  return NextResponse.json(shownAi(seen, (await pageLook(access.ws, id)).show), { headers: noStore });
 }
 
 export async function POST(request: Request, { params }: Params) {

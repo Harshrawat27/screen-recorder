@@ -592,6 +592,23 @@ body {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='%23121212' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9.2 7.4 12.5 13.8 5.8'/%3E%3C/svg%3E");
 }
 
+/* A share page in its owner's own colors (lib/page-theme.ts sets the variables on that element). What
+   can't be a variable: the check mark, by the color of the words on their buttons, and a word found
+   in the transcript. The focus ring is the text's color, because their button's may not stand out. */
+[data-look="light-label"] .tick:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9.2 7.4 12.5 13.8 5.8'/%3E%3C/svg%3E");
+}
+[data-look="dark-label"] .tick:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='%23121212' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9.2 7.4 12.5 13.8 5.8'/%3E%3C/svg%3E");
+}
+:root:has([data-ui="app"]) [data-look] :focus-visible {
+  outline-color: var(--text);
+}
+[data-look] .ai-mark {
+  background: var(--text);
+  color: var(--canvas);
+}
+
 /* The light. The one place orange appears in the app: the record button, unread, live, now. */
 @utility light {
   flex: none;
