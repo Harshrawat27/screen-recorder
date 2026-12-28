@@ -131,6 +131,7 @@ export const ja: HomeCopy = {
       "視聴・コメント・リアクションのリアルタイム通知",
       "AIによる字幕、タイトル、要約、チャプター",
       "フォルダと動画下のボタン（打ち合わせ予約、資料を開く）",
+      "動画ページに自分のロゴとカラー",
       "動画の編集、手持ち動画のアップロード、「Recorded with Showthrough」の非表示",
     ],
     teamIncluded: [
@@ -141,7 +142,7 @@ export const ja: HomeCopy = {
     ],
     businessIncluded: [
       "組織は無制限",
-      "組織ごとに別のロゴ",
+      "組織ごとに別のロゴとカラー",
       "組織ごとに別の独自ドメイン",
       "メンバーとライブラリも組織ごと",
     ],
@@ -198,7 +199,7 @@ export const ja: HomeCopy = {
     },
     {
       q: "Individual、Team、Business、どれを選べばいい？",
-      a: `Individual（${INDIVIDUAL_PRICE}ドルの一回払い）は1人用で、Macライセンスが${MACS.individual}台分付きます。Team（${TEAM_PRICE}ドルの一回払い）は共有ライブラリにチームメンバーを無制限に招待でき、独自ドメインの共有リンクが使え、動画を見られる人も選べます。Macライセンスは${MACS.team}台分です。Business（${BUSINESS_PRICE}ドルの一回払い）は組織を無制限に作れ、ロゴ、独自ドメイン、メンバー、ライブラリを組織ごとに分けられます。Macライセンスは${MACS.business}台分です。どのプランにも今後のアップデートがすべて含まれます。あとから変えるときに払うのは差額だけで、IndividualからTeamは${UPGRADE_PRICE}ドル、TeamからBusinessは${BUSINESS_FROM_TEAM_PRICE}ドル、IndividualからBusinessは${BUSINESS_FROM_INDIVIDUAL_PRICE}ドルです。`,
+      a: `Individual（${INDIVIDUAL_PRICE}ドルの一回払い）は1人用で、動画ページに自分のロゴとカラーを使え、Macライセンスが${MACS.individual}台分付きます。Team（${TEAM_PRICE}ドルの一回払い）は共有ライブラリにチームメンバーを無制限に招待でき、独自ドメインの共有リンクが使え、動画を見られる人も選べます。Macライセンスは${MACS.team}台分です。Business（${BUSINESS_PRICE}ドルの一回払い）は組織を無制限に作れ、ロゴ、独自ドメイン、メンバー、ライブラリを組織ごとに分けられます。Macライセンスは${MACS.business}台分です。どのプランにも今後のアップデートがすべて含まれます。あとから変えるときに払うのは差額だけで、IndividualからTeamは${UPGRADE_PRICE}ドル、TeamからBusinessは${BUSINESS_FROM_TEAM_PRICE}ドル、IndividualからBusinessは${BUSINESS_FROM_INDIVIDUAL_PRICE}ドルです。`,
     },
     {
       q: "サブスクリプションですか？",

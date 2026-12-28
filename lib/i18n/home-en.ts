@@ -132,6 +132,7 @@ export const en: HomeCopy = {
       "Live notifications when someone watches, comments or reacts",
       "AI captions, titles, summaries and chapters",
       "Folders, and buttons under your videos (book a call, open a doc)",
+      "Your own logo and colors on your video pages",
       "Edit videos, upload your own, share pages without “Recorded with Showthrough”",
     ],
     teamIncluded: [
@@ -142,8 +143,8 @@ export const en: HomeCopy = {
     ],
     businessIncluded: [
       "Unlimited organizations",
-      "A separate logo for each",
-      "A separate custom domain for each",
+      "Each with its own logo and colors on its video pages",
+      "Each with its own custom domain for its video pages",
       "Separate people and library for each",
     ],
     macs: "{n} Mac licenses for the Mac app",

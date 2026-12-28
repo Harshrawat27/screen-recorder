@@ -131,6 +131,7 @@ export const fr: HomeCopy = {
       "Notifications en direct quand quelqu’un regarde, commente ou réagit",
       "Sous-titres, titres, résumés et chapitres par IA",
       "Dossiers et boutons sous vos vidéos (réserver un appel, ouvrir un document)",
+      "Votre logo et vos couleurs sur vos pages vidéo",
       "Montage, import de vos vidéos, pages de partage sans « Recorded with Showthrough »",
     ],
     teamIncluded: [
@@ -141,8 +142,8 @@ export const fr: HomeCopy = {
     ],
     businessIncluded: [
       "Organisations illimitées",
-      "Un logo propre à chacune",
-      "Un domaine propre à chacune",
+      "Chacune avec son logo et ses couleurs sur ses pages vidéo",
+      "Chacune avec son propre domaine pour ses pages vidéo",
       "Des membres et une bibliothèque propres à chacune",
     ],
     macs: "{n} licences Mac pour l’app Mac",
@@ -198,7 +199,7 @@ export const fr: HomeCopy = {
     },
     {
       q: "Individual, Team ou Business ?",
-      a: `Individual (${INDIVIDUAL_PRICE} $ une fois) est pour une personne, avec ${MACS.individual} licences Mac. Team (${TEAM_PRICE} $ une fois) ajoute des membres d’équipe illimités dans une bibliothèque partagée, des liens de partage sur votre propre domaine et le choix de qui peut regarder, avec ${MACS.team} licences Mac. Business (${BUSINESS_PRICE} $ une fois) ajoute des organisations illimitées, chacune avec son logo, son domaine, ses membres et sa bibliothèque, avec ${MACS.business} licences Mac. Les trois incluent toutes les mises à jour futures. Si vous changez de formule plus tard, vous ne payez que la différence : ${UPGRADE_PRICE} $ d’Individual à Team, ${BUSINESS_FROM_TEAM_PRICE} $ de Team à Business ou ${BUSINESS_FROM_INDIVIDUAL_PRICE} $ d’Individual à Business.`,
+      a: `Individual (${INDIVIDUAL_PRICE} $ une fois) est pour une personne, avec votre logo et vos couleurs sur vos pages vidéo et ${MACS.individual} licences Mac. Team (${TEAM_PRICE} $ une fois) ajoute des membres d’équipe illimités dans une bibliothèque partagée, des liens de partage sur votre propre domaine et le choix de qui peut regarder, avec ${MACS.team} licences Mac. Business (${BUSINESS_PRICE} $ une fois) ajoute des organisations illimitées, chacune avec son logo, son domaine, ses membres et sa bibliothèque, avec ${MACS.business} licences Mac. Les trois incluent toutes les mises à jour futures. Si vous changez de formule plus tard, vous ne payez que la différence : ${UPGRADE_PRICE} $ d’Individual à Team, ${BUSINESS_FROM_TEAM_PRICE} $ de Team à Business ou ${BUSINESS_FROM_INDIVIDUAL_PRICE} $ d’Individual à Business.`,
     },
     {
       q: "Est-ce un abonnement ?",

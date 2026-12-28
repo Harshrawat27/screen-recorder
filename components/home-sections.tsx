@@ -598,7 +598,7 @@ const faqs: { q: string; a: React.ReactNode; text?: string }[] = [
   },
   {
     q: "Individual, Team or Business?",
-    a: `Individual ($${INDIVIDUAL_PRICE} once) is for one person, with ${MACS.individual} Mac licenses. Team ($${TEAM_PRICE} once) adds unlimited team members in one shared library, share links on your own domain and a choice of who can watch, with ${MACS.team} Mac licenses. Business ($${BUSINESS_PRICE} once) adds unlimited organizations, each with its own logo, custom domain, people and library, with ${MACS.business} Mac licenses. All three include every future update. Move up later and you pay only the difference: $${UPGRADE_PRICE} from Individual to Team, $${BUSINESS_FROM_TEAM_PRICE} from Team to Business, or $${BUSINESS_FROM_INDIVIDUAL_PRICE} from Individual to Business.`,
+    a: `Individual ($${INDIVIDUAL_PRICE} once) is for one person, with your own logo and colors on your video pages and ${MACS.individual} Mac licenses. Team ($${TEAM_PRICE} once) adds unlimited team members in one shared library, share links on your own domain and a choice of who can watch, with ${MACS.team} Mac licenses. Business ($${BUSINESS_PRICE} once) adds unlimited organizations, each with its own logo, custom domain, people and library, with ${MACS.business} Mac licenses. All three include every future update. Move up later and you pay only the difference: $${UPGRADE_PRICE} from Individual to Team, $${BUSINESS_FROM_TEAM_PRICE} from Team to Business, or $${BUSINESS_FROM_INDIVIDUAL_PRICE} from Individual to Business.`,
   },
   {
     q: "Is it a subscription?",
