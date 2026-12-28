@@ -13,7 +13,7 @@ import { BUSINESS_PRICE, INDIVIDUAL_PRICE, MACS, TEAM_PRICE, UPGRADE_PRICE } fro
 //   any API answering 402 with { plan: true } (lib/plan-response.ts), caught below
 // <UpgradeHost /> is mounted once, in the root layout.
 
-type Feature = "comments" | "folders" | "team" | "notifications" | "cta" | "hideBadge" | "pageLook" | "upload" | "screenshotDownload" | "editor" | "whoCanWatch" | "customDomain" | "loomImport" | "ai" | "organizations";
+type Feature = "comments" | "folders" | "team" | "notifications" | "cta" | "hideBadge" | "pageLook" | "upload" | "screenshotDownload" | "editor" | "whoCanWatch" | "folderLock" | "customDomain" | "loomImport" | "ai" | "organizations";
 
 const EVENT = "showthrough:upgrade";
 
@@ -56,6 +56,7 @@ const HEADLINE: Record<Feature, string> = {
   notifications: "Live notifications come with a paid plan",
   team: "Teams come with a paid plan",
   whoCanWatch: "Choose who can watch",
+  folderLock: "Choose who can open a folder",
   folders: "Folders come with a paid plan",
   cta: "Buttons under videos come with a paid plan",
   hideBadge: "Hiding our name comes with a paid plan",
@@ -134,12 +135,12 @@ export function UpgradeHost({ business }: { business: boolean }) {
 
   const first = feature ? PERKS.find((p) => p.key === feature) : null;
   // Only on the Team plan: that plan, not a choice of two. Individual buyers pay the difference.
-  if (feature === "whoCanWatch") {
+  if (feature === "whoCanWatch" || feature === "folderLock") {
     return (
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Choose who can watch</DialogTitle>
+            <DialogTitle>{HEADLINE[feature]}</DialogTitle>
             <DialogDescription>Comes with the Team plan.{sumo && " Upgrade from your AppSumo account, and it unlocks here on its own."}</DialogDescription>
           </DialogHeader>
           <Perks list={["A password on any link", "Only your team, or people you add", "Unlimited people, one shared library", "Share links on your own domain"]} />

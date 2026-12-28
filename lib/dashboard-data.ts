@@ -6,7 +6,10 @@ import { memo } from "@/lib/memo";
 import { sharingAccount } from "@/lib/organizations";
 import { folderLogos } from "@/lib/page-look";
 import type { PageLogo } from "@/lib/page-theme";
+import { canFind } from "@/lib/team-access";
 import { type Usage, getUsage } from "@/lib/usage";
+import { isLocked } from "@/lib/watch";
+import { getViewer } from "@/lib/watch-access";
 
 // What the sidebar and the page both show, asked for once per page load.
 
@@ -14,14 +17,19 @@ const videosOnce = cache((url: string, key: string) => listVideos(url, key));
 export const libraryOf = (ws: Workspace) => videosOnce(ws.worker_url, ws.upload_key);
 
 const foldersOnce = cache((worker_url: string, upload_key: string, worker_version: number) => listFolders({ worker_url, upload_key, worker_version } as Workspace));
-export const foldersOf = async (ws: Workspace | null) => (ws ? foldersOnce(ws.worker_url, ws.upload_key, ws.worker_version) : []);
+/** The folders this person finds: not those only for people who aren't them. */
+export const foldersOf = async (ws: Workspace | null) => {
+  if (!ws) return [];
+  const [folders, viewer] = await Promise.all([foldersOnce(ws.worker_url, ws.upload_key, ws.worker_version), getViewer()]);
+  return folders.filter((f) => canFind(f, viewer.id ?? "", ws.admin_id, viewer.email));
+};
 
 /** The folders as the sidebar and the top bar show them, each with its logo. */
-export type FolderItem = { id: string; name: string; videos: number; logo: PageLogo | null };
+export type FolderItem = { id: string; name: string; videos: number; logo: PageLogo | null; /** Not open to everyone with its link. */ locked: boolean };
 export const folderListOf = cache(async (ws: Workspace | null): Promise<FolderItem[]> => {
   if (!ws || !foldersEnabled(ws)) return [];
   const [folders, logos] = await Promise.all([foldersOf(ws), folderLogos(ws)]);
-  return folders.map(({ id, name, videos }) => ({ id, name, videos, logo: logos.get(id) ?? null }));
+  return folders.map((f) => ({ id: f.id, name: f.name, videos: f.videos, logo: logos.get(f.id) ?? null, locked: isLocked(f) }));
 });
 
 // The storage line in the sidebar. Kept five minutes, so opening the dashboard doesn't add

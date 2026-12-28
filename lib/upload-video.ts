@@ -516,7 +516,7 @@ export async function uploadFile(
       await fetch(`/api/videos/${grant.id}`, {
         method: "PATCH",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ folderId, org }),
+        body: JSON.stringify({ folderId, org, keep: false }), // new: nobody has its link yet
       }).catch(() => {});
     }
     // Captions, from the file while it's still here. Not waited for, and nothing depends on it: if this

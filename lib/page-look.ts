@@ -214,6 +214,19 @@ export async function pageLook(ws: Workspace, videoId: string, fresh = false): P
   }
 }
 
+/** How a folder's own page looks (app/(main)/f). `fresh` as above. */
+export async function folderPageLook(ws: Workspace, folderId: string, fresh = false): Promise<PageLook> {
+  try {
+    if (!(await ownerFeatures(ws.owner_id)).pageLook) return OUR_LOOK;
+    if (fresh) forgetKept(ws);
+    const folder = (await folderLooks(ws.owner_id)).get(folderId);
+    return folder ? lookOn(OUR_LOOK, folder.choice, folder.logo) : OUR_LOOK;
+  } catch (err) {
+    console.error("Could not read a folder's look", err);
+    return OUR_LOOK;
+  }
+}
+
 /** What a video follows, for its popup: its folder's name and look, or null when it's in none. */
 export async function folderLookOf(ws: Workspace, videoId: string): Promise<{ id: string; name: string; look: PageLook; colors: LookChoice["colors"] } | null> {
   const id = await videoFolder(ws, videoId);

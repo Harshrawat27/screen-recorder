@@ -8,12 +8,16 @@ import { Badge, Face, btn, iconBtn, input, radio } from "@/components/app/ui";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { forgetEmailPreview } from "@/lib/email-preview";
 import type { Lock } from "@/lib/plan";
-import { LIST_MAX, PASSWORD_MAX, PASSWORD_MIN, type WatchChoice, cleanEntry } from "@/lib/watch";
+import { PASSWORD_MAX, PASSWORD_MIN, type WatchChoice, addEntries, isLocked, watchLabel } from "@/lib/watch";
 
 type Person = { name: string; email: string; image: string | null };
+type Choice = WatchChoice | "folder";
 /** What GET /api/v/<space>/<id>/access answers. */
 type Settings = {
-  access: WatchChoice;
+  /** "folder": nothing chosen for the video itself, so whoever can open its folder. */
+  access: Choice;
+  /** The folder it's in, if it can follow it (version 12). */
+  folder: { name: string; access: WatchChoice; hasPassword: boolean } | null;
   hasPassword: boolean;
   list: string[];
   /** From "Who can see this", before this popup: the teammates who find it, until this is saved. */
@@ -54,7 +58,7 @@ function Choices({ space, id, start, busy, setBusy, onClose, onSaved }: { space:
   const { ready } = useReady();
   const [now, setNow] = useState<Settings | null>(null);
   const [failed, setFailed] = useState(false);
-  const [choice, setChoice] = useState<WatchChoice>("link");
+  const [choice, setChoice] = useState<Choice>("link");
   const [locked, setLocked] = useState(false); // the password switch
   const [changing, setChanging] = useState(false); // typing a password, not keeping the saved one
   const [password, setPassword] = useState("");
@@ -115,13 +119,14 @@ function Choices({ space, id, start, busy, setBusy, onClose, onSaved }: { space:
   // On a lower plan: the upgrade, in place of this popup. After paying it opens again, on what they pressed.
   const upgrade = (wanted: WatchStart, apply: () => void) => ready("whoCanWatch", apply, { as: `watch:${id}:${wanted}`, onStop: onClose });
 
-  const pick = (value: WatchChoice) => {
+  const pick = (value: Choice) => {
     // Without the plan a video can only be opened up. What it's on now stays pressed.
     const apply = () => {
       setProblem(null);
       setChoice(value);
     };
-    if (lock && value !== "link" && value !== now.access) return upgrade(value, apply);
+    const opens = value === "link" || (value === "folder" && now.folder && !isLocked(now.folder));
+    if (lock && !opens && value !== now.access) return upgrade(value === "folder" ? "people" : value, apply);
     apply();
   };
   const switchPassword = (on: boolean) => {
@@ -136,21 +141,10 @@ function Choices({ space, id, start, busy, setBusy, onClose, onSaved }: { space:
 
   /** The list with what's still in the field, or null if that isn't an email or a company. */
   function withEntry() {
-    if (!entry.trim()) return list;
-    const next = [...list];
-    for (const part of entry.split(/[\s,;]+/).filter(Boolean)) {
-      const cleaned = cleanEntry(part);
-      if ("error" in cleaned) {
-        setProblem({ at: "list", text: cleaned.error });
-        return null;
-      }
-      if (!next.includes(cleaned.entry)) next.push(cleaned.entry);
-    }
-    if (next.length > LIST_MAX) {
-      setProblem({ at: "list", text: `Add up to ${LIST_MAX} people or companies.` });
-      return null;
-    }
-    return next;
+    const next = addEntries(list, entry);
+    if ("list" in next) return next.list;
+    setProblem({ at: "list", text: next.error });
+    return null;
   }
   function add() {
     const next = withEntry();
@@ -174,7 +168,7 @@ function Choices({ space, id, start, busy, setBusy, onClose, onSaved }: { space:
     const same =
       !now.chosen &&
       choice === now.access &&
-      (choice === "team" || (choice === "link" ? !typed && locked === now.hasPassword : [...people].sort().join() === [...now.list].sort().join()));
+      (choice === "team" || choice === "folder" || (choice === "link" ? !typed && locked === now.hasPassword : [...people].sort().join() === [...now.list].sort().join()));
     if (same) return onClose();
     setBusy(true);
     try {
@@ -204,15 +198,15 @@ function Choices({ space, id, start, busy, setBusy, onClose, onSaved }: { space:
   }
 
   const teamOnly = <Badge tone="line">Team</Badge>;
-  const option = (value: WatchChoice, name: string, note: string, more?: React.ReactNode) => (
+  const option = (value: Choice, name: string, note: string, more?: React.ReactNode) => (
     <div className={`rounded-card border ${choice === value ? "border-text ring-1 ring-inset ring-text" : "border-line-strong"}`}>
       <label className="flex cursor-pointer items-start gap-3 p-3.5">
         <input type="radio" name="who-can-watch" checked={choice === value} onChange={() => pick(value)} className={`${radio} mt-px`} />
         <span className="min-w-0 flex-1">
-          <span className="block font-medium">{name}</span>
+          <span className="line-clamp-2 break-words font-medium">{name}</span>
           <span className="block text-small text-muted">{note}</span>
         </span>
-        {lock && value !== "link" && teamOnly}
+        {lock && value !== "link" && value !== "folder" && teamOnly}
       </label>
       {choice === value && more && <div className="border-t border-line px-3.5 pb-3.5 pt-3">{more}</div>}
     </div>
@@ -365,11 +359,12 @@ function Choices({ space, id, start, busy, setBusy, onClose, onSaved }: { space:
       {title}
       <div className={body}>
         <div role="radiogroup" aria-label="Who can watch" className="space-y-2">
+          {now.folder && option("folder", `Same as ${now.folder.name}`, watchLabel(now.folder).text)}
           {option("link", "Anyone with the link", "No account needed", passwordRow)}
           {option("team", "My team", `Everyone in ${now.organization}`)}
           {option("people", "Only people I add", "By email, or a whole company", peopleRows)}
         </div>
-        {lock && (now.access !== "link" || now.hasPassword) && (
+        {lock && (now.access === "folder" ? now.folder && isLocked(now.folder) : now.access !== "link" || now.hasPassword) && (
           <p className="mt-3 text-small text-muted">This video stays as it is. Without the Team plan you can only open it to anyone with the link.</p>
         )}
         {problem?.at === "save" && (

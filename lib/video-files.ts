@@ -1,5 +1,6 @@
 import type { VideoSummary } from "@/lib/cloudflare";
 import type { Workspace } from "@/lib/db";
+import type { FolderRules } from "@/lib/folders";
 import { canManage } from "@/lib/team-access";
 import { videoFileNames } from "@/lib/video-files-names";
 import type { WatchChoice } from "@/lib/watch";
@@ -56,12 +57,15 @@ export async function managesVideo(ws: Workspace, id: string, userId: string | n
   return Boolean(video && canManage(video, userId, ws.admin_id));
 }
 
-/** Saves who can watch (version 10): `password` is a hash (lib/watch-access.ts), null for none, undefined to keep it. */
-export async function setWatch(ws: Workspace, id: string, rules: { access: WatchChoice; list: string[]; password: string | null | undefined }) {
+/**
+ * Saves who can watch (version 10): `password` is a hash (lib/watch-access.ts), null for none, undefined
+ * to keep it. access "folder" (version 12): whoever can open the folder it's in.
+ */
+export async function setWatch(ws: Workspace, id: string, rules: FolderRules | { access: "folder" }) {
   const res = await workerCall(ws, id, "PATCH", rules);
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`Could not save who can watch the video (${res.status})`);
-  return (await res.json()) as { access: WatchChoice; list: string[]; hasPassword: boolean; version: number };
+  return (await res.json()) as { access: WatchChoice | null; list: string[]; hasPassword: boolean; version: number; ownAccess?: WatchChoice | null };
 }
 
 /**
@@ -82,9 +86,12 @@ export async function copyWatch(ws: Workspace, id: string, to: string): Promise<
   return true;
 }
 
-/** Moves a recording into a folder (version 3 Workers), or back to the library with null. */
-export async function moveVideo(ws: Workspace, id: string, folderId: string | null): Promise<number> {
-  const res = await workerCall(ws, id, "PATCH", { folderId });
+/**
+ * Moves a recording into a folder (version 3 Workers), or back to the library with null. `keep`: into a
+ * locked folder without following its lock (version 12).
+ */
+export async function moveVideo(ws: Workspace, id: string, folderId: string | null, keep = false): Promise<number> {
+  const res = await workerCall(ws, id, "PATCH", { folderId, keep });
   if (!res.ok && res.status !== 404) throw new Error(`Could not move the video (${res.status})`);
   return res.status;
 }

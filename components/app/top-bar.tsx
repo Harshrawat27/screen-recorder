@@ -1,9 +1,10 @@
 "use client";
 
-import { Suspense, use } from "react";
+import { Suspense, use, useState } from "react";
 import { useActions } from "@/components/app/actions";
 import { Icon } from "@/components/app/icon";
 import { PLACES, PlaceLink, usePlace } from "@/components/app/nav";
+import { useReady } from "@/components/app/ready";
 import { Light, btn } from "@/components/app/ui";
 import { FolderMenu } from "@/components/folder-ui";
 import { PageLogo } from "@/components/page-logo";
@@ -78,8 +79,26 @@ function FolderName({ id, folders, admin }: { id: string; folders: Folders; admi
       {folder ? <h1 className={h1}>{folder.name}</h1> : <Block className="h-4 w-32" />}
       <span className="flex-1" />
       {/* A team's folders are shared; changing or deleting them is for the admin. */}
-      {folder && admin && <FolderMenu id={folder.id} name={folder.name} videos={folder.videos} space={space} />}
+      {folder && admin && <FolderMenu id={folder.id} name={folder.name} videos={folder.videos} locked={folder.locked} space={space} />}
+      {folder && space && <CopyFolderLink space={space} id={folder.id} />}
     </>
+  );
+}
+
+/** One link for every video in it (app/(main)/f). */
+function CopyFolderLink({ space, id }: { space: string; id: string }) {
+  const { ready } = useReady();
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    await navigator.clipboard?.writeText(`${window.location.origin}/f/${space}/${id}`).catch(() => {});
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1500);
+  }
+  return (
+    <button type="button" onClick={() => ready("folders", copy)} aria-label={copied ? "Link copied" : "Copy link"} className={btn("secondary", "md", "max-sm:w-9 max-sm:px-0!")}>
+      <Icon name={copied ? "check" : "link"} />
+      <span className="max-sm:hidden">{copied ? "Link copied" : "Copy link"}</span>
+    </button>
   );
 }
 

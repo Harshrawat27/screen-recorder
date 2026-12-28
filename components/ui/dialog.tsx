@@ -49,16 +49,19 @@ function DialogContent({
   children,
   showCloseButton = true,
   flush = false,
+  over = false,
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean;
   /** No padding: the content reaches the edges and scrolls by itself. */
   flush?: boolean;
+  /** Opens on top of another dialog, and dims that one too. */
+  over?: boolean;
 }) {
   const popup = React.useRef<HTMLDivElement>(null);
   return (
     <DialogPortal>
-      <DialogOverlay />
+      <DialogOverlay forceRender={over} />
       <DialogPrimitive.Popup
         ref={popup}
         data-slot="dialog-content"

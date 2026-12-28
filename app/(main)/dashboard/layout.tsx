@@ -62,15 +62,15 @@ export default async function DashboardLayout({ children, settings }: { children
 
   return (
     <VideoUploads org={team.ownerId} locked={!features.upload} connected={Boolean(team.workspace)}>
-      <AppActions
-        org={team.ownerId}
-        space={team.workspace?.space ?? ''}
-        admin={!member}
-        foldersLocked={!features.folders}
-        foldersHint={foldersEnabled(team.workspace) ? undefined : member ? `${firstName(team.owner)} needs to install an update first` : 'Press Update in the sidebar to use folders'}
-        teamLock={teamLock === 'upgrade' ? (isSumoIndividual(plan) ? 'upgrade-appsumo' : 'upgrade') : teamLock && 'team'}
-      >
-        <ReadyProvider standing={standingOf(team.workspace, plan, member ? firstName(team.owner) : null)}>
+      <ReadyProvider standing={standingOf(team.workspace, plan, member ? firstName(team.owner) : null)}>
+        <AppActions
+          org={team.ownerId}
+          space={team.workspace?.space ?? ''}
+          admin={!member}
+          foldersLocked={!features.folders}
+          foldersHint={foldersEnabled(team.workspace) ? undefined : member ? `${firstName(team.owner)} needs to install an update first` : 'Press Update in the sidebar to use folders'}
+          teamLock={teamLock === 'upgrade' ? (isSumoIndividual(plan) ? 'upgrade-appsumo' : 'upgrade') : teamLock && 'team'}
+        >
           <OrganizationsProvider current={team.ownerId} state={adding}>
             <PlaceProvider>
               <div data-ui='app' className='lg:flex'>
@@ -104,8 +104,8 @@ export default async function DashboardLayout({ children, settings }: { children
               </div>
             </PlaceProvider>
           </OrganizationsProvider>
-        </ReadyProvider>
-      </AppActions>
+        </AppActions>
+      </ReadyProvider>
     </VideoUploads>
   );
 }

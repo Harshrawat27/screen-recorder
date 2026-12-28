@@ -2,10 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useContinue, useReady } from "@/components/app/ready";
 import { Icon } from "@/components/app/icon";
 import { FolderDialog } from "@/components/folder-dialog";
+import { MoveAsk, type OpenStart } from "@/components/folder-watch";
 import { Field, btn, iconBtn, input, radio } from "@/components/app/ui";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { type WatchRules } from "@/lib/watch";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 // Folders: create, change (components/folder-dialog.tsx), delete, and add a video to one. Videos always stay in the library
@@ -26,7 +29,16 @@ async function request<T>(url: string, method: string, body?: unknown): Promise<
 }
 
 export const createFolder = (name: string) => request<{ folder: FolderOption }>("/api/folders", "POST", { name }).then((d) => d.folder);
-export const moveVideo = (videoId: string, folderId: string | null) => request(`/api/videos/${videoId}`, "PATCH", { folderId });
+
+type Asked = { folder: { name: string } & WatchRules; open: boolean };
+/** Moves a video. Into a locked folder it asks first, unless `keep` already says whether its link stays open. */
+export async function moveVideo(videoId: string, folderId: string | null, keep?: boolean): Promise<Asked | null> {
+  const res = await fetch(`/api/videos/${videoId}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ folderId, keep }) });
+  if (res.ok) return null;
+  const answer = (await res.json().catch(() => null)) as (Asked & { error?: string }) | null;
+  if (answer?.error === "asks") return answer;
+  throw new Error(String(res.status));
+}
 
 /** A new folder with only a name, for a team member. The admin gets more to choose (FolderDialog). */
 export function NameDialog({ open, onClose, onSave }: { open: boolean; onClose: () => void; onSave: (name: string) => Promise<void> }) {
@@ -84,11 +96,26 @@ export function NameDialog({ open, onClose, onSave }: { open: boolean; onClose: 
 }
 
 /** Settings and delete, in the top bar of a folder's own page. */
-export function FolderMenu({ id, name, videos, space }: { id: string; name: string; videos: number; space: string }) {
+export function FolderMenu({ id, name, videos, locked, space }: { id: string; name: string; videos: number; /** Not open to everyone. */ locked: boolean; space: string }) {
   const [dialog, setDialog] = useState<"settings" | "delete" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const router = useRouter();
+  const { ready } = useReady();
+  const [start, setStart] = useState<OpenStart>();
+  // Back from an update or a payment that "Who can open it" asked for.
+  useContinue("folder", (rest) => {
+    const [folder, wanted] = rest.split(":");
+    if (folder !== id) return false;
+    ready(
+      "folderLock",
+      () => {
+        setStart(wanted as OpenStart);
+        setDialog("settings");
+      },
+      { as: `folder:${rest}` },
+    );
+  });
 
   async function remove() {
     setBusy(true);
@@ -110,7 +137,12 @@ export function FolderMenu({ id, name, videos, space }: { id: string; name: stri
           <Icon name="ellipsis" size={18} />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" sideOffset={6} className="w-48">
-          <DropdownMenuItem onClick={() => setDialog("settings")}>
+          <DropdownMenuItem
+            onClick={() => {
+              setStart(undefined);
+              setDialog("settings");
+            }}
+          >
             <Icon name="settings" />
             Folder settings
           </DropdownMenuItem>
@@ -122,14 +154,14 @@ export function FolderMenu({ id, name, videos, space }: { id: string; name: stri
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <FolderDialog folder={{ id, name }} space={space} open={dialog === "settings"} onClose={() => setDialog(null)} onDelete={() => setDialog("delete")} />
+      <FolderDialog folder={{ id, name }} space={space} open={dialog === "settings"} start={start} onClose={() => setDialog(null)} onDelete={() => setDialog("delete")} />
 
       <Dialog open={dialog === "delete"} onOpenChange={(next) => !next && !busy && setDialog(null)} onOpenChangeComplete={(isOpen) => !isOpen && setError("")}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Delete “{name}”?</DialogTitle>
             <DialogDescription>
-              Only the folder is deleted. {videos > 0 && (videos === 1 ? "Its video stays in your library and its link keeps working." : `Its ${videos} videos stay in your library and their links keep working.`)}
+              Only the folder is deleted. {videos > 0 && (videos === 1 ? `Its video stays in your library and its link keeps working${locked ? ", for the same people" : ""}.` : `Its ${videos} videos stay in your library and their links keep working${locked ? ", for the same people" : ""}.`)}
             </DialogDescription>
           </DialogHeader>
           {error && (
@@ -174,20 +206,23 @@ export function MoveDialog({
   const [fresh, setFresh] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  /** The folder isn't open to everyone: what that means for this video. */
+  const [asked, setAsked] = useState<Asked | null>(null);
   const clean = (fresh ?? "").replace(/\s+/g, " ").trim();
 
-  async function save(event: React.FormEvent) {
-    event.preventDefault();
+  async function save(keep?: boolean) {
     if (busy || (fresh !== null && !clean)) return;
     if (fresh === null && picked === current) return onClose();
     setBusy(true);
     setError("");
     try {
       const folder = fresh === null ? (folders.find((f) => f.id === picked) ?? null) : await createFolder(clean);
-      await moveVideo(videoId, folder?.id ?? null);
+      const asks = await moveVideo(videoId, folder?.id ?? null, keep);
+      if (asks) return setAsked(asks);
       onMoved(folder?.id ?? null, folder?.name ?? "");
       onClose();
     } catch {
+      setAsked(null);
       setError(fresh === null ? "Couldn’t move the video. Please try again." : "Couldn’t create the folder. Please try again.");
     } finally {
       setBusy(false);
@@ -202,56 +237,66 @@ export function MoveDialog({
         setPicked(current);
         if (!isOpen) {
           setFresh(null);
+          setAsked(null);
           setError("");
         }
       }}
     >
       <DialogContent>
-        <form onSubmit={save}>
-          <DialogHeader>
-            <DialogTitle>Add to folder</DialogTitle>
-            <DialogDescription className="line-clamp-2">“{videoTitle}” stays in your library too.</DialogDescription>
-          </DialogHeader>
-          {fresh === null ? (
-            <div role="radiogroup" aria-label="Folder" className="mt-5 max-h-[min(320px,45vh)] divide-y divide-line overflow-y-auto rounded-card border border-line">
-              {[{ id: null as string | null, name: "No folder" }, ...folders].map((f) => (
-                <label key={f.id ?? "none"} className="flex min-h-11 cursor-pointer items-center gap-3 px-3.5 py-2 hover:bg-ground">
-                  <input type="radio" name="folder" checked={picked === f.id} onChange={() => setPicked(f.id)} className={radio} />
-                  <span className="min-w-0 truncate font-medium">{f.name}</span>
-                </label>
-              ))}
-            </div>
-          ) : (
-            <div className="mt-5">
-              <Field label="New folder">
-                <input autoFocus value={fresh} maxLength={NAME_MAX} onChange={(e) => setFresh(e.target.value)} placeholder="Client demos" className={input()} />
-              </Field>
-            </div>
-          )}
-          {error && (
-            <p role="alert" className="mt-3 text-small text-danger">
-              {error}
-            </p>
-          )}
-          <DialogFooter>
+        {asked ? (
+          <MoveAsk {...asked} busy={busy} onAnswer={(keep) => void save(keep)} />
+        ) : (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void save();
+            }}
+          >
+            <DialogHeader>
+              <DialogTitle>Add to folder</DialogTitle>
+              <DialogDescription className="line-clamp-2">“{videoTitle}” stays in your library too.</DialogDescription>
+            </DialogHeader>
             {fresh === null ? (
-              <button type="button" onClick={() => setFresh("")} disabled={busy} className={btn("new", "md", "sm:mr-auto")}>
-                <Icon name="plus" />
-                New folder
-              </button>
+              <div role="radiogroup" aria-label="Folder" className="mt-5 max-h-[min(320px,45vh)] divide-y divide-line overflow-y-auto rounded-card border border-line">
+                {[{ id: null as string | null, name: "No folder" }, ...folders].map((f) => (
+                  <label key={f.id ?? "none"} className="flex min-h-11 cursor-pointer items-center gap-3 px-3.5 py-2 hover:bg-ground">
+                    <input type="radio" name="folder" checked={picked === f.id} onChange={() => setPicked(f.id)} className={radio} />
+                    <span className="min-w-0 truncate font-medium">{f.name}</span>
+                  </label>
+                ))}
+              </div>
             ) : (
-              <button type="button" onClick={() => setFresh(null)} disabled={busy} className={btn("quiet", "md", "sm:mr-auto")}>
-                Back
-              </button>
+              <div className="mt-5">
+                <Field label="New folder">
+                  <input autoFocus value={fresh} maxLength={NAME_MAX} onChange={(e) => setFresh(e.target.value)} placeholder="Client demos" className={input()} />
+                </Field>
+              </div>
             )}
-            <DialogClose disabled={busy} className={btn("quiet")}>
-              Cancel
-            </DialogClose>
-            <button type="submit" disabled={busy || (fresh !== null && !clean)} className={btn("primary")}>
-              {busy ? "Moving…" : fresh === null ? "Move" : "Create and move"}
-            </button>
-          </DialogFooter>
-        </form>
+            {error && (
+              <p role="alert" className="mt-3 text-small text-danger">
+                {error}
+              </p>
+            )}
+            <DialogFooter>
+              {fresh === null ? (
+                <button type="button" onClick={() => setFresh("")} disabled={busy} className={btn("new", "md", "sm:mr-auto")}>
+                  <Icon name="plus" />
+                  New folder
+                </button>
+              ) : (
+                <button type="button" onClick={() => setFresh(null)} disabled={busy} className={btn("quiet", "md", "sm:mr-auto")}>
+                  Back
+                </button>
+              )}
+              <DialogClose disabled={busy} className={btn("quiet")}>
+                Cancel
+              </DialogClose>
+              <button type="submit" disabled={busy || (fresh !== null && !clean)} className={btn("primary")}>
+                {busy ? "Moving…" : fresh === null ? "Move" : "Create and move"}
+              </button>
+            </DialogFooter>
+          </form>
+        )}
       </DialogContent>
     </Dialog>
   );

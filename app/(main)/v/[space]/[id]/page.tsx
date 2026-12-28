@@ -8,6 +8,7 @@ import { MEDIA_URL } from "@/lib/config";
 import { site } from "@/lib/site";
 import { spaceForDomain } from "@/lib/custom-domain";
 import { emailConfigured } from "@/lib/email";
+import { folderAccess, folderPath, inFolder } from "@/lib/folder-access";
 import { ReadyProvider } from "@/components/app/ready";
 import { pageLook, shownAi } from "@/lib/page-look";
 import { OUR_LOOK, lightLabel, schemeOf, themeVars } from "@/lib/page-theme";
@@ -101,7 +102,8 @@ export async function generateMetadata({ params }: PageProps<"/v/[space]/[id]">)
 export default async function SharedVideoPage({ params, searchParams }: PageProps<"/v/[space]/[id]">) {
   const { space, id } = await params;
   // Opened by the extension the moment recording finished: the last seconds may still be uploading.
-  const finishing = (await searchParams).finishing !== undefined;
+  const { finishing: late, folder: from } = await searchParams;
+  const finishing = late !== undefined;
   if (!SPACE.test(space) || !ID.test(id)) notFound();
   // Opened on the sender's own domain (through ../domain-proxy). Signing in only works on
   // showthrough.com, so the sign-in button opens this video there.
@@ -119,6 +121,13 @@ export default async function SharedVideoPage({ params, searchParams }: PageProp
       </>
     );
   }
+  // Opened from a shared folder: the way back and the videos next to it. Nothing about the folder for
+  // someone who can't open it.
+  const folder = typeof from === "string" && !onDomain ? await folderAccess(space, from) : null;
+  const videos = folder?.ok ? folder.videos : [];
+  const at = videos.findIndex((v) => v.id === id);
+  const beside = (index: number) => (videos[index] ? inFolder(space, videos[index].id, String(from)) : null);
+  const place = folder?.ok && at >= 0 ? { name: folder.folder.name, href: folderPath(space, folder.folder.id), here: inFolder(space, id, folder.folder.id), at: at + 1, of: videos.length, previous: beside(at - 1), next: beside(at + 1) } : null;
   const ws = access.ws;
   const base = access.ok ? access.base : `${MEDIA_URL}/${space}/videos/${id}`;
   // Read on the server so the page arrives with its title and its final layout: comments need
@@ -177,6 +186,7 @@ export default async function SharedVideoPage({ params, searchParams }: PageProp
       ai={ai && !owner && ai.status !== "working" ? { ...ai, status: "done", again: false } : ai}
       owner={owner}
       watch={owner && access.ok ? { access: access.watch.access, hasPassword: access.watch.hasPassword } : undefined}
+      folder={place}
       signInUrl={onDomain ? `${site.url}/v/${space}/${id}` : null}
       emailSignIn={emailConfigured()}
     />

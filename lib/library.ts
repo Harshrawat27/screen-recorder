@@ -9,7 +9,8 @@ import { type Viewer, mayWatch, mediaBase } from "@/lib/watch-access";
 
 // Turns what the Worker returns into the library's cards. Shared by the library and folder pages.
 
-function duration(sec: number | null) {
+/** A video's length, "4:12". */
+export function clock(sec: number | null) {
   if (!sec) return null;
   const s = Math.round(sec);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
@@ -53,7 +54,7 @@ export function toLibraryVideos(
       link: ws.custom_domain && ws.custom_domain_active ? shareLink(ws, video.id, "") : undefined,
       thumb: base && `${base}/${videoFileNames(video.thumbnail).thumbSmall}`,
       src: base && `${base}/${videoFileNames(video.thumbnail).master}`,
-      length: duration(video.durationSec),
+      length: clock(video.durationSec),
       seconds: video.durationSec,
       when: when(video.createdAt),
       createdAt: video.createdAt,

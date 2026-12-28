@@ -20,6 +20,10 @@
 //   POST   /api/folders                     create a folder (needs UPLOAD_KEY)
 //   PATCH  /api/folders/<id>                rename a folder (needs UPLOAD_KEY)
 //   DELETE /api/folders/<id>                delete a folder; its videos go back to the library (needs UPLOAD_KEY)
+//   GET    /api/folders/<id>                one folder, who can open it, and its videos (version 12, needs UPLOAD_KEY)
+//   PATCH  /api/folders/<id>                also { access, list, password, keep }: who can open it (version 12, needs UPLOAD_KEY)
+//   POST   /api/folders/<id>/{try,right}    its password, as for a video below (version 12, needs UPLOAD_KEY)
+//   POST   /api/folders/<id>/leave          { email }: someone takes themselves off its list (version 12, needs UPLOAD_KEY)
 //   GET    /api/social/<id>                 comments, reactions and views of a video (needs UPLOAD_KEY)
 //   POST   /api/social/<id>/comments        add a comment (needs UPLOAD_KEY)
 //   DELETE /api/social/<id>/comments/<cid>  delete a comment (needs UPLOAD_KEY)
@@ -76,11 +80,15 @@
 // relative addresses carry it to every segment. Taking someone's access away raises the video's
 // version, which ends the passes given out before.
 //
+// From version 12 a folder can be locked the same way. A video without a choice of its own follows
+// its folder: its files are refused exactly like those of a locked video. Taking a video out of a
+// locked folder, or deleting the folder, never opens it: it takes the folder's lock along.
+//
 // The bucket and database stay private; everything goes through this Worker. The social
 // endpoints are only called by the Showthrough website, which checks who is signed in and
 // passes their name along. Viewers never talk to these endpoints directly.
 
-const VERSION = 11;
+const VERSION = 12;
 const VIDEO_ID = /^[a-z0-9]{8,64}$/;
 // A locked video's file, with its pass (see "Who can watch" below).
 const PASS_FILE = /^videos\/([a-z0-9]{8,64})\/(p\.\d{1,9}\.\d{10,16}\.[A-Za-z0-9_-]{43})\/([A-Za-z0-9._-]{1,100})$/;
@@ -224,6 +232,11 @@ function ensureSchema(env) {
     .then(() => env.DB.prepare("alter table videos add column access_list text").run().catch(() => {}))
     .then(() => env.DB.prepare("alter table videos add column access_password text").run().catch(() => {}))
     .then(() => env.DB.prepare("alter table videos add column access_version integer").run().catch(() => {}))
+    // Version 12: who can open a folder, and watch the videos in it. Empty until someone chooses.
+    .then(() => env.DB.prepare("alter table folders add column access text").run().catch(() => {}))
+    .then(() => env.DB.prepare("alter table folders add column access_list text").run().catch(() => {}))
+    .then(() => env.DB.prepare("alter table folders add column access_password text").run().catch(() => {}))
+    .then(() => env.DB.prepare("alter table folders add column access_version integer").run().catch(() => {}))
     // Version 7: "first view" notifications are only for videos recorded from now on.
     .then(() => env.DB.prepare("insert or ignore into settings (key, value) values ('notify_since', ?)").bind(String(Date.now())).run())
     .then(() =>
@@ -529,8 +542,8 @@ async function handleNotifications(request, env, path, url) {
     const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 30, 1), 100);
     const [items, unread] = await env.DB.batch([
       env.DB.prepare(
-        `select n.*, v.title, v.recorded_by, v.access, v.access_list, v.access_password is not null as has_password
-         from notifications n left join videos v on v.id = n.video_id
+        `select n.*, v.title, v.recorded_by, ${RULES}
+         from notifications n left join videos v on v.id = n.video_id left join folders f on f.id = v.folder_id
          where n.recipient = ? order by n.created_at desc limit ?`,
       ).bind(user, limit),
       env.DB.prepare("select count(*) as n from notifications where recipient = ? and read_at is null").bind(user),
@@ -550,7 +563,7 @@ async function handleNotifications(request, env, path, url) {
         createdAt: n.created_at,
         read: n.read_at !== null,
         // For the website, which leaves out what this person may no longer watch.
-        video: { recordedBy: n.recorded_by ?? null, access: accessOf(n.access), accessList: accessList(n.access_list), hasPassword: Boolean(n.has_password) },
+        video: { recordedBy: n.recorded_by ?? null, ...rulesOut(n) },
       })),
     });
   }
@@ -633,12 +646,11 @@ function videoRow(row) {
     recordedBy: row.recorded_by ?? null,
     visibility: row.visibility === "chosen" ? "chosen" : "team",
     sharedWith: sharedList(row.shared_with),
-    access: accessOf(row.access),
-    accessList: accessList(row.access_list),
-    hasPassword: Boolean(row.access_password),
-    accessVersion: row.access_version ?? 0,
+    ...rulesOut(row),
   };
 }
+/** Recordings with what their folder says about who can watch, for videoRow. */
+const WITH_RULES = () => `select v.*, ${RULES} from videos v left join folders f on f.id = v.folder_id`;
 
 function sharedList(text) {
   try {
@@ -714,7 +726,7 @@ async function listRecordings(env) {
       .sort((x, y) => (y.createdAt ?? 0) - (x.createdAt ?? 0));
   }
   await ensureIndexed(env);
-  const { results } = await env.DB.prepare("select * from videos order by coalesce(created_at, updated_at) desc limit 5000").all();
+  const { results } = await env.DB.prepare(`${WITH_RULES()} order by coalesce(v.created_at, v.updated_at) desc limit 5000`).all();
   return results.map(videoRow);
 }
 
@@ -727,7 +739,7 @@ async function searchRecordings(env, query, limit) {
   await ensureIndexed(env);
   const phrase = clean(query, 200).toLowerCase().replace(/\s+/g, " ");
   if (!phrase) {
-    const { results } = await env.DB.prepare("select * from videos where status = 'ready' order by created_at desc limit ?").bind(limit).all();
+    const { results } = await env.DB.prepare(`${WITH_RULES()} where v.status = 'ready' order by v.created_at desc limit ?`).bind(limit).all();
     return results.map(videoRow);
   }
   const words = [...new Set(phrase.split(" "))].slice(0, 8);
@@ -735,7 +747,7 @@ async function searchRecordings(env, query, limit) {
   const short = words.filter((w) => !long.includes(w));
   const like = (w) => `%${w.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
-  let sql = "select v.* from videos v where v.status = 'ready'";
+  let sql = `${WITH_RULES()} where v.status = 'ready'`;
   const args = [];
   if (long.length) {
     sql += " and v.id in (select id from videos_fts where videos_fts match ?)";
@@ -833,7 +845,7 @@ async function handleVideo(request, env, id) {
   if (!VIDEO_ID.test(id)) return json({ error: "bad_id" }, 400);
   if (request.method === "GET") {
     await ensureIndexed(env);
-    const row = await env.DB.prepare("select * from videos where id = ?").bind(id).first();
+    const row = await env.DB.prepare(`${WITH_RULES()} where v.id = ?`).bind(id).first();
     return row ? json({ video: videoRow(row) }) : json({ error: "not_found" }, 404);
   }
   if (request.method === "PATCH") {
@@ -853,15 +865,8 @@ async function handleVideo(request, env, id) {
     if ("access" in input) return saveAccess(env, id, input);
     // Move to a folder (or back to the library with null).
     if ("folderId" in input) {
-      await ensureIndexed(env);
-      const folderId = input.folderId === null ? null : String(input.folderId);
-      if (folderId && !(await env.DB.prepare("select id from folders where id = ?").bind(folderId).first())) {
-        return json({ error: "no_folder" }, 404);
-      }
-      const moved = await env.DB.prepare("update videos set folder_id = ? where id = ?").bind(folderId, id).run();
-      if (moved.meta && moved.meta.changes === 0) return json({ error: "not_found" }, 404);
-      if (folderId) await env.DB.prepare("update folders set updated_at = ? where id = ?").bind(Date.now(), folderId).run();
-      if (input.title === undefined) return json({ folderId });
+      const moved = await moveVideo(env, id, input.folderId === null ? null : String(input.folderId), input.keep === true);
+      if (input.title === undefined || !moved.ok) return moved;
     }
     const title = cleanTitle(input.title);
     if (!title) return json({ error: "empty" }, 400);
@@ -899,11 +904,104 @@ function accessList(text) {
   }
 }
 
+const cleanList = (list) => [...new Set((Array.isArray(list) ? list : []).map((entry) => clean(entry, 320).toLowerCase()).filter((entry) => LIST_ENTRY.test(entry)))].slice(0, LIST_MAX);
+
+// What a video (v) and its folder (f) say about who can watch, and what comes out of the two.
+const RULES = `v.access, v.access_list, v.access_password, v.access_version, f.id as f_id, f.access as f_access,
+  f.access_list as f_access_list, f.access_password as f_access_password, f.access_version as f_access_version`;
+const lockedBy = (t) => `(${t}.access in ('team', 'people') or ${t}.access_password is not null)`;
+/** The same as rulesOf, in a query. */
+const LOCKED = `(${lockedBy("v")} or (v.access is null and ${lockedBy("f")}))`;
+
+/**
+ * Who can watch a video: its own choice, or else its folder's (`follows`). A folder anyone can open
+ * says nothing about its videos.
+ */
+function rulesOf(row) {
+  const rules = (access, list, password) => ({ access: accessOf(access), list: accessList(list), password: password ?? null });
+  const isLocked = (r) => r.access === "team" || r.access === "people" || Boolean(r.password);
+  const own = rules(row?.access, row?.access_list, row?.access_password);
+  const folder = rules(row?.f_access, row?.f_access_list, row?.f_access_password);
+  const follows = !own.access && !own.password && isLocked(folder);
+  const now = follows ? folder : own;
+  return { ...now, own: own.access, folder, follows, locked: isLocked(now), version: row?.access_version ?? 0 };
+}
+
+/** The same for the website. The hash of a password never goes along. */
+function rulesOut(row) {
+  const { access, list, password, own, follows, version } = rulesOf(row);
+  return {
+    access,
+    accessList: list,
+    hasPassword: Boolean(password),
+    accessVersion: version,
+    ownAccess: own,
+    // The folder it's locked by. Whoever typed that folder's password may watch all of its videos.
+    lockedBy: follows ? { id: row.f_id, version: row.f_access_version ?? 0 } : null,
+  };
+}
+
+/**
+ * A video's rules. Read by every share page and for every file, so it doesn't wait for the schema:
+ * the columns of a new version come with the first dashboard visit after an update. Until then no
+ * folder was ever locked, and before version 10 no video either.
+ */
+async function rulesRow(env, id) {
+  for (const sql of [
+    `select v.recorded_by, v.folder_id, ${RULES} from videos v left join folders f on f.id = v.folder_id where v.id = ?`,
+    "select recorded_by, folder_id, access, access_list, access_password, access_version from videos where id = ?",
+  ]) {
+    try {
+      return await env.DB.prepare(sql).bind(id).first();
+    } catch (err) {
+      if (!/no such (column|table)/i.test(String(err?.message ?? err))) throw err;
+    }
+  }
+  return null;
+}
+
 // Whether a video is locked is asked for every file, so the answer is kept a few seconds. Together
 // with media.showthrough.com's own short memory, a video locked now is closed within a minute.
 const locks = new Map(); // id -> { locked, version, at }
 const LOCK_CACHE_MS = 10_000;
+
+// For when D1 doesn't answer: one file with every locked video and its version. There before a lock
+// is, and made again after every change. Before version 12 each locked video had a note of its own;
+// those count until the file is there.
+const LOCK_NOTES = "locks/all";
 const lockKey = (id) => `locks/${id}`;
+
+/** Writes that file from D1. `soon`: [id, version] of videos about to be locked. */
+async function noteLocks(env, soon = []) {
+  for (let tries = 0; tries < 5; tries++) {
+    const old = await env.VIDEOS.head(LOCK_NOTES);
+    const { results } = await env.DB.prepare(`select v.id, coalesce(v.access_version, 0) as version from videos v left join folders f on f.id = v.folder_id where ${LOCKED}`).all();
+    const notes = Object.fromEntries([...results.map((r) => [r.id, r.version]), ...soon]);
+    // Someone else saved in between: read again, or theirs would be lost.
+    if (await env.VIDEOS.put(LOCK_NOTES, JSON.stringify(notes), old ? { onlyIf: { etagMatches: old.etag } } : {})) return;
+  }
+  throw new Error("Could not note which videos are locked");
+}
+
+/** Runs a change of who can watch, with the notes right before and after it. */
+async function changeLocks(env, soon, change) {
+  if (soon.length) await noteLocks(env, soon);
+  const result = await change();
+  locks.clear();
+  // Left as they were, the notes only say "locked" too often, and only while D1 is down.
+  await noteLocks(env).catch((err) => console.error("Could not note which videos are locked", err));
+  return result;
+}
+
+async function notedLock(env, id) {
+  const all = await env.VIDEOS.get(LOCK_NOTES);
+  if (all) {
+    const version = (await all.json())[id];
+    return version === undefined ? { locked: false, version: 0 } : { locked: true, version };
+  }
+  const note = await env.VIDEOS.head(lockKey(id));
+  return note ? { locked: true, version: Number(note.customMetadata?.version) || 0 } : { locked: false, version: 0 };
+}
 
 /** { locked, version } for a video. `fresh` skips the remembered answer. */
 async function lockOf(env, id, fresh = false) {
@@ -911,22 +1009,12 @@ async function lockOf(env, id, fresh = false) {
   const hit = locks.get(id);
   if (!fresh && hit && Date.now() - hit.at < LOCK_CACHE_MS) return hit;
   const at = Date.now();
-  let lock = { locked: false, version: 0 };
-  try {
-    const row = await env.DB.prepare("select access, access_version, access_password is not null as has_password from videos where id = ?").bind(id).first();
-    if (row) lock = { locked: row.access === "team" || row.access === "people" || Boolean(row.has_password), version: row.access_version ?? 0 };
-  } catch (err) {
-    // A database from before version 10 (its columns come with the first dashboard visit): nothing
-    // was ever locked. If D1 itself doesn't answer, the note in the bucket does, so public videos
-    // keep playing and locked ones stay closed.
-    if (!/no such (column|table)/i.test(String(err?.message ?? err))) {
-      const note = await env.VIDEOS.head(lockKey(id));
-      if (note) lock = { locked: true, version: Number(note.customMetadata?.version) || 0 };
-    }
-  }
+  // If D1 itself doesn't answer, the notes in the bucket do, so public videos keep playing and
+  // locked ones stay closed.
+  const { locked, version } = await rulesRow(env, id).then(rulesOf, () => notedLock(env, id));
   if (locks.size > 5000) locks.clear();
-  locks.set(id, { ...lock, at });
-  return lock;
+  locks.set(id, { locked, version, at });
+  return { locked, version };
 }
 
 /** The version a pass was made for, or null if it isn't real or has run out. */
@@ -953,35 +1041,94 @@ function privateCache(cacheControl) {
   return !maxAge || /no-cache|no-store/i.test(cacheControl || "") ? "private, no-cache" : `private, max-age=${Math.min(maxAge, 3600)}`;
 }
 
-/** PATCH { access, list?, password? }. password: a new hash, null for none, left out to keep it. */
-async function saveAccess(env, id, input) {
-  if (!ACCESS.has(input.access)) return json({ error: "bad_access" }, 400);
-  if (typeof input.password === "string" && !PASSWORD_HASH.test(input.password)) return json({ error: "bad_password" }, 400);
-  await ensureIndexed(env);
-  const row = await env.DB.prepare("select * from videos where id = ?").bind(id).first();
-  if (!row) return json({ error: "not_found" }, 404);
+/**
+ * What { access, list?, password? } asks for, on top of `before`, or what's wrong with it. password:
+ * a new hash, null for none, left out to keep it. `less`: someone may have lost access, so passes
+ * from before must stop working. Only adding people doesn't.
+ */
+function newRules(input, before) {
+  if (!ACCESS.has(input.access)) return { error: "bad_access" };
+  if (typeof input.password === "string" && !PASSWORD_HASH.test(input.password)) return { error: "bad_password" };
   const { access } = input;
-  const list =
-    access === "people" && Array.isArray(input.list)
-      ? [...new Set(input.list.map((entry) => clean(entry, 320).toLowerCase()).filter((entry) => LIST_ENTRY.test(entry)))].slice(0, LIST_MAX)
-      : [];
-  const password = access !== "link" ? null : input.password === undefined ? (row.access_password ?? null) : input.password;
-  // Someone may have lost access: passes from before stop working. Only adding people doesn't.
-  const less =
-    access !== (accessOf(row.access) ?? "link") || password !== (row.access_password ?? null) || accessList(row.access_list).some((entry) => !list.includes(entry));
-  const version = (row.access_version ?? 0) + (less ? 1 : 0);
-  const locked = access !== "link" || Boolean(password);
-  // The note for when D1 doesn't answer (lockOf): there before the lock is, gone after it.
-  if (locked) await env.VIDEOS.put(lockKey(id), "", { customMetadata: { version: String(version) } });
-  // visibility is what older versions of the website read: they hide what only some may find.
-  await env.DB.prepare(
-    "update videos set access = ?, access_list = ?, access_password = ?, access_version = ?, visibility = ?, shared_with = '[]' where id = ?",
-  )
-    .bind(access, JSON.stringify(list), password, version, access === "people" ? "chosen" : "team", id)
-    .run();
-  if (!locked) await env.VIDEOS.delete(lockKey(id)).catch(() => {});
-  locks.delete(id);
-  return json({ access, list, hasPassword: Boolean(password), version });
+  const list = access === "people" ? cleanList(input.list) : [];
+  const password = access !== "link" ? null : input.password === undefined ? before.password : input.password;
+  return { access, list, password, less: loses(before, { access, list, password }), locked: access !== "link" || Boolean(password) };
+}
+const loses = (before, after) =>
+  (after.access ?? "link") !== (before.access ?? "link") || after.password !== before.password || before.list.some((entry) => !after.list.includes(entry));
+
+/** PATCH { access, list?, password? } for a video. access "folder": no choice of its own any more. */
+async function saveAccess(env, id, input) {
+  await ensureIndexed(env);
+  const row = await env.DB.prepare(`${WITH_RULES()} where v.id = ?`).bind(id).first();
+  if (!row) return json({ error: "not_found" }, 404);
+  const before = rulesOf(row);
+  const follow = input.access === "folder" && row.f_id;
+  const next = follow ? { ...before.folder, access: null, list: [], password: null, less: loses(before, before.folder), locked: rulesOf({ ...row, access: null, access_password: null }).locked } : newRules(input, before);
+  if (next.error) return json({ error: next.error }, 400);
+  const version = before.version + (next.less ? 1 : 0);
+  const { meta } = await changeLocks(env, next.locked ? [[id, version]] : [], () =>
+    // visibility is what older versions of the website read: they hide what only some may find.
+    env.DB.prepare("update videos set access = ?, access_list = ?, access_password = ?, access_version = ?, visibility = ?, shared_with = '[]' where id = ? and folder_id is ?")
+      .bind(next.access, JSON.stringify(next.list), next.password, version, next.access === "people" ? "chosen" : "team", id, row.folder_id ?? null)
+      .run(),
+  );
+  if (meta?.changes === 0) return json({ error: "changed" }, 409);
+  if (!next.locked) await env.VIDEOS.delete(lockKey(id)).catch(() => {});
+  const saved = await env.DB.prepare(`${WITH_RULES()} where v.id = ?`).bind(id).first();
+  const { access, accessList: list, hasPassword, accessVersion, ownAccess, lockedBy } = rulesOut(saved);
+  return json({ access, list, hasPassword, version: accessVersion, ownAccess, lockedBy });
+}
+
+/** In an update of videos: the lock of the folder it's in now becomes its own. Its people stay the same, so its version does too. */
+const TAKE_FOLDER_LOCK = `(access, access_list, access_password, visibility) =
+  (select f.access, f.access_list, f.access_password, case f.access when 'people' then 'chosen' else 'team' end from folders f where f.id = videos.folder_id)`;
+
+/**
+ * Moves a video to a folder, or out of one (null). Without a choice of its own it follows the folder
+ * it goes to, but moving never opens it: from a locked folder to anywhere that isn't, it takes the
+ * lock along. `keep`: it goes into a locked folder and stays as it is.
+ */
+async function moveVideo(env, id, folderId, keep) {
+  await ensureIndexed(env);
+  // Moved or locked by someone else in between: look again, or it could end up open.
+  for (let tries = 0; tries < 5; tries++) {
+    const moved = await tryMove(env, id, folderId, keep);
+    if (moved) return moved;
+  }
+  return json({ error: "changed" }, 409);
+}
+
+async function tryMove(env, id, folderId, keep) {
+  const [video, folder] = await Promise.all([
+    env.DB.prepare(`${WITH_RULES()} where v.id = ?`).bind(id).first(),
+    folderId ? env.DB.prepare("select * from folders where id = ?").bind(folderId).first() : null,
+  ]);
+  if (folderId && !folder) return json({ error: "no_folder" }, 404);
+  if (!video) return json({ error: "not_found" }, 404);
+  if ((video.folder_id ?? null) === folderId) return json({ folderId });
+  const before = rulesOf(video);
+  const after = rulesOf({ ...video, f_id: folderId, f_access: folder?.access, f_access_list: folder?.access_list, f_access_password: folder?.access_password });
+  const follows = after.follows && !keep;
+  let set = "";
+  if (follows) set = ", access_version = coalesce(access_version, 0) + 1";
+  else if (before.follows) set = `, ${TAKE_FOLDER_LOCK}`;
+  else if (after.follows) set = ", access = 'link', access_list = '[]'";
+  const same = "exists (select 1 from folders where id = ? and coalesce(access_version, 0) = ?)";
+  const change = () =>
+    env.DB.batch([
+      env.DB.prepare(`update videos set folder_id = ?${set} where id = ? and folder_id is ? and access is ?${video.f_id ? ` and ${same}` : ""}${folder ? ` and ${same}` : ""}`).bind(
+        folderId,
+        id,
+        video.folder_id ?? null,
+        video.access ?? null,
+        ...(video.f_id ? [video.f_id, video.f_access_version ?? 0] : []),
+        ...(folder ? [folder.id, folder.access_version ?? 0] : []),
+      ),
+      env.DB.prepare("update folders set updated_at = ? where id = ?").bind(Date.now(), folderId ?? ""),
+    ]);
+  const [moved] = await (follows || before.follows ? changeLocks(env, follows ? [[id, before.version + 1]] : [], change) : change());
+  return moved.meta?.changes === 0 ? null : json({ folderId });
 }
 
 const TRY_WINDOW_MS = 60 * 60 * 1000;
@@ -989,59 +1136,58 @@ const VISITOR_WINDOW_MS = 15 * 60 * 1000;
 const TRIES_PER_VISITOR = 8; // wrong passwords in 15 minutes
 const TRIES_PER_VIDEO = 100; // wrong passwords in an hour, from everyone together
 
+/** A typed password, for a video or a folder. The website checks it. */
+async function handlePassword(env, action, input, { id, password, version, folder }) {
+  const visitor = clean(input.visitor, 100);
+  if (!visitor) return json({ error: "bad_request" }, 400);
+  if (action === "right") {
+    await env.DB.prepare("delete from password_tries where video_id = ? and visitor = ?").bind(id, visitor).run();
+    return json({ ok: true });
+  }
+  if (!password) return json({ error: "no_password" }, 404);
+  // Counted before it's checked, in one statement, so many guesses at once don't get past the limit.
+  const now = Date.now();
+  const [, counted] = await env.DB.batch([
+    env.DB.prepare("delete from password_tries where at < ?").bind(now - TRY_WINDOW_MS),
+    env.DB.prepare(
+      `insert into password_tries (id, video_id, visitor, at) select ?, ?, ?, ?
+       where (select count(*) from password_tries where video_id = ?) < ?
+         and (select count(*) from password_tries where video_id = ? and visitor = ? and at > ?) < ?`,
+    ).bind(crypto.randomUUID(), id, visitor, now, id, TRIES_PER_VIDEO, id, visitor, now - VISITOR_WINDOW_MS, TRIES_PER_VISITOR),
+  ]);
+  if (!counted.meta?.changes) return json({ error: "too_many" }, 429);
+  // Only the website gets the hash, over its own key. It never goes to a browser.
+  return json({ hash: password, version, folder: folder ? id : null });
+}
+
 async function handleAccess(request, env, path) {
   if (!env.DB) return json({ error: "no_database" }, 501);
   const [id, action, more] = path.slice("/api/access/".length).split("/");
   if (!VIDEO_ID.test(id || "") || more !== undefined) return json({ error: "bad_id" }, 400);
 
-  // Read by every share page, so it doesn't wait for the schema (see lockOf).
   if (!action && request.method === "GET") {
     try {
-      const row = await env.DB.prepare(
-        "select recorded_by, access, access_list, access_version, access_password is not null as has_password from videos where id = ?",
-      )
-        .bind(id)
-        .first();
-      return json({
-        access: accessOf(row?.access),
-        list: accessList(row?.access_list),
-        hasPassword: Boolean(row?.has_password),
-        version: row?.access_version ?? 0,
-        recordedBy: row?.recorded_by ?? null,
-      });
+      const row = await rulesRow(env, id);
+      const { access, accessList: list, hasPassword, accessVersion, ownAccess, lockedBy } = rulesOut(row);
+      return json({ access, list, hasPassword, version: accessVersion, recordedBy: row?.recorded_by ?? null, folderId: row?.folder_id ?? null, ownAccess, lockedBy });
     } catch {
       const lock = await lockOf(env, id, true);
       // Locked, but D1 doesn't answer: nobody can be checked, so nobody gets in for now.
       if (lock.locked) return json({ error: "unavailable" }, 503);
-      return json({ access: null, list: [], hasPassword: false, version: 0, recordedBy: null });
+      return json({ access: null, list: [], hasPassword: false, version: 0, recordedBy: null, folderId: null, ownAccess: null, lockedBy: null });
     }
   }
   if (request.method !== "POST") return json({ error: "not_found" }, 404);
   const input = await request.json().catch(() => ({}));
   await ensureSchema(env);
 
-  // Counted before it's checked, in one statement, so many guesses at once don't get past the limit.
-  if (action === "try") {
-    const visitor = clean(input.visitor, 100);
-    if (!visitor) return json({ error: "bad_request" }, 400);
-    const row = await env.DB.prepare("select access_password, access_version from videos where id = ?").bind(id).first();
-    if (!row?.access_password) return json({ error: "no_password" }, 404);
-    const now = Date.now();
-    const [, counted] = await env.DB.batch([
-      env.DB.prepare("delete from password_tries where at < ?").bind(now - TRY_WINDOW_MS),
-      env.DB.prepare(
-        `insert into password_tries (id, video_id, visitor, at) select ?, ?, ?, ?
-         where (select count(*) from password_tries where video_id = ?) < ?
-           and (select count(*) from password_tries where video_id = ? and visitor = ? and at > ?) < ?`,
-      ).bind(crypto.randomUUID(), id, visitor, now, id, TRIES_PER_VIDEO, id, visitor, now - VISITOR_WINDOW_MS, TRIES_PER_VISITOR),
-    ]);
-    if (!counted.meta?.changes) return json({ error: "too_many" }, 429);
-    // Only the website gets the hash, over its own key. It never goes to a browser.
-    return json({ hash: row.access_password, version: row.access_version ?? 0 });
-  }
-  if (action === "right") {
-    await env.DB.prepare("delete from password_tries where video_id = ? and visitor = ?").bind(id, clean(input.visitor, 100)).run();
-    return json({ ok: true });
+  if (action === "try" || action === "right") {
+    const row = await env.DB.prepare(`${WITH_RULES()} where v.id = ?`).bind(id).first();
+    const { password, follows, version } = rulesOf(row);
+    // A folder's password is one password, however many videos it's tried on.
+    return follows
+      ? handlePassword(env, action, input, { id: row.f_id, password, version: row.f_access_version ?? 0, folder: true })
+      : handlePassword(env, action, input, { id, password, version, folder: false });
   }
   // Someone is saving an edit of it, as a new video or (to = id) in its place. Noted before anything
   // is uploaded, so the result is locked the same way (takeLock).
@@ -1064,11 +1210,18 @@ async function handleAccess(request, env, path) {
 const COPY_NOTES = "key >= 'copy:' and key < 'copy;'";
 const COPY_NOTE_MS = 7 * 24 * 60 * 60 * 1000;
 
+// Videos with who can watch them now, by their own choice or their folder's.
+const EFFECTIVE = `select v.id, v.access_version,
+    case when v.access is null and ${lockedBy("f")} then f.access else v.access end as access,
+    case when v.access is null and ${lockedBy("f")} then f.access_list else v.access_list end as access_list,
+    case when v.access is null and ${lockedBy("f")} then f.access_password else v.access_password end as access_password
+  from videos v left join folders f on f.id = v.folder_id`;
+
 /** Run together with deleting a video: edits of it that are still being saved keep its lock. */
 function keepRules(env, id) {
   return env.DB.prepare(
     `update settings set value = json_set(value, '$.rules', json((
-       select json_object('access', access, 'access_list', access_list, 'access_password', access_password, 'access_version', access_version) from videos where id = ?)))
+       select json_object('access', access, 'access_list', access_list, 'access_password', access_password, 'access_version', access_version) from (${EFFECTIVE} where v.id = ?))))
      where ${COPY_NOTES} and json_extract(value, '$.from') = ? and json_extract(value, '$.rules') is null`,
   ).bind(id, id);
 }
@@ -1079,7 +1232,7 @@ async function takeLock(env, id) {
   // Read in one statement, so it can't be deleted in between.
   const row = await env.DB.prepare(
     `select s.value as note, v.access, v.access_list, v.access_password, v.access_version
-     from settings s left join videos v on v.id = json_extract(s.value, '$.from') where s.key = ?`,
+     from settings s left join (${EFFECTIVE}) v on v.id = json_extract(s.value, '$.from') where s.key = ?`,
   )
     .bind(key)
     .first();
@@ -1090,12 +1243,11 @@ async function takeLock(env, id) {
   if (source && (source.access === "team" || source.access === "people" || source.access_password)) {
     // One higher: passes for the deleted video don't open the one that took its place.
     const version = (source.access_version ?? 0) + 1;
-    await env.VIDEOS.put(lockKey(id), "", { customMetadata: { version: String(version) } });
-    await env.DB.prepare(
-      "update videos set access = ?, access_list = ?, access_password = ?, access_version = ?, visibility = ? where id = ? and access is null",
-    )
-      .bind(source.access, source.access_list, source.access_password, version, source.access === "people" ? "chosen" : "team", id)
-      .run();
+    await changeLocks(env, [[id, version]], () =>
+      env.DB.prepare("update videos set access = ?, access_list = ?, access_password = ?, access_version = ?, visibility = ? where id = ? and access is null")
+        .bind(source.access, source.access_list, source.access_password, version, source.access === "people" ? "chosen" : "team", id)
+        .run(),
+    );
   }
   await env.DB.prepare("delete from settings where key = ?").bind(key).run();
   locks.delete(id);
@@ -1109,46 +1261,135 @@ async function takeLock(env, id) {
 const FOLDER_ID = /^[a-z0-9]{8,64}$/;
 const cleanName = (value) => clean(value, 80).replace(/\s+/g, " ");
 
+/** A folder with who can open it. Its own rules, never what a video says. */
+const folderRow = (row) => ({
+  id: row.id,
+  name: row.name,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+  videos: row.videos ?? 0,
+  // How many have no choice of their own, and follow it.
+  following: row.following ?? 0,
+  access: accessOf(row.access),
+  accessList: accessList(row.access_list),
+  hasPassword: Boolean(row.access_password),
+  accessVersion: row.access_version ?? 0,
+});
+const FOLDERS = `select f.*, (select count(*) from videos v where v.folder_id = f.id and v.status = 'ready') as videos,
+    (select count(*) from videos v where v.folder_id = f.id and v.access is null) as following from folders f`;
+
 async function listFolders(env) {
   await ensureIndexed(env);
-  const { results } = await env.DB.prepare(
-    `select f.id, f.name, f.created_at, f.updated_at, count(v.id) as videos
-     from folders f left join videos v on v.folder_id = f.id and v.status = 'ready'
-     group by f.id order by lower(f.name)`,
-  ).all();
-  return results.map((r) => ({ id: r.id, name: r.name, createdAt: r.created_at, updatedAt: r.updated_at, videos: r.videos }));
+  const { results } = await env.DB.prepare(`${FOLDERS} order by lower(f.name)`).all();
+  return results.map(folderRow);
 }
 
 async function handleFolders(request, env, path) {
-  const id = path.slice("/api/folders".length).replace(/^\//, "");
+  const [id = "", action, more] = path.slice("/api/folders".length).replace(/^\//, "").split("/");
   const method = request.method;
   await ensureIndexed(env);
+  const input = method === "POST" || method === "PATCH" ? await request.json().catch(() => ({})) : {};
   if (!id && method === "GET") return json({ folders: await listFolders(env) });
   if (!id && method === "POST") {
-    const name = cleanName((await request.json().catch(() => ({}))).name);
+    const name = cleanName(input.name);
     if (!name) return json({ error: "empty" }, 400);
+    const rules = "access" in input ? newRules(input, { access: null, list: [], password: null }) : null;
+    if (rules?.error) return json({ error: rules.error }, 400);
     const now = Date.now();
-    const folder = { id: crypto.randomUUID().replace(/-/g, "").slice(0, 20), name, createdAt: now, updatedAt: now, videos: 0 };
-    await env.DB.prepare("insert into folders (id, name, created_at, updated_at) values (?, ?, ?, ?)").bind(folder.id, name, now, now).run();
-    return json({ folder });
+    const newId = crypto.randomUUID().replace(/-/g, "").slice(0, 20);
+    await env.DB.prepare("insert into folders (id, name, created_at, updated_at, access, access_list, access_password, access_version) values (?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(newId, name, now, now, rules?.access ?? null, rules ? JSON.stringify(rules.list) : null, rules?.password ?? null, rules ? 1 : null)
+      .run();
+    return json({ folder: folderRow(await env.DB.prepare(`${FOLDERS} where f.id = ?`).bind(newId).first()) });
   }
-  if (!FOLDER_ID.test(id)) return json({ error: "bad_id" }, 400);
-  const exists = await env.DB.prepare("select id from folders where id = ?").bind(id).first();
-  if (!exists) return json({ error: "not_found" }, 404);
+  if (!FOLDER_ID.test(id) || more !== undefined) return json({ error: "bad_id" }, 400);
+  const row = await env.DB.prepare(`${FOLDERS} where f.id = ?`).bind(id).first();
+  if (!row) return json({ error: "not_found" }, 404);
+  if (action) {
+    if (method === "POST" && (action === "try" || action === "right")) return handlePassword(env, action, input, { id, password: row.access_password, version: row.access_version ?? 0, folder: true });
+    if (method === "POST" && action === "leave") return leaveFolder(env, id, input);
+    return json({ error: "not_found" }, 404);
+  }
+  if (method === "GET") {
+    const { results } = await env.DB.prepare(`${WITH_RULES()} where v.folder_id = ? and v.status = 'ready' order by coalesce(v.created_at, v.updated_at) desc limit 5000`).bind(id).all();
+    return json({ folder: folderRow(row), videos: results.map(videoRow) });
+  }
   if (method === "PATCH") {
-    const name = cleanName((await request.json().catch(() => ({}))).name);
-    if (!name) return json({ error: "empty" }, 400);
-    await env.DB.prepare("update folders set name = ?, updated_at = ? where id = ?").bind(name, Date.now(), id).run();
-    return json({ name });
+    const name = "name" in input || !("access" in input) ? cleanName(input.name) : null;
+    if (name === "") return json({ error: "empty" }, 400);
+    if ("access" in input) {
+      const refused = await saveFolderAccess(env, row, input);
+      if (refused) return refused;
+    }
+    if (name) await env.DB.prepare("update folders set name = ?, updated_at = ? where id = ?").bind(name, Date.now(), id).run();
+    const saved = folderRow(await env.DB.prepare(`${FOLDERS} where f.id = ?`).bind(id).first());
+    return json({ name: saved.name, folder: saved });
   }
   if (method === "DELETE") {
-    await env.DB.batch([
-      env.DB.prepare("update videos set folder_id = null where folder_id = ?").bind(id),
-      env.DB.prepare("delete from folders where id = ?").bind(id),
-    ]);
+    // Its videos keep its lock, in the same step: nothing opens in between.
+    await changeLocks(env, [], () =>
+      env.DB.batch([
+        env.DB.prepare(`update videos set ${TAKE_FOLDER_LOCK} where folder_id = ? and access is null and exists (select 1 from folders f where f.id = videos.folder_id and ${lockedBy("f")})`).bind(id),
+        env.DB.prepare("update videos set folder_id = null where folder_id = ?").bind(id),
+        env.DB.prepare("delete from folders where id = ?").bind(id),
+        env.DB.prepare("delete from password_tries where video_id = ?").bind(id),
+      ]),
+    );
     return json({ ok: true });
   }
   return json({ error: "not_found" }, 404);
+}
+
+/**
+ * Who can open a folder. `version`: what the person changing it was looking at; someone may have left
+ * since. `keep`: it was open, and the videos in it stay open.
+ */
+async function saveFolderAccess(env, row, input) {
+  const version = row.access_version ?? 0;
+  if (input.version !== undefined && input.version !== version) return json({ error: "changed" }, 409);
+  const before = { access: accessOf(row.access), list: accessList(row.access_list), password: row.access_password ?? null };
+  const next = newRules(input, before);
+  if (next.error) return json({ error: next.error }, 400);
+  const wasOpen = !before.password && (before.access ?? "link") === "link";
+  const keep = input.keep === true && wasOpen && next.locked;
+  const { results } = next.locked && !keep ? await env.DB.prepare("select id, coalesce(access_version, 0) as version from videos where folder_id = ? and access is null").bind(row.id).all() : { results: [] };
+  await changeLocks(
+    env,
+    results.map((v) => [v.id, v.version + (next.less ? 1 : 0)]),
+    () =>
+      env.DB.batch([
+        ...(keep ? [env.DB.prepare("update videos set access = 'link', access_list = '[]' where folder_id = ? and access is null").bind(row.id)] : []),
+        env.DB.prepare("update folders set access = ?, access_list = ?, access_password = ?, access_version = ?, updated_at = ? where id = ?").bind(
+          next.access,
+          JSON.stringify(next.list),
+          next.password,
+          version + (next.less ? 1 : 0),
+          Date.now(),
+          row.id,
+        ),
+        // Someone may have lost access: passes for the videos that follow it end too.
+        ...(next.less ? [env.DB.prepare("update videos set access_version = coalesce(access_version, 0) + 1 where folder_id = ? and access is null").bind(row.id)] : []),
+      ]),
+  );
+  return null;
+}
+
+/** Someone takes their own email off the list (the website checks that it's theirs). */
+async function leaveFolder(env, id, input) {
+  const email = clean(input.email, 320).toLowerCase();
+  if (!email || email.startsWith("@")) return json({ error: "bad_request" }, 400);
+  const listed = "exists (select 1 from folders f, json_each(f.access_list) e where f.id = ?1 and f.access = 'people' and e.value = ?2)";
+  const [, left] = await changeLocks(env, [], () =>
+    env.DB.batch([
+      env.DB.prepare(`update videos set access_version = coalesce(access_version, 0) + 1 where folder_id = ?1 and access is null and ${listed}`).bind(id, email),
+      env.DB.prepare(
+        `update folders set access_version = coalesce(access_version, 0) + 1,
+           access_list = (select json_group_array(e.value) from json_each(folders.access_list) e where e.value <> ?2)
+         where id = ?1 and ${listed}`,
+      ).bind(id, email),
+    ]),
+  );
+  return json({ ok: true, left: Boolean(left.meta?.changes) });
 }
 
 /** Folders whose name contains every word of the query. */
@@ -1158,12 +1399,11 @@ async function searchFolders(env, query, limit) {
   await ensureIndexed(env);
   const like = (w) => `%${w.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
   const { results } = await env.DB.prepare(
-    `select f.id, f.name, (select count(*) from videos v where v.folder_id = f.id and v.status = 'ready') as videos
-     from folders f where ${words.map(() => "lower(f.name) like ? escape '\\'").join(" and ")} order by lower(f.name) limit ?`,
+    `${FOLDERS} where ${words.map(() => "lower(f.name) like ? escape '\\'").join(" and ")} order by lower(f.name) limit ?`,
   )
     .bind(...words.map(like), limit)
     .all();
-  return results.map((r) => ({ id: r.id, name: r.name, videos: r.videos }));
+  return results.map(folderRow);
 }
 
 // ---- Recent and Watch later ----------------------------------------------------------------

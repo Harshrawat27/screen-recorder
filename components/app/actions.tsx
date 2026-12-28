@@ -2,8 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useMemo, useState } from "react";
+import { useContinue, useReady } from "@/components/app/ready";
 import { InviteDialog } from "@/components/app/invite-dialog";
 import { FolderDialog } from "@/components/folder-dialog";
+import type { OpenStart } from "@/components/folder-watch";
 import { NameDialog, createFolder } from "@/components/folder-ui";
 import { LoomImportDialog } from "@/components/loom-import";
 import { openUpgrade } from "@/components/upgrade";
@@ -49,7 +51,25 @@ export function AppActions({
   const router = useRouter();
   const uploads = useVideoUploads();
   const [open, setOpen] = useState<"folder" | "invite" | "loom" | null>(null);
-  const close = () => setOpen(null);
+  const [start, setStart] = useState<OpenStart>();
+  const close = () => {
+    setOpen(null);
+    setStart(undefined);
+  };
+  const { ready } = useReady();
+  // Back from an update or a payment that a new folder's "Who can open it" asked for.
+  useContinue("folder", (rest) => {
+    const [folder, wanted] = rest.split(":");
+    if (folder !== "new" || !admin) return false;
+    ready(
+      "folderLock",
+      () => {
+        setStart(wanted as OpenStart);
+        setOpen("folder");
+      },
+      { as: `folder:${rest}` },
+    );
+  });
 
   const actions = useMemo<Actions>(
     () => ({
@@ -75,7 +95,7 @@ export function AppActions({
           router.refresh();
         }}
       />
-      <FolderDialog folder={null} space={space} open={open === "folder" && admin} onClose={close} />
+      <FolderDialog folder={null} space={space} open={open === "folder" && admin} start={start} onClose={close} />
       <InviteDialog org={org} open={open === "invite"} onClose={close} />
       {open === "loom" && <LoomImportDialog onClose={close} />}
     </Context.Provider>

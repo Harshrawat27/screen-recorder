@@ -5,36 +5,37 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useLogoDrop } from "@/components/app/logo";
 import { btn, input } from "@/components/app/ui";
 import { type Draft, LoadingFields, LogoField, PagePreview, PlanNeeded, ShowField, ThemeField, body, draftOf, foot, head, keepLogo } from "@/components/page-look";
+import { ANYONE, LockAsk, type OpenProblem, type OpenStart, OpenField, type Opening, rulesToSave } from "@/components/folder-watch";
 import { FolderMark, PageLogo } from "@/components/page-logo";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { FOLDER_COLORS, type LookChoice, OUR_LOOK, PARTS, type PageLogo as Logo, choiceFor, followsAll, lookOn, schemeOf, themeVars } from "@/lib/page-theme";
 
-// "New folder" and "Folder settings", for the admin: the name, and how the pages of the videos inside
-// look. Only the name is needed. Every video in the folder follows it, until it's changed in its own
+// "New folder" and "Folder settings", for the admin: the name, who can open it, and how the pages of the
+// videos inside look. Only the name is needed. Every video in the folder follows it, until it's changed in its own
 // "Customize page" (components/page-look.tsx). Saved by /api/folders.
 
 export type EditedFolder = { id: string; name: string };
 type Logos = { logos: Logo[]; organizationLogo: string | null };
-type Saved = Logos & { choice: LookChoice; logo: Logo | null };
+type Saved = Logos & { choice: LookChoice; logo: Logo | null; watch: { access: Opening["access"]; hasPassword: boolean; list: string[]; version: number } };
 
 const NAME_MAX = 80;
 const DEFAULT = draftOf(OUR_LOOK, FOLDER_COLORS);
 const WRONG = "Something went wrong. Please try again.";
 
 /** `folder`: the one to change, or null for a new one. */
-export function FolderDialog({ folder, space, open, onClose, onDelete }: { folder: EditedFolder | null; space: string; open: boolean; onClose: () => void; onDelete?: () => void }) {
+export function FolderDialog({ folder, space, open, start, onClose, onDelete }: { folder: EditedFolder | null; space: string; open: boolean; start?: OpenStart; onClose: () => void; onDelete?: () => void }) {
   const [busy, setBusy] = useState(false);
   return (
     <Dialog open={open} onOpenChange={(next) => !next && !busy && onClose()}>
       {/* On a phone it's the whole screen, with its buttons at the bottom. */}
       <DialogContent flush className="max-w-[800px]! max-sm:h-dvh max-sm:max-h-none! max-sm:w-full! max-sm:max-w-none! max-sm:rounded-none!">
-        {open && <Fields folder={folder} space={space} busy={busy} setBusy={setBusy} onClose={onClose} onDelete={onDelete} />}
+        {open && <Fields folder={folder} space={space} start={start} busy={busy} setBusy={setBusy} onClose={onClose} onDelete={onDelete} />}
       </DialogContent>
     </Dialog>
   );
 }
 
-function Fields({ folder, space, busy, setBusy, onClose, onDelete }: { folder: EditedFolder | null; space: string; busy: boolean; setBusy: (busy: boolean) => void; onClose: () => void; onDelete?: () => void }) {
+function Fields({ folder, space, start, busy, setBusy, onClose, onDelete }: { folder: EditedFolder | null; space: string; start?: OpenStart; busy: boolean; setBusy: (busy: boolean) => void; onClose: () => void; onDelete?: () => void }) {
   const router = useRouter();
   const address = folder ? `/api/folders/${folder.id}` : `/api/page-logos?space=${space}`;
   // A new folder can be filled in straight away: only the logos used before are still on their way.
@@ -45,6 +46,13 @@ function Fields({ folder, space, busy, setBusy, onClose, onDelete }: { folder: E
   const [before, setBefore] = useState<{ look: Draft; choice: LookChoice } | null>(null);
   // Whether their colors are worth keeping while our theme is on.
   const [mixed, setMixed] = useState(false);
+  const begin = start && start !== "password" ? start : "link";
+  const [opening, setOpening] = useState<Opening>({ ...ANYONE, access: begin });
+  // Who could open it when this was opened, and the version of that.
+  const [opened, setOpened] = useState({ rules: ANYONE, version: 0 });
+  const [openProblem, setOpenProblem] = useState<OpenProblem | null>(null);
+  /** How many videos would be locked with it. Asked first. */
+  const [asks, setAsks] = useState<number | null>(null);
   const [problem, setProblem] = useState("");
   const clean = name.replace(/\s+/g, " ").trim();
   const change = (patch: Partial<Draft>) => {
@@ -57,9 +65,14 @@ function Fields({ folder, space, busy, setBusy, onClose, onDelete }: { folder: E
     let live = true;
     fetch(address, { cache: "no-store" })
       .then((res) => (res.ok ? (res.json() as Promise<Logos & Partial<Saved>>) : Promise.reject(new Error(String(res.status)))))
-      .then(({ choice, logo, ...logos }) => {
+      .then(({ choice, logo, watch, ...logos }) => {
         if (!live) return;
         setNow(logos);
+        if (watch) {
+          const rules = { ...ANYONE, access: watch.access, kept: watch.hasPassword, list: watch.list };
+          setOpened({ rules, version: watch.version });
+          setOpening(start ? { ...rules, access: begin } : rules);
+        }
         if (!choice) return;
         const look = draftOf(lookOn(OUR_LOOK, choice, logo ?? null), choice.colors ?? FOLDER_COLORS);
         setMixed(Boolean(choice.colors));
@@ -70,7 +83,7 @@ function Fields({ folder, space, busy, setBusy, onClose, onDelete }: { folder: E
     return () => {
       live = false;
     };
-  }, [address, changing]);
+  }, [address, changing, start, begin]);
 
   // Closes once the page behind has the new name and logo, so it never shows the old ones again.
   const [refreshing, refresh] = useTransition();
@@ -81,9 +94,11 @@ function Fields({ folder, space, busy, setBusy, onClose, onDelete }: { folder: E
     onClose();
   }, [saved, refreshing, setBusy, onClose]);
 
-  async function save(event: React.FormEvent) {
-    event.preventDefault();
+  /** `keep`: the answer to whether the videos in it stay open, once that was asked. */
+  async function save(keep?: boolean) {
     if (!now || !clean || busy) return;
+    const watch = rulesToSave(opening, opened.rules);
+    if (watch && "at" in watch) return setOpenProblem(watch);
     setBusy(true);
     setProblem("");
     try {
@@ -94,8 +109,9 @@ function Fields({ folder, space, busy, setBusy, onClose, onDelete }: { folder: E
         folder ? `/api/folders/${folder.id}` : "/api/folders",
         folder ? "PATCH" : "POST",
         // A folder without any choices saves nothing more than its name.
-        { ...(clean !== folder?.name && { name: clean }), ...((folder || !followsAll(look) || look.colors) && { look }) },
+        { ...(clean !== folder?.name && { name: clean }), ...((folder || !followsAll(look) || look.colors) && { look }), ...(watch && { watch: { ...watch, version: opened.version, keep } }) },
       );
+      setAsks(null);
       setSaved(true);
       refresh(() => {
         if (made) router.push(`/dashboard/folders/${made.id}`);
@@ -104,6 +120,8 @@ function Fields({ folder, space, busy, setBusy, onClose, onDelete }: { folder: E
     } catch (err) {
       setBusy(false);
       if (err instanceof PlanNeeded) return onClose(); // the upgrade popup opens by itself
+      if (err instanceof Asks) return setAsks(err.videos);
+      setAsks(null);
       setProblem((err as Error).message);
     }
   }
@@ -125,7 +143,7 @@ function Fields({ folder, space, busy, setBusy, onClose, onDelete }: { folder: E
               This didn&rsquo;t load. Close it and try again in a moment.
             </p>
           ) : (
-            <LoadingFields heights={[64, 130, 128]} />
+            <LoadingFields heights={[64, 170, 130, 128]} />
           )}
         </div>
       </>
@@ -133,7 +151,14 @@ function Fields({ folder, space, busy, setBusy, onClose, onDelete }: { folder: E
   }
 
   return (
-    <form onSubmit={save} className="flex min-h-0 grow flex-col" {...area}>
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+      className="flex min-h-0 grow flex-col"
+      {...area}
+    >
       {heading}
       <div className={body}>
         <div className="grid items-start gap-8 pt-0.5 sm:grid-cols-[minmax(0,1fr)_288px]">
@@ -158,6 +183,17 @@ function Fields({ folder, space, busy, setBusy, onClose, onDelete }: { folder: E
                 <LogoField logo={draft.logo} earlier={now.logos.slice(0, 3)} organizationLogo={now.organizationLogo} over={over} takeRef={dropped} box={{ width: 92, height: 32 }} onChange={(logo) => change({ logo })} />
               </div>
             </div>
+            <OpenField
+              id={folder?.id ?? null}
+              value={opening}
+              problem={openProblem}
+              onStop={onClose}
+              onChange={(patch) => {
+                setProblem("");
+                setOpenProblem(null);
+                setOpening((o) => ({ ...o, ...patch }));
+              }}
+            />
             <ThemeField
               name="Theme of its video pages"
               draft={draft}
@@ -194,14 +230,27 @@ function Fields({ folder, space, busy, setBusy, onClose, onDelete }: { folder: E
           {busy ? (folder ? "Saving…" : "Creating…") : folder ? "Save" : "Create folder"}
         </button>
       </div>
+      <Dialog open={asks !== null} onOpenChange={(next) => !next && !busy && setAsks(null)}>
+        <DialogContent over>
+          <LockAsk folder={{ name: clean, access: opening.access }} videos={asks ?? 1} busy={busy} onAnswer={(keep) => void save(keep)} />
+        </DialogContent>
+      </Dialog>
     </form>
   );
+}
+
+class Asks extends Error {
+  constructor(readonly videos: number) {
+    super("asks");
+  }
 }
 
 async function send(url: string, method: string, data: unknown): Promise<{ folder?: { id: string } }> {
   const res = await fetch(url, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(data) }).catch(() => null);
   if (res?.status === 402) throw new PlanNeeded();
-  const answer = (await res?.json().catch(() => ({}))) as { error?: string; folder?: { id: string } };
+  const answer = (await res?.json().catch(() => ({}))) as { error?: string; following?: number; folder?: { id: string } };
+  if (answer?.error === "asks") throw new Asks(answer.following ?? 1);
+  if (answer?.error === "update_needed") throw new Error("This needs an update first. Reload the page, then try again.");
   // The server names what's wrong with a word, or says it in a sentence.
   if (!res?.ok) throw new Error(answer?.error?.includes(" ") ? answer.error : WRONG);
   return answer;

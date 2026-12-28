@@ -2,7 +2,8 @@ import { videoFileNames } from "@/lib/video-files-names";
 import { listVideos } from "@/lib/cloudflare";
 import { MEDIA_URL } from "@/lib/config";
 import type { Workspace } from "@/lib/db";
-import { type TeamVideo, canSee } from "@/lib/team-access";
+import { type TeamVideo, canFind, canSee } from "@/lib/team-access";
+import type { WatchRules } from "@/lib/watch";
 import { type Viewer, mayWatch, mediaBase } from "@/lib/watch-access";
 
 // Search for the dashboard's command palette. The answer is grouped by kind so more kinds
@@ -74,10 +75,12 @@ async function searchInD1(ws: Workspace, query: string, limit: number, viewer: V
   if (!res.ok) throw new Error(`Search failed (${res.status})`);
   const data = (await res.json()) as {
     videos: ({ id: string; title: string | null; createdAt: number | null; durationSec: number | null; thumbnail?: string | null } & TeamVideo)[];
-    folders?: { id: string; name: string; videos: number }[];
+    folders?: ({ id: string; name: string; videos: number } & WatchRules)[];
   };
   return {
-    folders: (data.folders ?? []).map((f) => ({ ...f, href: `/dashboard/folders/${f.id}` })),
+    folders: (data.folders ?? [])
+      .filter((f) => canFind(f, viewer.id ?? "", ws.admin_id, viewer.email))
+      .map(({ id, name, videos }) => ({ id, name, videos, href: `/dashboard/folders/${id}` })),
     videos: data.videos
       .filter((v) => !v.id.startsWith("stcheck"))
       .filter((v) => !member || canSee(v, viewer.id ?? "", ws.admin_id, viewer.email))

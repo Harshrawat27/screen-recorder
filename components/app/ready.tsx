@@ -6,7 +6,7 @@ import { btn } from "@/components/app/ui";
 import { startCloudflareConnect } from "@/components/connect-cloudflare";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { openUpgrade } from "@/components/upgrade";
-import type { PaidFeature } from "@/lib/plan";
+import type { Lock, PaidFeature } from "@/lib/plan";
 import { CONTINUE, withoutContinue } from "@/lib/safe-next";
 import type { Standing } from "@/lib/standing";
 
@@ -34,7 +34,11 @@ type Options = {
 };
 type Ready = (feature: PaidFeature, run: () => void, options?: Options) => void;
 
-const Context = createContext<{ ready: Ready; forget: () => void }>({ ready: (_feature, run) => run(), forget: () => {} });
+const Context = createContext<{ ready: Ready; forget: () => void; /** Why their plan doesn't have it, for a badge. */ lockOf: (feature: PaidFeature) => Lock | null }>({
+  ready: (_feature, run) => run(),
+  forget: () => {},
+  lockOf: () => null,
+});
 export const useReady = () => useContext(Context);
 
 type Ask =
@@ -86,7 +90,7 @@ export function ReadyProvider({ standing: first, children }: { standing: Standin
         decide();
       });
   }, []);
-  const value = useMemo(() => ({ ready, forget: () => void (old.current = true) }), [ready]);
+  const value = useMemo(() => ({ ready, forget: () => void (old.current = true), lockOf: (feature: PaidFeature) => first.needs[feature].lock }), [ready, first]);
 
   return (
     <Context.Provider value={value}>

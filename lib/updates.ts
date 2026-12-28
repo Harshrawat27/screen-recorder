@@ -14,6 +14,7 @@ export const WORKER_RELEASES: Record<number, string> = {
   9: "Import from Loom: paste your public Loom links and bring the videos into your library.",
   10: "Who can watch: put a password on a video, or keep it to your team or the people you add.",
   11: "Captions, a title, a summary and chapters for every video, written while you record.",
+  12: "Folders you can share: one link for all the videos in a folder, and who can open it.",
 };
 
 /**
@@ -21,7 +22,7 @@ export const WORKER_RELEASES: Record<number, string> = {
  * for it). "free": something every account gets (fixes, recording). "required": the site needs it,
  * so everyone is asked. For now free accounts never see the box; this is here so that can be built.
  */
-export const RELEASE_FOR: Record<number, "paid" | "free" | "required"> = { 2: "paid", 3: "paid", 4: "paid", 5: "paid", 6: "paid", 7: "paid", 8: "paid", 9: "paid", 10: "paid", 11: "paid" };
+export const RELEASE_FOR: Record<number, "paid" | "free" | "required"> = { 2: "paid", 3: "paid", 4: "paid", 5: "paid", 6: "paid", 7: "paid", 8: "paid", 9: "paid", 10: "paid", 11: "paid", 12: "paid" };
 
 /** Whether this account's purchase includes a given Worker version. */
 export function includesVersion(access: Access, version = WORKER_VERSION) {

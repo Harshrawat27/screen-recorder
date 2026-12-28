@@ -1,11 +1,21 @@
+import { type VideoSummary, listVideos } from "@/lib/cloudflare";
 import type { Workspace } from "@/lib/db";
+import { FOLDER_LOCK_VERSION, type WatchChoice, type WatchRules } from "@/lib/watch";
 
 // Folders live in the user's D1 (Worker version 4+). These helpers call their Worker.
 
 export const FOLDER_ID = /^[a-z0-9]{8,64}$/;
 export const FOLDER_NAME_MAX = 80;
 
-export type Folder = { id: string; name: string; createdAt: number; updatedAt: number; videos: number };
+/**
+ * From version 12 also who can open it (lib/watch.ts), and how many of its videos follow that. The list
+ * of people is only for the admin: `publicFolder` leaves it out.
+ */
+export type Folder = { id: string; name: string; createdAt: number; updatedAt: number; videos: number; following?: number } & WatchRules;
+export const publicFolder = ({ id, name, createdAt, updatedAt, videos }: Folder) => ({ id, name, createdAt, updatedAt, videos });
+
+/** Who can open a folder, to save. `password`: a hash, null for none, undefined to keep it. */
+export type FolderRules = { access: WatchChoice; list: string[]; password: string | null | undefined };
 
 /** A typed name, tidied, or what's wrong with it. */
 export function cleanFolderName(raw: unknown): { name: string } | { error: "empty" | "too_long" } {
@@ -44,12 +54,30 @@ export async function getFolder(ws: Workspace, id: string): Promise<Folder | nul
   return data.folders.find((f) => f.id === id) ?? null;
 }
 
-export async function createFolder(ws: Workspace, name: string) {
-  return call<{ folder: Folder }>(ws, "", "POST", { name });
+/** A folder and the finished videos in it, newest first. Null if it's gone; fails when that can't be known. */
+export async function folderWithVideos(ws: Workspace, id: string): Promise<{ folder: Folder; videos: VideoSummary[] } | null> {
+  if (!foldersEnabled(ws)) return null;
+  if (ws.worker_version >= FOLDER_LOCK_VERSION) {
+    const { status, data } = await call<{ folder: Folder; videos: VideoSummary[] }>(ws, `/${id}`);
+    if (status === 404 || status === 400) return null;
+    if (status !== 200 || !data) throw new Error(`Could not read a folder (${status})`);
+    return data;
+  }
+  const [folder, library] = await Promise.all([getFolder(ws, id), listVideos(ws.worker_url, ws.upload_key)]);
+  if (!library.reachable) throw new Error("Could not read a folder's videos");
+  return folder && { folder, videos: library.videos.filter((v) => v.folderId === id && v.ready) };
 }
 
-export async function renameFolder(ws: Workspace, id: string, name: string) {
-  return call<{ name: string }>(ws, `/${id}`, "PATCH", { name });
+export async function createFolder(ws: Workspace, name: string, rules?: FolderRules | null) {
+  return call<{ folder: Folder }>(ws, "", "POST", { name, ...rules });
+}
+
+/**
+ * Changes its name, who can open it, or both. `version`: the one that was looked at; 409 if someone
+ * changed it since. `keep`: videos that were open and follow it stay open.
+ */
+export async function changeFolder(ws: Workspace, id: string, change: { name?: string } & Partial<FolderRules> & { version?: number; keep?: boolean }) {
+  return call<{ name: string; folder?: Folder }>(ws, `/${id}`, "PATCH", change);
 }
 
 export async function deleteFolder(ws: Workspace, id: string) {

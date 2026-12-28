@@ -141,6 +141,7 @@ export function VideoSocial({
   look = OUR_LOOK,
   lookLocked = false,
   recorder = null,
+  folder = null,
 }: {
   space: string;
   id: string;
@@ -173,6 +174,8 @@ export function VideoSocial({
   owner?: boolean;
   /** Who can watch it, for whoever may change that. */
   watch?: WatchRules;
+  /** The shared folder it was opened from: which one of how many, and the ones beside it. */
+  folder?: { name: string; href: string; /** This page. */ here: string; at: number; of: number; previous: string | null; next: string | null } | null;
   /** Opened on the sender's own domain: signing in happens on showthrough.com, at this address. */
   signInUrl?: string | null;
   /** Email sign-in is set up on the server (lib/email.ts). */
@@ -713,6 +716,29 @@ export function VideoSocial({
       )}
     </>
   );
+  const place = folder && (
+    <>
+      <Link href={folder.href} title={folder.name} className="inline-flex min-w-0 items-center gap-1.5 hover:text-text max-sm:py-1.5">
+        <Icon name="arrow-left" size={14} />
+        <span className="truncate">{folder.name}</span>
+      </Link>
+      {folder.of > 1 && (
+        <span className="tabular shrink-0">
+          {folder.at} of {folder.of}
+        </span>
+      )}
+    </>
+  );
+  const step = (href: string | null, icon: "chevron-left" | "chevron-right", label: string) =>
+    href ? (
+      <Link href={href} prefetch={false} aria-label={label} title={label} className={iconBtn()}>
+        <Icon name={icon} size={18} />
+      </Link>
+    ) : (
+      <span aria-hidden className={iconBtn("md", "pointer-events-none opacity-35")}>
+        <Icon name={icon} size={18} />
+      </span>
+    );
   // The logo, for viewers. Whoever may change the page has the way back there, and their own logo next to it.
   const logo = look.logo ? <PageLogo logo={look.logo} colors={look.colors} className="max-sm:max-w-[140px]" /> : !owner && <Logo />;
   // Only the video, no panel: the bar is as wide as the video and has no line under it.
@@ -735,9 +761,13 @@ export function VideoSocial({
         // On a phone it goes under the bar.
         <div className="min-w-0 max-sm:order-last max-sm:basis-full max-sm:pt-3 sm:flex-1">
           {name}
-          <p className="flex min-h-[18px] flex-wrap items-center gap-x-3 text-small text-muted">{about}</p>
+          <p className="flex min-h-[18px] flex-wrap items-center gap-x-3 text-small text-muted">
+            {place}
+            {about}
+          </p>
         </div>
       )}
+      {alone && place && <p className="flex min-w-0 items-center gap-x-3 pl-1 text-small text-muted">{place}</p>}
       <span className={`flex-1 ${alone ? "" : "sm:hidden"}`} />
       {!owner && later?.enabled && (
         <button type="button" onClick={toggleLater} aria-pressed={later.saved} aria-label={laterLabel} title={laterLabel} className={iconBtn()}>
@@ -767,7 +797,13 @@ export function VideoSocial({
           later={later?.enabled ? { saved: later.saved, toggle: toggleLater } : null}
         />
       )}
-      {(owner || !alone) && (
+      {folder && folder.of > 1 && (
+        <span className="flex">
+          {step(folder.previous, "chevron-left", "Previous video")}
+          {step(folder.next, "chevron-right", "Next video")}
+        </span>
+      )}
+      {(owner || (!alone && !folder)) && (
         <button type="button" onClick={copyLink} aria-label={copied ? "Link copied" : "Copy link"} className={btn(owner ? "primary" : "secondary", "md", "max-[359px]:w-9 max-[359px]:px-0!")}>
           <Icon name={copied ? "check" : "link"} />
           <span className="max-[359px]:hidden">{copied ? "Link copied" : "Copy link"}</span>
@@ -1177,11 +1213,11 @@ export function VideoSocial({
               </a>
             ) : (
               <>
-                <GoogleSignInButton callbackURL={`/v/${space}/${id}`} />
+                <GoogleSignInButton callbackURL={folder?.here ?? `/v/${space}/${id}`} />
                 {emailSignIn && (
                   <>
                     <OrDivider />
-                    <EmailSignIn callbackURL={`/v/${space}/${id}`} />
+                    <EmailSignIn callbackURL={folder?.here ?? `/v/${space}/${id}`} />
                   </>
                 )}
               </>

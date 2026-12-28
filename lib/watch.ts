@@ -8,11 +8,15 @@
 // The admin and whoever recorded the video can always watch it. Kept in the owner's own Cloudflare
 // (version 10 of their Worker), which refuses a locked video's files without a pass from us
 // (lib/watch-access.ts).
+//
+// A folder has the same choices (version 12). A video that nobody chose anything for follows its
+// folder; one with a choice of its own keeps that.
 
 export type WatchChoice = "link" | "team" | "people";
 
-/** Choosing who can watch needs version 10 of the video backend. */
+/** Choosing who can watch needs version 10 of the video backend, and who can open a folder version 12. */
 export const WATCH_VERSION = 10;
+export const FOLDER_LOCK_VERSION = 12;
 export const LIST_MAX = 200;
 export const PASSWORD_MIN = 6;
 export const PASSWORD_MAX = 200;
@@ -24,6 +28,10 @@ export type WatchRules = {
   accessList?: string[];
   hasPassword?: boolean;
   accessVersion?: number;
+  /** What was chosen for the video itself (version 12). Null: it follows its folder, if it's in one. */
+  ownAccess?: WatchChoice | null;
+  /** The folder whose lock it follows. Whoever typed that folder's password can watch it. */
+  lockedBy?: { id: string; version: number } | null;
 };
 
 export const isLocked = (video: WatchRules) => video.access === "team" || video.access === "people" || Boolean(video.hasPassword);
@@ -70,6 +78,17 @@ export function cleanEntry(input: string): { entry: string } | { error: string }
   if (local) return { entry: text };
   if (isPublicDomain(domain)) return { error: `Anyone can get an @${domain} address. Add people by their full email.` };
   return { entry: `@${domain}` };
+}
+
+/** The list with what someone typed added to it: one or several, with spaces or commas between them. */
+export function addEntries(list: string[], typed: string): { list: string[] } | { error: string } {
+  const next = [...list];
+  for (const part of typed.split(/[\s,;]+/).filter(Boolean)) {
+    const cleaned = cleanEntry(part);
+    if ("error" in cleaned) return cleaned;
+    if (!next.includes(cleaned.entry)) next.push(cleaned.entry);
+  }
+  return next.length > LIST_MAX ? { error: `Add up to ${LIST_MAX} people or companies.` } : { list: next };
 }
 
 /** Whether an email is on the list: itself, or everyone at its company (that exact domain). */

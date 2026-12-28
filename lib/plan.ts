@@ -49,6 +49,8 @@ export const PAID_FEATURES = {
   // A password, only the team, or only people on a list (lib/watch.ts). When the plan ends, locked
   // videos stay locked, and can only be opened up.
   whoCanWatch: { label: "Choosing who can watch", since: 10 },
+  // The same for a folder and the videos in it. One anyone with the link can open is part of `folders`.
+  folderLock: { label: "Choosing who can open a folder", since: 12 },
 } as const;
 
 export type PaidFeature = keyof typeof PAID_FEATURES;
@@ -74,7 +76,7 @@ export function lockOf(access: Access, feature: PaidFeature): Lock | null {
   if (!access.paid) return "plan";
   // Individual plan: no team members, no own domain, no choosing who can watch. Every other
   // purchase has all three: Team, the upgrade, every plan sold before Individual existed, and all AppSumo codes.
-  if ((feature === "team" || feature === "customDomain" || feature === "whoCanWatch") && access.teams === false) return "upgrade";
+  if ((feature === "team" || feature === "customDomain" || feature === "whoCanWatch" || feature === "folderLock") && access.teams === false) return "upgrade";
   if (feature === "organizations" && !access.organizations) return "business";
   const since = PAID_FEATURES[feature].since;
   if (access.free || !access.purchase || since === 0) return null;

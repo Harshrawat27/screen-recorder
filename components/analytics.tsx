@@ -15,7 +15,7 @@ import { ADS_ID, ADS_LABELS, type AdsConversion } from "@/lib/ads";
 //   Everyone else: it loads straight away; "Cookie settings" in the footer turns it off.
 // The same choice covers the Google Ads tag (lib/ads.ts), which only measures which ads lead to
 // signups and purchases: no remarketing, no ad personalisation.
-// It never loads on shared video pages (/v/...). PostHog's code is fetched only when it's
+// It never loads on shared video and folder pages (/v/..., /f/...). PostHog's code is fetched only when it's
 // about to run, so it doesn't slow the first paint. Typing is hidden in session replays.
 
 const CHOICE = "st_analytics"; // "yes" | "no", saved in this browser

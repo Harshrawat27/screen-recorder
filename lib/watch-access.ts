@@ -26,7 +26,7 @@ const sign = (ws: Workspace, text: string) => createHmac("sha256", ws.upload_key
 // ---- The video's rules -------------------------------------------------------------------------
 
 export type Watch = Required<WatchRules> & { recordedBy: string | null };
-const OPEN: Watch = { access: null, accessList: [], hasPassword: false, accessVersion: 0, recordedBy: null };
+const OPEN: Watch = { access: null, accessList: [], hasPassword: false, accessVersion: 0, ownAccess: null, lockedBy: null, recordedBy: null };
 
 /**
  * A video's rules, kept ten seconds: with the Worker's own ten and media.showthrough.com's thirty, a
@@ -46,8 +46,16 @@ const rules = memo(10_000, async (key: string): Promise<Watch> => {
     throw new Error("The Worker didn't answer");
   }
   if (res.ok) {
-    const data = (await res.json()) as { access: Watch["access"]; list: string[]; hasPassword: boolean; version: number; recordedBy: string | null };
-    return { access: data.access, accessList: data.list, hasPassword: data.hasPassword, accessVersion: data.version, recordedBy: data.recordedBy };
+    const data = (await res.json()) as Pick<Watch, "access" | "hasPassword" | "recordedBy"> & Partial<Pick<Watch, "ownAccess" | "lockedBy">> & { list: string[]; version: number };
+    return {
+      access: data.access,
+      accessList: data.list,
+      hasPassword: data.hasPassword,
+      accessVersion: data.version,
+      ownAccess: data.ownAccess === undefined ? data.access : data.ownAccess, // before version 12
+      lockedBy: data.lockedBy ?? null,
+      recordedBy: data.recordedBy,
+    };
   }
   // Still an older Worker, whatever our database says: it has no locks.
   if (res.status === 404) return OPEN;
@@ -62,6 +70,11 @@ export const watchRules = (space: string, id: string) => rules(`${space}/${id}`)
 export const forgetWatchRules = (space: string, id: string) => {
   rules.clear(`${space}/${id}`);
   recheck.clear(`${space}/${id}`);
+};
+/** The same after a change to a folder, for every video in it. */
+export const forgetAllWatchRules = () => {
+  rules.clear();
+  recheck.clear();
 };
 
 /**
@@ -105,7 +118,7 @@ export type Viewer = {
   id: string | null;
   /** Only if it's confirmed. */
   email: string | null;
-  /** Whether they typed this video's password in the last day. */
+  /** Whether they typed this video's (or folder's) password in the last day. */
   opened: (ws: Workspace, id: string, version: number) => boolean;
 };
 
@@ -131,15 +144,17 @@ function same(a: string, b: string) {
 }
 
 /**
- * Whether someone may watch a video right now. `member`: they're in the video's organization (the
- * dashboard knows; elsewhere watchAccess looks it up).
+ * Whether someone may watch a video right now, or open a folder. `member`: they're in its organization
+ * (the dashboard knows; elsewhere watchAccess looks it up).
  */
 export function mayWatch(ws: Workspace, video: WatchRules & { id: string; recordedBy?: string | null }, viewer: Viewer, member: boolean) {
   if (!isLocked(video)) return true;
   if (viewer.id && canManage(video, viewer.id, ws.admin_id)) return true;
   if (video.access === "team") return Boolean(viewer.id) && member;
   if (video.access === "people") return onList(viewer.email, video.accessList);
-  return viewer.opened(ws, video.id, video.accessVersion ?? 0);
+  // One password for a folder and every video that follows it.
+  const by = video.lockedBy ?? { id: video.id, version: video.accessVersion ?? 0 };
+  return viewer.opened(ws, by.id, by.version);
 }
 
 export type WatchAccess =
@@ -241,10 +256,10 @@ async function visitor(ws: Workspace) {
 
 export type PasswordResult = "ok" | "wrong" | "too_many" | "unavailable";
 
-/** Checks a typed password. If it's right, this browser can watch for a day. */
-export async function openWithPassword(ws: Workspace, id: string, password: string): Promise<PasswordResult> {
+/** Checks a password typed for a video or a folder. If it's right, this browser can open it for a day. */
+export async function openWithPassword(ws: Workspace, id: string, password: string, kind: "video" | "folder" = "video"): Promise<PasswordResult> {
   const call = (action: string, body: object) =>
-    fetch(`${ws.worker_url}/api/access/${id}/${action}`, {
+    fetch(`${ws.worker_url}/api/${kind === "folder" ? "folders" : "access"}/${id}/${action}`, {
       method: "POST",
       headers: { authorization: `Bearer ${ws.upload_key}`, "content-type": "application/json" },
       body: JSON.stringify(body),
@@ -260,12 +275,14 @@ export async function openWithPassword(ws: Workspace, id: string, password: stri
   }
   if (res.status === 429) return "too_many";
   if (!res.ok) return "unavailable";
-  const { hash, version } = (await res.json()) as { hash: string; version: number };
+  // `folder`: the video is locked by its folder, so this opens the others in it too.
+  const { hash, version, folder } = (await res.json()) as { hash: string; version: number; folder?: string | null };
   if (!(await rightPassword(password.slice(0, 1000), hash))) return "wrong";
   await call("right", { visitor: who }).catch(() => null);
   const expires = Date.now() + PASSWORD_HOURS * HOUR;
   const live = process.env.NODE_ENV === "production";
-  (await cookies()).set(passwordCookie(id), `${version}.${expires}.${sign(ws, `password.${id}.${version}.${expires}`)}`, {
+  const opens = folder ?? id;
+  (await cookies()).set(passwordCookie(opens), `${version}.${expires}.${sign(ws, `password.${opens}.${version}.${expires}`)}`, {
     httpOnly: true,
     path: "/",
     maxAge: PASSWORD_HOURS * 3600,
