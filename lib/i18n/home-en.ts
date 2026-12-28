@@ -138,13 +138,13 @@ export const en: HomeCopy = {
     teamIncluded: [
       "Invite your whole team, no per-seat pricing",
       "One shared library everyone records into",
-      "Share links on your own domain",
+      "1 custom domain for your videos",
       "Choose who can watch: with a password, only your team, or only people you add",
     ],
     businessIncluded: [
       "Unlimited organizations",
       "Each with its own logo and colors on its video pages",
-      "Each with its own custom domain for its video pages",
+      "1 custom domain for each organization",
       "Separate people and library for each",
     ],
     macs: "{n} Mac licenses for the Mac app",
