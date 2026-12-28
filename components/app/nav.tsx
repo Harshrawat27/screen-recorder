@@ -6,6 +6,8 @@ import { createContext, useContext, useState } from "react";
 import { useActions } from "@/components/app/actions";
 import { Icon, type IconName } from "@/components/app/icon";
 import { Face, iconBtn } from "@/components/app/ui";
+import { FolderMark } from "@/components/page-logo";
+import type { FolderItem } from "@/lib/dashboard-data";
 import { SETTINGS_HOME, isSettings } from "@/lib/settings-pages";
 
 // Moving around the dashboard: the list in the sidebar, the folders under it, and the bar at the
@@ -58,11 +60,11 @@ const isOn = (place: string, href: string) => (href === "/dashboard" ? place ===
 const row = (on: boolean) =>
   `flex h-8 min-w-0 items-center gap-2.5 rounded-control px-2 font-medium transition-colors duration-75 ${on ? "bg-sunken text-text" : "text-muted hover:bg-sunken/60"}`;
 
-function NavLink({ place, item, count }: { place: string; item: Place; count?: number }) {
+function NavLink({ place, item, count, mark }: { place: string; item: Place; count?: number; /** In place of its icon. */ mark?: React.ReactNode }) {
   const on = isOn(place, item.href);
   return (
     <PlaceLink href={item.href} aria-current={on ? "page" : undefined} className={row(on)}>
-      <Icon name={item.icon} />
+      {mark ?? <Icon name={item.icon} />}
       <span className="truncate">{item.label}</span>
       {count ? <span className="tabular ml-auto text-small font-normal text-faint">{count}</span> : null}
     </PlaceLink>
@@ -130,13 +132,13 @@ function Faces({ people, canInvite, on }: { people: Person[]; canInvite: boolean
   );
 }
 
-export function FolderLinks({ folders }: { folders: { id: string; name: string; videos: number }[] }) {
+export function FolderLinks({ folders }: { folders: FolderItem[] }) {
   const place = usePlace();
   return (
     <ul className="flex flex-col gap-0.5">
       {folders.map((f) => (
         <li key={f.id}>
-          <NavLink place={place} item={{ href: `/dashboard/folders/${f.id}`, label: f.name, icon: "folder" }} count={f.videos} />
+          <NavLink place={place} item={{ href: `/dashboard/folders/${f.id}`, label: f.name, icon: "folder" }} count={f.videos} mark={<FolderMark name={f.name} logo={f.logo} />} />
         </li>
       ))}
     </ul>

@@ -1,15 +1,23 @@
 import { createHash, randomBytes } from "node:crypto";
-import { type Workspace, pool } from "@/lib/db";
+import { type Workspace, getWorkspaceBySpace, pool } from "@/lib/db";
+import { listVideos } from "@/lib/cloudflare";
+import { foldersEnabled, getFolder } from "@/lib/folders";
 import { memo } from "@/lib/memo";
-import { type LookChoice, NO_CHOICE, OUR_LOOK, PARTS, type PageLogo, type PageLook, SHOW_ALL, type Show, TONES, isColor } from "@/lib/page-theme";
+import { type LookChoice, NO_CHOICE, OUR_LOOK, PARTS, type PageLogo, type PageLook, type Show, TONES, isColor, lookOn } from "@/lib/page-theme";
 import { ownerFeatures } from "@/lib/plan";
+import { TEAM_VERSION } from "@/lib/team";
+import { getVideo } from "@/lib/video-files";
 import type { VideoAi } from "@/lib/video-ai";
 
 // "Customize page": a video page's own logo, colors and parts. Kept in our database, like an
 // organization's logo and its share settings, so it works on every version of a customer's Worker.
 //
 //   page_logo   the pictures. Each one once per organization, so it can be picked again
-//   page_look   what was chosen for one video. An empty column: nothing chosen, it follows the default
+//   page_look   what was chosen for one video or one folder. An empty column: nothing chosen, so it
+//               follows. A video follows its folder, a folder (or a video in none) follows our look
+//
+// Which folder a video is in is in the customer's own Cloudflare. It's asked only for organizations
+// that chose something for a folder.
 //
 // In every paid plan. When a plan ends the pages go back to our look and the choices stay here.
 //
@@ -109,8 +117,9 @@ export async function savePageLogo(orgId: string, image: Buffer, type: string, f
 
 // ---- What was chosen ---------------------------------------------------------------------------------
 
-type LookRow = { logo: string | null; theme: string | null; background: string | null; button: string | null; show: Record<string, unknown> | null };
-type Stored = { choice: LookChoice; logo: PageLogo | null };
+export type LookKind = "video" | "folder";
+type LookRow = { item_id: string; logo: string | null; theme: string | null; background: string | null; button: string | null; show: unknown; logo_id: string | null; width: number; height: number; tones: number[] | null };
+export type Stored = { choice: LookChoice; logo: PageLogo | null };
 const EMPTY: Stored = { choice: NO_CHOICE, logo: null };
 
 const cleanShow = (raw: unknown): Partial<Show> => {
@@ -118,35 +127,67 @@ const cleanShow = (raw: unknown): Partial<Show> => {
   return Object.fromEntries(PARTS.flatMap(({ key }) => (typeof show[key] === "boolean" ? [[key, show[key]]] : [])));
 };
 
-/** Read by every visit and every refresh of an open page, so it's kept for a moment, like who can watch. */
-const stored = memo(10_000, async (key: string): Promise<Stored> => {
-  const [orgId, videoId] = key.split("/");
+/** One item's choices, or those of every folder of an organization. */
+async function read(orgId: string, kind: LookKind, itemId: string | null = null): Promise<Map<string, Stored>> {
   await ensureLooks();
-  const { rows } = await pool.query<LookRow & { logo_id: string | null; width: number; height: number; tones: number[] | null }>(
-    `select p.logo, p.theme, p.background, p.button, p.show, l.id as logo_id, l.width, l.height, l.tones
+  const { rows } = await pool.query<LookRow>(
+    `select p.item_id, p.logo, p.theme, p.background, p.button, p.show, l.id as logo_id, l.width, l.height, l.tones
      from page_look p left join page_logo l on l.id = p.logo and l.org_id = p.org_id
-     where p.org_id = $1 and p.kind = 'video' and p.item_id = $2`,
-    [orgId, videoId],
+     where p.org_id = $1 and p.kind = $2 and ($3::text is null or p.item_id = $3)`,
+    [orgId, kind, itemId],
   );
-  const row = rows[0];
-  if (!row) return EMPTY;
-  return {
-    choice: {
-      logo: row.logo === "none" ? "none" : row.logo_id,
-      theme: row.theme === "own" || row.theme === "ours" ? row.theme : null,
-      colors: isColor(row.background) && isColor(row.button) ? { background: row.background, button: row.button } : null,
-      show: cleanShow(row.show),
-    },
-    logo: row.logo_id ? toLogo({ id: row.logo_id, width: row.width, height: row.height, tones: row.tones }) : null,
-  };
-});
-const keyOf = (ws: Workspace, videoId: string) => `${ws.owner_id}/${videoId}`;
-
-/** What was chosen for a video, as it is now, for the popup. */
-export async function lookChoice(ws: Workspace, videoId: string): Promise<Stored> {
-  stored.clear(keyOf(ws, videoId));
-  return stored(keyOf(ws, videoId));
+  return new Map(
+    rows.map((row) => [
+      row.item_id,
+      {
+        choice: {
+          logo: row.logo === "none" ? "none" : row.logo_id,
+          theme: row.theme === "own" || row.theme === "ours" ? row.theme : null,
+          colors: isColor(row.background) && isColor(row.button) ? { background: row.background, button: row.button } : null,
+          show: cleanShow(row.show),
+        },
+        logo: row.logo_id ? toLogo({ id: row.logo_id, width: row.width, height: row.height, tones: row.tones }) : null,
+      },
+    ]),
+  );
 }
+
+/** What was chosen, as it is now, for the popups. */
+export const lookChoice = async (ws: Workspace, kind: LookKind, id: string): Promise<Stored> => (await read(ws.owner_id, kind, id)).get(id) ?? EMPTY;
+
+// Read by every visit and every refresh of an open page, so it's kept for a moment, like who can watch.
+const KEEP = 10_000;
+const videoLook = memo(KEEP, async (key: string): Promise<Stored> => {
+  const [orgId, id] = key.split("/");
+  return (await read(orgId, "video", id)).get(id) ?? EMPTY;
+});
+const folderLooks = memo(KEEP, (orgId: string) => read(orgId, "folder"));
+const folderOf = memo(KEEP, async (key: string): Promise<string | null> => {
+  const [space, id] = key.split("/");
+  const ws = await getWorkspaceBySpace(space);
+  return ws && videoFolder(ws, id);
+});
+
+/** The folder a video is in, asked from the customer's Worker. Before version 7 it only knows them all together. */
+export async function videoFolder(ws: Workspace, id: string): Promise<string | null> {
+  if (!foldersEnabled(ws)) return null;
+  if (ws.worker_version >= TEAM_VERSION) return (await getVideo(ws, id))?.folderId ?? null;
+  const { videos, reachable } = await listVideos(ws.worker_url, ws.upload_key);
+  if (!reachable) throw new Error("The Worker didn't answer");
+  return videos.find((v) => v.id === id)?.folderId ?? null;
+}
+
+const keyOf = (ws: Workspace, id: string) => `${ws.owner_id}/${id}`;
+const placeOf = (ws: Workspace, id: string) => `${ws.space}/${id}`;
+/** After a change: this server uses it straight away. */
+function forgetKept(ws: Workspace, videoId?: string) {
+  folderLooks.clear(ws.owner_id);
+  if (!videoId) return;
+  videoLook.clear(keyOf(ws, videoId));
+  folderOf.clear(placeOf(ws, videoId));
+}
+/** A video was moved to another folder. */
+export const forgetFolderOf = (ws: Workspace, videoId: string) => folderOf.clear(placeOf(ws, videoId));
 
 /**
  * How a video's page looks to the people who open it. `fresh`: don't answer from memory, for someone
@@ -155,12 +196,41 @@ export async function lookChoice(ws: Workspace, videoId: string): Promise<Stored
 export async function pageLook(ws: Workspace, videoId: string, fresh = false): Promise<PageLook> {
   try {
     if (!(await ownerFeatures(ws.owner_id)).pageLook) return OUR_LOOK;
-    const { choice, logo } = await (fresh ? lookChoice(ws, videoId) : stored(keyOf(ws, videoId)));
-    return { logo, colors: choice.theme === "own" ? choice.colors : null, show: { ...SHOW_ALL, ...choice.show } };
+    if (fresh) forgetKept(ws, videoId);
+    const [own, folders] = await Promise.all([videoLook(keyOf(ws, videoId)), folderLooks(ws.owner_id)]);
+    // Without its folder it still has its own choices.
+    const inFolder = folders.size
+      ? await folderOf(placeOf(ws, videoId)).catch((err) => {
+          console.error("Could not read which folder a video is in", err);
+          return null;
+        })
+      : null;
+    const folder = inFolder ? folders.get(inFolder) : undefined;
+    return lookOn(folder ? lookOn(OUR_LOOK, folder.choice, folder.logo) : OUR_LOOK, own.choice, own.logo);
   } catch (err) {
     // The page matters more than its colors.
     console.error("Could not read a page's look", err);
     return OUR_LOOK;
+  }
+}
+
+/** What a video follows, for its popup: its folder's name and look, or null when it's in none. */
+export async function folderLookOf(ws: Workspace, videoId: string): Promise<{ id: string; name: string; look: PageLook; colors: LookChoice["colors"] } | null> {
+  const id = await videoFolder(ws, videoId);
+  if (!id) return null;
+  const [folder, { choice, logo }] = await Promise.all([getFolder(ws, id), lookChoice(ws, "folder", id)]);
+  if (!folder) throw new Error("Could not read the folder's name");
+  return { id, name: folder.name, look: lookOn(OUR_LOOK, choice, logo), colors: choice.colors };
+}
+
+/** The logos of an organization's folders, for the dashboard. Always as they are now. */
+export async function folderLogos(ws: Workspace): Promise<Map<string, PageLogo>> {
+  try {
+    if (!(await ownerFeatures(ws.owner_id)).pageLook) return new Map();
+    return new Map([...(await read(ws.owner_id, "folder"))].flatMap(([id, { logo }]) => (logo ? [[id, logo] as const] : [])));
+  } catch (err) {
+    console.error("Could not read the logos of folders", err);
+    return new Map();
   }
 }
 
@@ -188,23 +258,23 @@ export async function cleanChoice(orgId: string, raw: unknown): Promise<LookChoi
   return { logo: logo as string | null, theme, colors, show: cleanShow(input.show) };
 }
 
-export async function saveLook(ws: Workspace, videoId: string, { logo, theme, colors, show }: LookChoice) {
+export async function saveLook(ws: Workspace, kind: LookKind, id: string, { logo, theme, colors, show }: LookChoice) {
+  if (!logo && !theme && !colors && !Object.keys(show).length) return forgetLook(ws, kind, id);
   await ensureLooks();
-  if (!logo && !theme && !colors && !Object.keys(show).length) return forgetLook(ws, videoId);
   await pool.query(
-    `insert into page_look (org_id, kind, item_id, logo, theme, background, button, show) values ($1, 'video', $2, $3, $4, $5, $6, $7)
+    `insert into page_look (org_id, kind, item_id, logo, theme, background, button, show) values ($1, $2, $3, $4, $5, $6, $7, $8)
      on conflict (org_id, kind, item_id) do update set logo = excluded.logo, theme = excluded.theme, background = excluded.background,
        button = excluded.button, show = excluded.show, updated_at = now()`,
-    [ws.owner_id, videoId, logo, theme, colors?.background ?? null, colors?.button ?? null, JSON.stringify(show)],
+    [ws.owner_id, kind, id, logo, theme, colors?.background ?? null, colors?.button ?? null, JSON.stringify(show)],
   );
-  stored.clear(keyOf(ws, videoId));
+  forgetKept(ws, kind === "video" ? id : undefined);
 }
 
-/** Everything back to the default, or the video is gone. */
-export async function forgetLook(ws: Workspace, videoId: string) {
+/** Everything back to the default, or the video or folder is gone. */
+export async function forgetLook(ws: Workspace, kind: LookKind, id: string) {
   await ensureLooks();
-  await pool.query("delete from page_look where org_id = $1 and kind = 'video' and item_id = $2", [ws.owner_id, videoId]);
-  stored.clear(keyOf(ws, videoId));
+  await pool.query("delete from page_look where org_id = $1 and kind = $2 and item_id = $3", [ws.owner_id, kind, id]);
+  forgetKept(ws, kind === "video" ? id : undefined);
 }
 
 /** What was written about a video, without the parts that are off. Its captions are on the video itself, and stay. */

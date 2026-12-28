@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { canManage } from "@/lib/team-access";
 import { teamFor } from "@/lib/team";
 import { FOLDER_ID, foldersEnabled } from "@/lib/folders";
-import { forgetLook } from "@/lib/page-look";
+import { forgetFolderOf, forgetLook } from "@/lib/page-look";
 import { clearSearchCache } from "@/lib/search";
 import { getSession } from "@/lib/session";
 import { TITLE_MAX, VIDEO_ID, deleteVideo, getVideo, moveVideo, renameVideo } from "@/lib/video-files";
@@ -50,6 +50,7 @@ export async function PATCH(request: Request, { params }: Params) {
     if (!foldersEnabled(found.ws)) return NextResponse.json({ error: "update_needed" }, { status: 409 });
     try {
       const status = await moveVideo(found.ws, found.id, folderId);
+      forgetFolderOf(found.ws, found.id);
       return status === 200 ? NextResponse.json({ folderId }) : NextResponse.json({ error: "not_found" }, { status: 404 });
     } catch (err) {
       console.error("Move failed", err);
@@ -75,7 +76,7 @@ export async function DELETE(_request: Request, { params }: Params) {
   if ("error" in found) return found.error;
   try {
     await deleteVideo(found.ws, found.id);
-    await forgetLook(found.ws, found.id).catch((err) => console.error("Could not forget a deleted video's look", err));
+    await forgetLook(found.ws, "video", found.id).catch((err) => console.error("Could not forget a deleted video's look", err));
     clearSearchCache(found.ws.id);
     return NextResponse.json({ ok: true });
   } catch (err) {

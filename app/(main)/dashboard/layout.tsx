@@ -16,7 +16,7 @@ import { VideoUploads } from '@/components/video-upload';
 import { NEW_ACCOUNT_MS } from '@/lib/ads';
 import { getAccess, isSumoIndividual, ownAccess } from '@/lib/billing';
 import { WORKER_VERSION } from '@/lib/cloudflare';
-import { foldersOf } from '@/lib/dashboard-data';
+import { folderListOf } from '@/lib/dashboard-data';
 import { foldersEnabled } from '@/lib/folders';
 import { markSeen } from '@/lib/last-seen';
 import { newOrganization } from '@/lib/new-organization';
@@ -57,13 +57,15 @@ export default async function DashboardLayout({ children, settings }: { children
   const me = { id: user.id, name: user.name, image: user.image ?? null };
   const hasTeam = features.team && teamsEnabled(team.workspace);
   // Names for the top bar. Not waited for: the frame shows at once and they follow.
-  const folders = foldersOf(team.workspace).then((all) => all.map(({ id, name, videos }) => ({ id, name, videos })));
+  const folders = folderListOf(team.workspace);
   const people = hasTeam ? teamPeople(team.ownerId).then((all) => all.map(({ id, name }) => ({ id, name }))) : Promise.resolve([]);
 
   return (
     <VideoUploads org={team.ownerId} locked={!features.upload} connected={Boolean(team.workspace)}>
       <AppActions
         org={team.ownerId}
+        space={team.workspace?.space ?? ''}
+        admin={!member}
         foldersLocked={!features.folders}
         foldersHint={foldersEnabled(team.workspace) ? undefined : member ? `${firstName(team.owner)} needs to install an update first` : 'Press Update in the sidebar to use folders'}
         teamLock={teamLock === 'upgrade' ? (isSumoIndividual(plan) ? 'upgrade-appsumo' : 'upgrade') : teamLock && 'team'}

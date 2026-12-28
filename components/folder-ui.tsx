@@ -3,11 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Icon } from "@/components/app/icon";
+import { FolderDialog } from "@/components/folder-dialog";
 import { Field, btn, iconBtn, input, radio } from "@/components/app/ui";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-// Folders: create, rename, delete, and add a video to one. Videos always stay in the library
+// Folders: create, change (components/folder-dialog.tsx), delete, and add a video to one. Videos always stay in the library
 // too; a folder is just another place to find them. Everything is stored in the
 // user's own Cloudflare (D1) through /api/folders and /api/videos.
 
@@ -27,27 +28,9 @@ async function request<T>(url: string, method: string, body?: unknown): Promise<
 export const createFolder = (name: string) => request<{ folder: FolderOption }>("/api/folders", "POST", { name }).then((d) => d.folder);
 export const moveVideo = (videoId: string, folderId: string | null) => request(`/api/videos/${videoId}`, "PATCH", { folderId });
 
-/** A one-field dialog for naming a folder (new or renamed). */
-export function NameDialog({
-  open,
-  onClose,
-  title,
-  description,
-  initial = "",
-  action,
-  busyLabel,
-  onSave,
-}: {
-  open: boolean;
-  onClose: () => void;
-  title: string;
-  description?: string;
-  initial?: string;
-  action: string;
-  busyLabel: string;
-  onSave: (name: string) => Promise<void>;
-}) {
-  const [name, setName] = useState(initial);
+/** A new folder with only a name, for a team member. The admin gets more to choose (FolderDialog). */
+export function NameDialog({ open, onClose, onSave }: { open: boolean; onClose: () => void; onSave: (name: string) => Promise<void> }) {
+  const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const clean = name.replace(/\s+/g, " ").trim();
@@ -55,7 +38,6 @@ export function NameDialog({
   async function save(event: React.FormEvent) {
     event.preventDefault();
     if (!clean || busy) return;
-    if (clean === initial) return onClose();
     setBusy(true);
     setError("");
     try {
@@ -74,7 +56,7 @@ export function NameDialog({
       onOpenChange={(next) => !next && !busy && onClose()}
       onOpenChangeComplete={(isOpen) => {
         if (!isOpen) {
-          setName(initial);
+          setName("");
           setError("");
         }
       }}
@@ -82,26 +64,17 @@ export function NameDialog({
       <DialogContent>
         <form onSubmit={save}>
           <DialogHeader>
-            <DialogTitle>{title}</DialogTitle>
-            {description && <DialogDescription>{description}</DialogDescription>}
+            <DialogTitle>New folder</DialogTitle>
           </DialogHeader>
           <div className="mt-5">
             <Field label="Name" error={error}>
-              <input
-                autoFocus
-                value={name}
-                maxLength={NAME_MAX}
-                onChange={(e) => setName(e.target.value)}
-                onFocus={(e) => e.currentTarget.select()}
-                placeholder="Client demos"
-                className={input()}
-              />
+              <input autoFocus value={name} maxLength={NAME_MAX} onChange={(e) => setName(e.target.value)} placeholder="Client demos" className={input()} />
             </Field>
           </div>
           <DialogFooter>
             <DialogClose className={btn("quiet")}>Cancel</DialogClose>
             <button type="submit" disabled={!clean || busy} className={btn("primary")}>
-              {busy ? busyLabel : action}
+              {busy ? "Creating…" : "Create folder"}
             </button>
           </DialogFooter>
         </form>
@@ -110,9 +83,9 @@ export function NameDialog({
   );
 }
 
-/** Rename and delete, in the top bar of a folder's own page. */
-export function FolderMenu({ id, name, videos }: { id: string; name: string; videos: number }) {
-  const [dialog, setDialog] = useState<"rename" | "delete" | null>(null);
+/** Settings and delete, in the top bar of a folder's own page. */
+export function FolderMenu({ id, name, videos, space }: { id: string; name: string; videos: number; space: string }) {
+  const [dialog, setDialog] = useState<"settings" | "delete" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const router = useRouter();
@@ -137,9 +110,9 @@ export function FolderMenu({ id, name, videos }: { id: string; name: string; vid
           <Icon name="ellipsis" size={18} />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" sideOffset={6} className="w-48">
-          <DropdownMenuItem onClick={() => setDialog("rename")}>
-            <Icon name="pencil" />
-            Rename
+          <DropdownMenuItem onClick={() => setDialog("settings")}>
+            <Icon name="settings" />
+            Folder settings
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onClick={() => setDialog("delete")}>
@@ -149,18 +122,7 @@ export function FolderMenu({ id, name, videos }: { id: string; name: string; vid
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <NameDialog
-        open={dialog === "rename"}
-        onClose={() => setDialog(null)}
-        title="Rename folder"
-        initial={name}
-        action="Save"
-        busyLabel="Saving…"
-        onSave={async (next) => {
-          await request(`/api/folders/${id}`, "PATCH", { name: next });
-          router.refresh();
-        }}
-      />
+      <FolderDialog folder={{ id, name }} space={space} open={dialog === "settings"} onClose={() => setDialog(null)} onDelete={() => setDialog("delete")} />
 
       <Dialog open={dialog === "delete"} onOpenChange={(next) => !next && !busy && setDialog(null)} onOpenChangeComplete={(isOpen) => !isOpen && setError("")}>
         <DialogContent>

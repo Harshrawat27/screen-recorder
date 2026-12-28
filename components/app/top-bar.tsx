@@ -6,10 +6,12 @@ import { Icon } from "@/components/app/icon";
 import { PLACES, PlaceLink, usePlace } from "@/components/app/nav";
 import { Light, btn } from "@/components/app/ui";
 import { FolderMenu } from "@/components/folder-ui";
+import { PageLogo } from "@/components/page-logo";
 import { Block } from "@/components/skeletons";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import type { FolderItem } from "@/lib/dashboard-data";
 
-export type Folders = Promise<{ id: string; name: string; videos: number }[]>;
+export type Folders = Promise<FolderItem[]>;
 export type People = Promise<{ id: string; name: string }[]>;
 
 /**
@@ -69,12 +71,14 @@ function Heading({ folders, people, admin }: { folders: Folders; people: People;
 
 function FolderName({ id, folders, admin }: { id: string; folders: Folders; admin: boolean }) {
   const folder = use(folders).find((f) => f.id === id);
+  const { space } = useActions();
   return (
     <>
+      {folder?.logo && <PageLogo logo={folder.logo} box={{ width: 96, height: 24 }} className="mx-0.5 shrink-0" />}
       {folder ? <h1 className={h1}>{folder.name}</h1> : <Block className="h-4 w-32" />}
       <span className="flex-1" />
-      {/* A team's folders are shared; renaming or deleting them is for the admin. */}
-      {folder && admin && <FolderMenu id={folder.id} name={folder.name} videos={folder.videos} />}
+      {/* A team's folders are shared; changing or deleting them is for the admin. */}
+      {folder && admin && <FolderMenu id={folder.id} name={folder.name} videos={folder.videos} space={space} />}
     </>
   );
 }

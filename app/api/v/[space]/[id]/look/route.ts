@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { logoUrl } from "@/lib/organizations";
-import { cleanChoice, forgetLook, lookChoice, pageLogos, saveLook } from "@/lib/page-look";
+import { cleanChoice, folderLookOf, forgetLook, lookChoice, pageLogos, saveLook } from "@/lib/page-look";
 import { ownerFeatures } from "@/lib/plan";
 import { planRequired } from "@/lib/plan-response";
 import { getSession } from "@/lib/session";
@@ -8,7 +8,7 @@ import { managesVideo } from "@/lib/video-files";
 import { watchAccess } from "@/lib/watch-access";
 
 // "Customize page" for one video: its logo, its colors and what's on it (lib/page-look.ts).
-//   GET     what's chosen, and the logos this organization has used
+//   GET     what's chosen, what it follows if it's in a folder, and the logos this organization has used
 //   PUT     { logo, theme, colors, show }: what isn't chosen is null or left out
 //   DELETE  everything back to the default
 // Only for whoever may change the video. What people see comes with the page itself.
@@ -33,8 +33,15 @@ async function manager(params: Params["params"]) {
 export async function GET(_request: Request, { params }: Params) {
   const me = await manager(params);
   if ("error" in me) return me.error;
-  const [{ choice, logo }, logos, organizationLogo] = await Promise.all([lookChoice(me.ws, me.id), pageLogos(me.ws.owner_id), logoUrl(me.ws.owner_id).catch(() => null)]);
-  return NextResponse.json({ choice, logo, logos, organizationLogo }, { headers: { "cache-control": "private, no-store" } });
+  const [{ choice, logo }, folder, logos, organizationLogo] = await Promise.all([
+    lookChoice(me.ws, "video", me.id),
+    // Without it the popup would offer the wrong default, and saving would switch things back on.
+    folderLookOf(me.ws, me.id).catch(() => undefined),
+    pageLogos(me.ws.owner_id),
+    logoUrl(me.ws.owner_id).catch(() => null),
+  ]);
+  if (folder === undefined) return NextResponse.json({ error: "Your Cloudflare didn’t answer just now. Try again in a moment." }, { status: 502 });
+  return NextResponse.json({ choice, logo, folder, logos, organizationLogo }, { headers: { "cache-control": "private, no-store" } });
 }
 
 export async function PUT(request: Request, { params }: Params) {
@@ -42,13 +49,13 @@ export async function PUT(request: Request, { params }: Params) {
   if ("error" in me) return me.error;
   const choice = await cleanChoice(me.ws.owner_id, await request.json().catch(() => null));
   if (typeof choice === "string") return NextResponse.json({ error: choice }, { status: 400 });
-  await saveLook(me.ws, me.id, choice);
+  await saveLook(me.ws, "video", me.id, choice);
   return NextResponse.json({ choice });
 }
 
 export async function DELETE(_request: Request, { params }: Params) {
   const me = await manager(params);
   if ("error" in me) return me.error;
-  await forgetLook(me.ws, me.id);
+  await forgetLook(me.ws, "video", me.id);
   return NextResponse.json({ ok: true });
 }

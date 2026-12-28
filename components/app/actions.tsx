@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useMemo, useState } from "react";
 import { InviteDialog } from "@/components/app/invite-dialog";
+import { FolderDialog } from "@/components/folder-dialog";
 import { NameDialog, createFolder } from "@/components/folder-ui";
 import { LoomImportDialog } from "@/components/loom-import";
 import { openUpgrade } from "@/components/upgrade";
@@ -18,13 +19,17 @@ type Actions = {
   upload: () => void;
   /** Why folders can't be used yet (the Cloudflare part needs an update), if so. */
   foldersHint?: string;
+  /** Where the organization's videos and logos are, once Cloudflare is connected. */
+  space: string;
 };
 const none = () => {};
-const Context = createContext<Actions>({ newFolder: none, invite: none, importLoom: none, upload: none });
+const Context = createContext<Actions>({ newFolder: none, invite: none, importLoom: none, upload: none, space: "" });
 export const useActions = () => useContext(Context);
 
 export function AppActions({
   org,
+  space,
+  admin,
   foldersLocked,
   foldersHint,
   teamLock,
@@ -32,6 +37,9 @@ export function AppActions({
 }: {
   /** The organization the dashboard shows. */
   org: string;
+  space: string;
+  /** Members make a folder with only a name. */
+  admin: boolean;
   foldersLocked: boolean;
   foldersHint?: string;
   /** What inviting offers instead, when the plan has no team members. */
@@ -50,25 +58,24 @@ export function AppActions({
       importLoom: () => (uploads?.locked ? openUpgrade("upload") : setOpen("loom")),
       upload: () => uploads?.pick(),
       foldersHint,
+      space,
     }),
-    [foldersLocked, foldersHint, teamLock, uploads],
+    [foldersLocked, foldersHint, teamLock, uploads, space],
   );
 
   return (
     <Context.Provider value={actions}>
       {children}
       <NameDialog
-        open={open === "folder"}
+        open={open === "folder" && !admin}
         onClose={close}
-        title="New folder"
-        action="Create folder"
-        busyLabel="Creating…"
         onSave={async (name) => {
           const folder = await createFolder(name);
           router.push(`/dashboard/folders/${folder.id}`);
           router.refresh();
         }}
       />
+      <FolderDialog folder={null} space={space} open={open === "folder" && admin} onClose={close} />
       <InviteDialog org={org} open={open === "invite"} onClose={close} />
       {open === "loom" && <LoomImportDialog onClose={close} />}
     </Context.Provider>

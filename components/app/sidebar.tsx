@@ -9,7 +9,7 @@ import { DashboardSearch } from "@/components/dashboard-search";
 import { NotificationBell } from "@/components/notification-bell";
 import { LogoMark } from "@/components/ui";
 import { UpdateBox } from "@/components/update-box";
-import { foldersOf, libraryOf, storageOf } from "@/lib/dashboard-data";
+import { folderListOf, libraryOf, storageOf } from "@/lib/dashboard-data";
 import type { Workspace } from "@/lib/db";
 import { videosBy } from "@/lib/library";
 import { site } from "@/lib/site";
@@ -107,8 +107,7 @@ async function Places({ user, team, ready, hasTeam }: { user: { id: string; name
 }
 
 async function Folders({ ws }: { ws: Workspace | null }) {
-  const folders = await foldersOf(ws);
-  return <FolderLinks folders={folders.map(({ id, name, videos }) => ({ id, name, videos }))} />;
+  return <FolderLinks folders={await folderListOf(ws)} />;
 }
 
 const slip = "block rounded-card border border-line bg-canvas p-3";

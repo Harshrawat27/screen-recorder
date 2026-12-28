@@ -7,6 +7,12 @@ export const FOLDER_NAME_MAX = 80;
 
 export type Folder = { id: string; name: string; createdAt: number; updatedAt: number; videos: number };
 
+/** A typed name, tidied, or what's wrong with it. */
+export function cleanFolderName(raw: unknown): { name: string } | { error: "empty" | "too_long" } {
+  const name = String(raw ?? "").replace(/\s+/g, " ").trim();
+  return !name ? { error: "empty" } : name.length > FOLDER_NAME_MAX ? { error: "too_long" } : { name };
+}
+
 export const foldersEnabled = (ws: Workspace | null) => Boolean(ws && ws.worker_version >= 4);
 
 async function call<T>(ws: Workspace, path: string, method = "GET", body?: unknown): Promise<{ status: number; data: T | null }> {
@@ -29,6 +35,13 @@ export async function listFolders(ws: Workspace | null): Promise<Folder[]> {
   } catch {
     return [];
   }
+}
+
+/** One folder, null if it's gone. Fails when that can't be known. */
+export async function getFolder(ws: Workspace, id: string): Promise<Folder | null> {
+  const { status, data } = await call<{ folders: Folder[] }>(ws, "");
+  if (status !== 200 || !data) throw new Error(`Could not read the folders (${status})`);
+  return data.folders.find((f) => f.id === id) ?? null;
 }
 
 export async function createFolder(ws: Workspace, name: string) {

@@ -8,19 +8,28 @@ import { btn, checkbox, iconBtn } from "@/components/app/ui";
 import { PageLogo } from "@/components/page-logo";
 import { LogoMark } from "@/components/ui";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { FIRST_COLORS, type LookChoice, PARTS, type PageColors, type PageLogo as Logo, SHOT_PARTS, SHOW_ALL, type Show, schemeOf, themeVars } from "@/lib/page-theme";
+import { FIRST_COLORS, type LookChoice, OUR_LOOK, PARTS, type PageColors, type PageLogo as Logo, type PageLook, SHOT_PARTS, SHOW_ALL, type Show, choiceFor, followsAll, lookOn, schemeOf, themeVars } from "@/lib/page-theme";
 
 // "Customize page": the logo, the colors and the parts of one video's page, with a small drawing of
 // that page next to them. For whoever may change the video. Saved by /api/v/<space>/<id>/look; the
-// page itself is painted on the server (app/(main)/v).
+// page itself is painted on the server (app/(main)/v). A video in a folder starts with the folder's
+// choices. The same fields are in "New folder" and "Folder settings" (components/folder-dialog.tsx).
 
 /** A logo that's saved, or one that was just added and is saved together with the rest. */
 export type DraftLogo = Omit<Logo, "id"> & { id: string | null; added?: NewLogo };
 export type Draft = { logo: DraftLogo | null; own: boolean; colors: PageColors; show: Show };
-type Settings = { choice: LookChoice; logo: Logo | null; logos: Logo[]; organizationLogo: string | null };
+type Settings = {
+  choice: LookChoice;
+  logo: Logo | null;
+  /** What it follows, when it's in one. `colors`: the folder's own, also while its theme is ours. */
+  folder: { id: string; name: string; look: PageLook; colors: PageColors | null } | null;
+  logos: Logo[];
+  organizationLogo: string | null;
+};
 
 const DEFAULT: Draft = { logo: null, own: false, colors: FIRST_COLORS, show: SHOW_ALL };
-const isDefault = (d: Draft) => !d.logo && !d.own && Object.values(d.show).every(Boolean);
+/** What the popup shows for a look. `spare`: the colors to start with while its theme is ours. */
+export const draftOf = ({ logo, colors, show }: PageLook, spare: PageColors): Draft => ({ logo, own: Boolean(colors), colors: colors ?? spare, show });
 
 export function PageLookDialog({ open, onClose, ...video }: { space: string; id: string; title: string | null; poster: string; shot: boolean; open: boolean; onClose: () => void }) {
   const [busy, setBusy] = useState(false);
@@ -34,9 +43,9 @@ export function PageLookDialog({ open, onClose, ...video }: { space: string; id:
   );
 }
 
-const head = "shrink-0 px-6 pb-4 pt-5 max-sm:px-4 max-sm:pb-3.5 max-sm:pt-[18px]";
-const body = "min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-1 max-sm:px-4 max-sm:pb-6";
-const foot = "flex shrink-0 items-center gap-2 px-6 pb-6 pt-5 max-sm:border-t max-sm:border-line max-sm:px-4 max-sm:pb-[max(12px,env(safe-area-inset-bottom))] max-sm:pt-3";
+export const head = "shrink-0 px-6 pb-4 pt-5 max-sm:px-4 max-sm:pb-3.5 max-sm:pt-[18px]";
+export const body = "min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-1 max-sm:px-4 max-sm:pb-6";
+export const foot = "flex shrink-0 items-center gap-2 px-6 pb-6 pt-5 max-sm:border-t max-sm:border-line max-sm:px-4 max-sm:pb-[max(12px,env(safe-area-inset-bottom))] max-sm:pt-3";
 
 function Choices({ space, id, title, poster, shot, busy, setBusy, onClose }: { space: string; id: string; title: string | null; poster: string; shot: boolean; busy: boolean; setBusy: (busy: boolean) => void; onClose: () => void }) {
   const api = `/api/v/${space}/${id}/look`;
@@ -44,6 +53,9 @@ function Choices({ space, id, title, poster, shot, busy, setBusy, onClose }: { s
   const [now, setNow] = useState<Settings | null>(null);
   const [failed, setFailed] = useState(false);
   const [draft, setDraft] = useState<Draft>(DEFAULT);
+  // What it follows, and what was saved when this opened. After Reset nothing is: all of it follows.
+  const [base, setBase] = useState<Draft>(DEFAULT);
+  const [before, setBefore] = useState<{ look: Draft; choice: LookChoice } | null>(null);
   // Whether their colors are worth keeping while our theme is on.
   const [mixed, setMixed] = useState(false);
   const [problem, setProblem] = useState("");
@@ -58,10 +70,14 @@ function Choices({ space, id, title, poster, shot, busy, setBusy, onClose }: { s
       .then((res) => (res.ok ? (res.json() as Promise<Settings>) : Promise.reject(new Error(String(res.status)))))
       .then((data) => {
         if (!live) return;
-        const { choice, logo } = data;
+        const { choice, logo, folder } = data;
+        const follows = draftOf(folder?.look ?? OUR_LOOK, folder?.colors ?? FIRST_COLORS);
+        const look = draftOf(lookOn(folder?.look ?? OUR_LOOK, choice, logo), choice.colors ?? follows.colors);
         setNow(data);
         setMixed(Boolean(choice.colors));
-        setDraft({ logo, own: choice.theme === "own", colors: choice.colors ?? FIRST_COLORS, show: { ...SHOW_ALL, ...choice.show } });
+        setBase(follows);
+        setBefore({ look, choice });
+        setDraft(look);
       })
       .catch(() => live && setFailed(true));
     return () => {
@@ -86,12 +102,7 @@ function Choices({ space, id, title, poster, shot, busy, setBusy, onClose }: { s
     try {
       const logo = await keepLogo(space, draft.logo);
       setDraft((d) => ({ ...d, logo }));
-      const choice: LookChoice = {
-        logo: logo?.id ?? null,
-        theme: draft.own ? "own" : null,
-        colors: draft.own || mixed ? draft.colors : null,
-        show: Object.fromEntries(Object.entries(draft.show).filter(([, on]) => !on)),
-      };
+      const choice = choiceFor({ ...draft, logo }, base, before, mixed);
       const res = await fetch(api, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(choice) });
       await check(res);
       setSaved(true);
@@ -108,7 +119,7 @@ function Choices({ space, id, title, poster, shot, busy, setBusy, onClose }: { s
   const heading = (
     <div className={head}>
       <DialogTitle>Customize page</DialogTitle>
-      {title && <DialogDescription className="mt-0.5 truncate pr-8">{title}</DialogDescription>}
+      {title && <DialogDescription className="mt-0.5 truncate text-nowrap! pr-8">{title}</DialogDescription>}
     </div>
   );
   if (!now) {
@@ -121,14 +132,7 @@ function Choices({ space, id, title, poster, shot, busy, setBusy, onClose }: { s
               This didn&rsquo;t load. Close it and try again in a moment.
             </p>
           ) : (
-            <div className="grid gap-8 pb-6 sm:grid-cols-[minmax(0,1fr)_288px]">
-              <div className="space-y-5">
-                {[64, 130, 128].map((height) => (
-                  <div key={height} className="animate-pulse rounded-card bg-sunken" style={{ height }} />
-                ))}
-              </div>
-              <div className="h-[254px] animate-pulse rounded-card bg-sunken" />
-            </div>
+            <LoadingFields heights={[64, 130, 128]} />
           )}
         </div>
       </>
@@ -163,20 +167,21 @@ function Choices({ space, id, title, poster, shot, busy, setBusy, onClose }: { s
       <div className={foot}>
         <button
           type="button"
-          disabled={isDefault(draft) || busy}
+          disabled={followsAll(choiceFor(draft, base, before, mixed)) || busy}
           onClick={() => {
             setMixed(false);
-            change(DEFAULT);
+            setBefore(null);
+            change(base);
           }}
-          className={btn("quiet", "md", "-ml-3 mr-auto max-sm:h-11!")}
+          className={btn("quiet", "md", "-ml-3 mr-auto min-w-0 max-sm:h-11!")}
         >
           <Icon name="rotate-ccw" />
-          Reset
+          <span className="truncate">{now.folder ? `Same as ${now.folder.name}` : "Reset"}</span>
         </button>
         <DialogClose disabled={busy} className={btn("quiet", "md", "max-sm:hidden!")}>
           Cancel
         </DialogClose>
-        <button type="submit" disabled={busy} className={btn("primary", "md", "max-sm:h-11! max-sm:min-w-40")}>
+        <button type="submit" disabled={busy} className={btn("primary", "md", "max-sm:h-11! max-sm:min-w-36")}>
           {busy ? "Saving…" : "Save"}
         </button>
       </div>
@@ -184,7 +189,20 @@ function Choices({ space, id, title, poster, shot, busy, setBusy, onClose }: { s
   );
 }
 
-class PlanNeeded extends Error {}
+export function LoadingFields({ heights }: { heights: number[] }) {
+  return (
+    <div className="grid gap-8 pb-6 sm:grid-cols-[minmax(0,1fr)_288px]">
+      <div className="space-y-5">
+        {heights.map((height) => (
+          <div key={height} className="animate-pulse rounded-card bg-sunken" style={{ height }} />
+        ))}
+      </div>
+      <div className="h-[254px] animate-pulse rounded-card bg-sunken" />
+    </div>
+  );
+}
+
+export class PlanNeeded extends Error {}
 async function check(res: Response) {
   if (res.status === 402) throw new PlanNeeded();
   const data = (await res.json().catch(() => ({}))) as { error?: string; logo?: Logo };
@@ -211,6 +229,7 @@ export function LogoField({
   organizationLogo,
   over,
   takeRef,
+  box,
   onChange,
 }: {
   logo: DraftLogo | null;
@@ -221,6 +240,8 @@ export function LogoField({
   over: boolean;
   /** Gets what's dropped anywhere in the popup. */
   takeRef: React.RefObject<((file: File) => void) | null>;
+  /** How large the chosen one is drawn, where there's less room. */
+  box?: { width: number; height: number };
   onChange: (logo: DraftLogo | null) => void;
 }) {
   const [wrong, setWrong] = useState<{ file: string; text: string } | null>(null);
@@ -276,7 +297,7 @@ export function LogoField({
         </div>
       ) : logo ? (
         <div className="flex min-h-9 items-center gap-1">
-          <PageLogo logo={logo} className="mr-2" />
+          <PageLogo logo={logo} box={box} className="mr-2" />
           <button type="button" onClick={pick} disabled={opening} className={btn("secondary", "sm")}>
             {opening ? "Opening…" : "Change"}
           </button>
@@ -379,7 +400,7 @@ const Line = ({ width, className = "" }: { width: string; className?: string }) 
 const CUTS = "linear-gradient(90deg,#000 22%,transparent 22% 23%,#000 23% 47%,transparent 47% 48%,#000 48% 74%,transparent 74% 75%,#000 75%)";
 
 /** A small drawing of the page, as it will be. */
-export function PagePreview({ draft, title, poster, shot, className = "" }: { draft: Draft; title: string | null; poster: string; shot: boolean; className?: string }) {
+export function PagePreview({ draft, title, poster, shot, className = "" }: { draft: Draft; title: string | null; /** Null: any video of a folder. */ poster: string | null; shot: boolean; className?: string }) {
   const { logo, own, colors, show } = draft;
   const [transcript, chapters] = [show.transcript && !shot, show.chapters && !shot];
   const panel = show.comments || transcript || chapters;
@@ -417,8 +438,14 @@ export function PagePreview({ draft, title, poster, shot, className = "" }: { dr
       <div className="flex min-h-0 flex-1">
         <div className={`flex min-w-0 flex-1 flex-col pb-4 ${panel ? "px-3 pt-3" : "px-7 pt-1"}`}>
           <div className="relative aspect-video overflow-hidden rounded-[6px] bg-stage">
-            {/* eslint-disable-next-line @next/next/no-img-element -- the video's own picture */}
-            <img src={poster} alt="" className={`size-full ${shot ? "object-contain" : "object-cover"}`} />
+            {poster ? (
+              // eslint-disable-next-line @next/next/no-img-element -- the video's own picture
+              <img src={poster} alt="" className={`size-full ${shot ? "object-contain" : "object-cover"}`} />
+            ) : (
+              <span className="grid size-full place-items-center">
+                <span className="ml-1 border-y-[7px] border-l-[12px] border-y-transparent border-l-white/90" />
+              </span>
+            )}
             {!shot && <span className="absolute inset-x-1.5 bottom-1.5 h-[3px] rounded-full bg-white/90" style={chapters ? { maskImage: CUTS, WebkitMaskImage: CUTS } : undefined} />}
           </div>
           {!panel && (

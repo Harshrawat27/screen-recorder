@@ -40,7 +40,7 @@ export type PageLook = {
 };
 export const OUR_LOOK: PageLook = { logo: null, colors: null, show: SHOW_ALL };
 
-/** What's chosen for one video. Null, or left out of `show`: nothing chosen, it follows the default. */
+/** What's chosen for one video or folder. Null, or left out of `show`: nothing chosen, it follows the default. */
 export type LookChoice = {
   /** A logo's id, or "none" for ours. */
   logo: string | null;
@@ -53,6 +53,44 @@ export const NO_CHOICE: LookChoice = { logo: null, theme: null, colors: null, sh
 
 /** What "Your own" starts with. */
 export const FIRST_COLORS: PageColors = { background: "#e4efd3", button: "#17493a" };
+export const FOLDER_COLORS: PageColors = { background: "#12303b", button: "#e9dcc3" };
+
+/**
+ * A choice on top of what it follows: a video on its folder, a folder on ours. The logo, the theme and
+ * every switch follow by themselves. `logo`: the picture of the chosen one.
+ */
+export const lookOn = (base: PageLook, choice: LookChoice, logo: PageLogo | null): PageLook => ({
+  logo: choice.logo === null ? base.logo : choice.logo === "none" ? null : logo,
+  colors: choice.theme === null ? base.colors : choice.theme === "ours" ? null : (choice.colors ?? base.colors),
+  show: { ...base.show, ...choice.show },
+});
+
+/** What a popup is changing. A logo without an id was just added and isn't saved yet. */
+export type Look = { logo: { id: string | null } | null; own: boolean; colors: PageColors; show: Show };
+const sameTheme = (a: Look, b: Look) => a.own === b.own && (!a.own || (a.colors.background === b.colors.background && a.colors.button === b.colors.button));
+
+/**
+ * What to save for `look` on top of `base`. What's the same as the base isn't chosen, so it keeps
+ * following it. What nobody touched since the popup opened (`before`) stays as it was saved.
+ */
+export function choiceFor(look: Look, base: Look, before: { look: Look; choice: LookChoice } | null, keepColors: boolean): LookChoice {
+  const logo = look.logo ? (look.logo.id ?? "new") : null;
+  const theme = before && sameTheme(look, before.look) ? before.choice.theme : sameTheme(look, base) ? null : look.own ? "own" : "ours";
+  const show: Partial<Show> = {};
+  for (const { key } of PARTS) {
+    if (before && look.show[key] === before.look.show[key]) {
+      if (before.choice.show[key] !== undefined) show[key] = before.choice.show[key];
+    } else if (look.show[key] !== base.show[key]) show[key] = look.show[key];
+  }
+  return {
+    logo: before && logo === (before.look.logo?.id ?? null) ? before.choice.logo : logo === (base.logo?.id ?? null) ? null : (logo ?? "none"),
+    theme,
+    colors: theme === "own" || keepColors ? look.colors : null,
+    show,
+  };
+}
+/** Everything follows. (Colors that are only kept for later don't count.) */
+export const followsAll = ({ logo, theme, show }: LookChoice) => logo === null && theme === null && !Object.keys(show).length;
 
 // ---- Colors ----------------------------------------------------------------------------------------
 
