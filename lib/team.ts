@@ -382,6 +382,38 @@ export async function getInvite(token: string): Promise<InviteDetails | null> {
   return { token: row.token, email: row.email, ownerId: row.owner_id, owner, accepted: Boolean(row.accepted_at) };
 }
 
+/** An invite as the invited person sees it. */
+export type WaitingInvite = { token: string; label: string; logo: string | null; from: string };
+
+/**
+ * Invites waiting for someone, newest first. Whoever knows the token can join, so `email` has to be one
+ * they confirmed (lib/onboarding.ts, myInvites).
+ */
+export async function invitesTo(userId: string, email: string): Promise<WaitingInvite[]> {
+  await Promise.all([ensureSchema(), ensureOrganizations()]);
+  const { rows } = await pool.query<{ token: string; owner_id: string }>(
+    `select token, owner_id from (
+       select token, owner_id, email, created_at from team_invite where accepted_at is null
+       union all
+       select token, org_id, email, created_at from organization_invite where accepted_at is null
+     ) i where lower(email) = $1 order by created_at desc limit 20`,
+    [email.toLowerCase()],
+  );
+  if (!rows.length) return [];
+  const joined = new Set((await getMemberships(userId)).map((m) => m.owner_id));
+  const [adminIds, names, logos] = await Promise.all([
+    Promise.all(rows.map((r) => adminOf(r.owner_id))),
+    Promise.all(rows.map((r) => getTeamName(r.owner_id).catch(() => null))),
+    logoUrls(rows.map((r) => r.owner_id)).catch(() => new Map<string, string>()),
+  ]);
+  const admins = await people(adminIds.filter((id) => id !== null));
+  return rows.flatMap((r, i) => {
+    const admin = admins.get(adminIds[i] ?? "");
+    if (!admin || admin.id === userId || joined.has(r.owner_id)) return [];
+    return [{ token: r.token, label: teamLabel(admin, names[i]), logo: logos.get(r.owner_id) ?? null, from: admin.name.trim() || firstName(admin) }];
+  });
+}
+
 export type AcceptResult = "ok" | "not_found" | "used" | "wrong_email" | "own_invite" | "admin_needs_update" | "admin_not_connected";
 
 /**

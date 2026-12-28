@@ -83,6 +83,7 @@ export function Onboarding({
   accountName,
   org,
   added,
+  leave,
   teams,
 }: {
   start: Step;
@@ -90,6 +91,8 @@ export function Onboarding({
   org: string;
   /** One they added, whose Cloudflare was disconnected: its name. It only needs connecting. */
   added: string | null;
+  /** Nothing made them set up: they can go back to their dashboard. */
+  leave: boolean;
   user: { name: string; email: string };
   notice: string | null;
   member: { admin: string; ownId: string } | null;
@@ -260,6 +263,12 @@ export function Onboarding({
           Add to Chrome
           <Icon name="arrow-up-right" />
         </a>
+        {/* In a team there's a library to look at, also without recording. */}
+        {member && (
+          <button type="button" onClick={skipExtension} disabled={skipping} className={btn("quiet", "lg")}>
+            {skipping ? "One moment…" : "Skip for now"}
+          </button>
+        )}
       </>
     );
   } else {
@@ -339,7 +348,13 @@ export function Onboarding({
                 Back
               </button>
             )}
-            {step === "extension" && (
+            {leave && (step === "welcome" || step === "waiting-admin") && (
+              <Link href="/dashboard" className={btn("quiet", "sm", "-ml-2.5 text-muted")}>
+                <Icon name="arrow-left" size={14} />
+                Back
+              </Link>
+            )}
+            {step === "extension" && !member && (
               <button type="button" onClick={skipExtension} disabled={skipping} className={`cursor-pointer ${link}`}>
                 {skipping ? "One moment…" : "Not using Chrome? Skip for now"}
               </button>

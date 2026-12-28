@@ -11,8 +11,9 @@ export async function GET(request: Request) {
   const to = (path: string) =>
     NextResponse.redirect(new URL(path, request.url));
   const session = await getSession();
-  if (!session) return to("/login?next=/onboarding");
-  // Setup picks up at the step still missing (Cloudflare, then the extension).
-  if (!(await getTeamContext(session.user)).workspace) return to("/onboarding");
+  // The dashboard sends them to setup, at the step still missing (Cloudflare, then the extension),
+  // or opens when they're invited to a team or have a folder shared with them.
+  if (!session) return to("/login?next=/dashboard");
+  if (!(await getTeamContext(session.user)).workspace) return to("/dashboard");
   return to("/extension/connect");
 }

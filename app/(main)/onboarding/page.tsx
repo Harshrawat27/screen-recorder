@@ -6,7 +6,7 @@ import { Onboarding } from "@/components/onboarding";
 import { getAccess, ownAccess, syncPayment } from "@/lib/billing";
 import { listVideos } from "@/lib/cloudflare";
 import { markExtensionConnected } from "@/lib/db";
-import { readyForDashboard, setupStep } from "@/lib/onboarding";
+import { mustSetUp, readyForDashboard, setupStep } from "@/lib/onboarding";
 import { isAdded } from "@/lib/org-id";
 import { requireSession } from "@/lib/session";
 import { firstName, getTeamContext, markMemberExtensionConnected, teamChoices } from "@/lib/team";
@@ -14,7 +14,7 @@ import { firstName, getTeamContext, markMemberExtensionConnected, teamChoices } 
 export const metadata: Metadata = { title: "Get set up", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
-// Full-page setup after sign-in (and after paying): what Cloudflare is and why, create an account,
+// Full-page setup after sign-in (and after paying), or when someone invited to a team presses Record: what Cloudflare is and why, create an account,
 // turn on R2, connect it, then link the Chrome extension. Each visit starts at the step that's
 // still missing; once everything is in place, it goes to the dashboard.
 
@@ -94,6 +94,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
         // On someone's team (or several): switch to one that's ready instead of setting up.
         org={team.ownerId}
         added={added}
+        leave={!(await mustSetUp(user, team))}
         teams={{ choices, current: team.ownerId }}
       />
     </>

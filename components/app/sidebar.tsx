@@ -13,6 +13,7 @@ import { UpdateBox } from "@/components/update-box";
 import { folderListOf, libraryOf, storageOf } from "@/lib/dashboard-data";
 import type { Workspace } from "@/lib/db";
 import { videosBy } from "@/lib/library";
+import { myInvites } from "@/lib/onboarding";
 import { sharedWithMe } from "@/lib/shared-folders";
 import { site } from "@/lib/site";
 import { type Person, type TeamContext, firstName, teamPeople } from "@/lib/team";
@@ -44,7 +45,7 @@ export function Sidebar({
   adminBehind: boolean;
   /** Set up to record. Before that only On this device works. */
   ready: boolean;
-  /** Not set up, and here for a folder someone shared: only that, and a way to set up. */
+  /** Not set up, and here for a team or a folder someone shared: only that, and a way to set up. */
   guest: boolean;
   /** The plan has team members and the Cloudflare part supports them. */
   hasTeam: boolean;
@@ -54,7 +55,7 @@ export function Sidebar({
   const me = { id: user.id, name: user.name, image: user.image ?? null };
   const top = (
     <div className="flex h-14 shrink-0 items-center gap-1 pl-0.5">
-      <PlaceLink href={guest ? "/dashboard/shared" : "/dashboard"} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-control pl-1.5 text-heading font-bold tracking-[-0.02em]">
+      <PlaceLink href="/dashboard" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-control pl-1.5 text-heading font-bold tracking-[-0.02em]">
         <LogoMark className="size-6 shrink-0" />
         {site.name}
       </PlaceLink>
@@ -65,13 +66,16 @@ export function Sidebar({
     return (
       <aside className={aside}>
         {top}
-        <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pb-4 [&>:first-child]:mt-0">
+        {choices.length > 1 && <OrgSwitcher choices={choices} current={team.ownerId} admin={!member} />}
+        <div className={`-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pb-4 ${choices.length > 1 ? "" : "[&>:first-child]:mt-0"}`}>
           <Suspense>
             <Shared />
           </Suspense>
         </div>
         <div className="flex shrink-0 flex-col gap-2">
-          <SetupBox />
+          <Suspense>
+            <Setup />
+          </Suspense>
           <AccountMenu name={user.name} email={user.email} image={user.image} />
         </div>
       </aside>
@@ -138,6 +142,12 @@ async function Places({ user, team, ready, hasTeam }: { user: { id: string; name
 /** What they opened. What's waiting for them is in the bell. */
 async function Shared() {
   return <SharedLinks items={(await sharedWithMe()).filter((item) => !item.fresh)} />;
+}
+
+/** With nothing else for them here, the page says this itself. */
+async function Setup() {
+  const [invites, items] = await Promise.all([myInvites(), sharedWithMe()]);
+  return invites.length || items.length ? <SetupBox /> : null;
 }
 
 async function Folders({ ws }: { ws: Workspace | null }) {

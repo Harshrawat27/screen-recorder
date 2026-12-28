@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Page } from "@/components/app/page";
-import { Empty } from "@/components/app/ui";
+import { Empty, btn } from "@/components/app/ui";
 import { SetupBox, SharedList } from "@/components/shared-with-me";
 import { readyForDashboard } from "@/lib/onboarding";
 import { requireSession } from "@/lib/session";
@@ -15,16 +16,27 @@ export const metadata: Metadata = { title: "Shared with me", robots: { index: fa
 export default async function SharedPage() {
   const { user } = await requireSession();
   const [items, team] = await Promise.all([sharedWithMe(), getTeamContext(user)]);
+  const guest = !(await readyForDashboard(team));
   return (
     <Page>
       {items.length ? (
         <SharedList items={items} />
       ) : (
-        <Empty icon="folder" title="No shared folders">
+        <Empty
+          icon="folder"
+          title="No shared folders"
+          action={
+            guest && (
+              <Link href="/onboarding" className={btn("secondary")}>
+                Record your own videos
+              </Link>
+            )
+          }
+        >
           When you open a folder someone shared with you, it’s kept here.
         </Empty>
       )}
-      {!(await readyForDashboard(team)) && <SetupBox className="mt-8 lg:hidden" />}
+      {guest && items.length > 0 && <SetupBox className="mt-8 lg:hidden" />}
     </Page>
   );
 }

@@ -5,9 +5,10 @@ import { useState } from "react";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Icon } from "@/components/app/icon";
-import { Row, btn, iconBtn } from "@/components/app/ui";
+import { OrgMark, Row, btn, iconBtn } from "@/components/app/ui";
 import { resetAnalytics } from "@/components/analytics";
 import { authClient } from "@/lib/auth-client";
+import type { WaitingInvite } from "@/lib/team";
 
 // The interactive parts of teams: joining, inviting, removing people and leaving.
 
@@ -22,8 +23,7 @@ async function call(url: string, method: string, body?: unknown) {
   return data;
 }
 
-/** "Join team" on an invite link. */
-export function JoinTeamButton({ token, label }: { token: string; label: string }) {
+function useJoin(token: string) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function join() {
@@ -41,6 +41,12 @@ export function JoinTeamButton({ token, label }: { token: string; label: string 
       setBusy(false);
     }
   }
+  return { busy, error, join };
+}
+
+/** "Join team" on an invite link. */
+export function JoinTeamButton({ token, label }: { token: string; label: string }) {
+  const { busy, error, join } = useJoin(token);
   return (
     <>
       <button type="button" onClick={join} disabled={busy} className={btn("primary", "lg", "w-full")}>
@@ -52,6 +58,30 @@ export function JoinTeamButton({ token, label }: { token: string; label: string 
         </p>
       )}
     </>
+  );
+}
+
+/** An invite that's waiting for you, in your dashboard. */
+export function WaitingInviteRow({ invite }: { invite: WaitingInvite }) {
+  const { busy, error, join } = useJoin(invite.token);
+  return (
+    <Row
+      left={<OrgMark name={invite.label} logo={invite.logo} size="lg" />}
+      title={<span className="block truncate font-semibold">{invite.label}</span>}
+      note={
+        error ? (
+          <span role="alert" className="text-danger">
+            {error}
+          </span>
+        ) : (
+          `${invite.from} invited you`
+        )
+      }
+    >
+      <button type="button" onClick={join} disabled={busy} aria-label={`Join ${invite.label}`} className={btn("primary")}>
+        {busy ? "Joining…" : "Join"}
+      </button>
+    </Row>
   );
 }
 

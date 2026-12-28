@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { AdsConversionEvent, AnalyticsIdentify } from '@/components/analytics';
 import { AppActions } from '@/components/app/actions';
-import { PhoneTabs, PlaceProvider } from '@/components/app/nav';
+import { PhoneTabs, PlaceLink, PlaceProvider } from '@/components/app/nav';
 import { ReadyProvider } from '@/components/app/ready';
 import { OrgSwitcher } from '@/components/app/org-switcher';
 import { OrganizationsProvider } from '@/components/app/organizations';
@@ -23,8 +23,8 @@ import { folderListOf } from '@/lib/dashboard-data';
 import { foldersEnabled } from '@/lib/folders';
 import { markSeen } from '@/lib/last-seen';
 import { newOrganization } from '@/lib/new-organization';
-import { hasShares, sharedWithMe } from '@/lib/shared-folders';
-import { readyForDashboard } from '@/lib/onboarding';
+import { sharedWithMe } from '@/lib/shared-folders';
+import { mustSetUp, readyForDashboard } from '@/lib/onboarding';
 import { featuresFor, lockOf, ownerAccess } from '@/lib/plan';
 import { site } from '@/lib/site';
 import { standingOf } from '@/lib/standing';
@@ -42,15 +42,20 @@ export default async function DashboardLayout({ children, settings }: { children
   // "Opened today" for the admin panel; after the response, so it never slows the page.
   after(() => markSeen(user.id).catch((err) => console.error('Could not record last seen', err)));
   const [access, team] = await Promise.all([getAccess(user), getTeamContext(user)]);
-  // Not ready to record yet (no Cloudflare, or no extension): the full-page setup first.
-  // Two pages need no Cloudflare, so they open anyway: videos on this device, and folders other people
-  // shared with them. With only those, that's their dashboard, and setting up is one press away.
+  // Not ready to record yet (no Cloudflare, or no extension): the full-page setup first, except for
+  // someone who came for a team or a shared folder. Their dashboard is only that (guest-home.tsx), and
+  // setting up is one press away. Two pages need no Cloudflare, so they open for everyone: videos on
+  // this device, and folders other people shared with them. What the frame looks like never depends on
+  // the page: it's kept while pages change.
   const ready = await readyForDashboard(team);
   const path = (await headers()).get('x-pathname') ?? '';
   const offline = path === '/dashboard/offline';
   const shared = path === '/dashboard/shared' || path.startsWith('/dashboard/shared/');
-  if (!ready && !offline && !shared) redirect((await hasShares()) ? '/dashboard/shared' : '/onboarding');
-  const guest = !ready && !offline;
+  const guest = !ready && !(await mustSetUp(user, team));
+  if (!ready && !offline && !shared) {
+    if (!guest) redirect('/onboarding');
+    if (path !== '/dashboard') redirect('/dashboard');
+  }
   const member = team.role === 'member';
   // Their own organizations, plus any they're a member of.
   const [all, adding] = await Promise.all([teamChoices(user, true), newOrganization(user, team)]);
@@ -99,16 +104,18 @@ export default async function DashboardLayout({ children, settings }: { children
                 />
 
                 <header className='sticky top-0 z-20 flex h-14 items-center gap-1 border-b border-line bg-canvas pl-4 pr-2 lg:hidden'>
-                  {guest ? (
-                    <span className='flex flex-1 items-center gap-2.5 text-heading font-bold tracking-[-0.02em]'>
-                      <LogoMark className='size-6 shrink-0' />
-                      {site.name}
+                  {guest && choices.length < 2 ? (
+                    <span className='flex flex-1'>
+                      <PlaceLink href='/dashboard' className='flex items-center gap-2.5 text-heading font-bold tracking-[-0.02em]'>
+                        <LogoMark className='size-6 shrink-0' />
+                        {site.name}
+                      </PlaceLink>
                     </span>
                   ) : (
                     <>
                       <OrgSwitcher phone choices={choices} current={team.ownerId} admin={!member} />
                       <span className='flex-1' />
-                      <DashboardSearch compact member={member} />
+                      {!guest && <DashboardSearch compact member={member} />}
                     </>
                   )}
                   <NotificationBell phone />

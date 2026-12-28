@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Suspense, use, useState } from "react";
 import { useActions } from "@/components/app/actions";
@@ -25,14 +26,15 @@ type Shared = Promise<SharedItem[]>;
  * the frame (dashboard/layout.tsx), not of the pages, so it stays put while pages change and only
  * the heading's words are different. Pages don't draw one of their own.
  */
-export function TopBar({ folders, people, shared, admin, guest }: { folders: Folders; people: People; shared: Shared; admin: boolean; /** Only has folders shared with them. */ guest: boolean }) {
+export function TopBar({ folders, people, shared, admin, guest }: { folders: Folders; people: People; shared: Shared; admin: boolean; /** Not set up: here for a team, or a folder shared with them. */ guest: boolean }) {
   const place = usePlace();
   // Nothing to add to someone else's folder.
-  const theirs = guest || inside(place, SHARED) !== null;
+  const theirs = inside(place, SHARED) !== null;
+  const home = guest && place === HOME;
   return (
     <header className="flex h-14 items-center gap-2 px-4 lg:sticky lg:top-0 lg:z-20 lg:border-b lg:border-line lg:bg-canvas lg:pl-8 lg:pr-5">
-      {theirs ? <SharedHeading place={place} shared={shared} guest={guest} /> : <Heading folders={folders} people={people} admin={admin} />}
-      {!theirs && (
+      {home ? <GuestHeading /> : theirs ? <SharedHeading place={place} shared={shared} guest={guest} /> : <Heading folders={folders} people={people} admin={admin} />}
+      {!theirs && !home && (
         <>
           <AddMenu />
           <RecordButton />
@@ -45,14 +47,29 @@ export function TopBar({ folders, people, shared, admin, guest }: { folders: Fol
 const h1 = "min-w-0 truncate text-title lg:text-heading";
 const inside = (place: string, href: string) => (place.startsWith(href) ? decodeURIComponent(place.slice(href.length)) : null);
 
+const HOME = "/dashboard";
 const SHARED = "/dashboard/shared";
+
+/** Record is here too: pressing it is how they start their own setup. */
+function GuestHeading() {
+  return (
+    <>
+      <h1 className={h1}>Home</h1>
+      <span className="flex-1" />
+      <Link href="/onboarding" className={btn("primary", "md", "hidden! gap-2.5 sm:inline-flex!")}>
+        <Light />
+        Record
+      </Link>
+    </>
+  );
+}
 
 function SharedHeading({ place, shared, guest }: { place: string; shared: Shared; guest: boolean }) {
   const at = inside(place, `${SHARED}/`);
   if (!at) return <h1 className={h1}>Shared with me</h1>;
   return (
     <>
-      {!guest && <Crumb href={SHARED} label="Shared with me" />}
+      {guest ? <Crumb href={HOME} label="Home" /> : <Crumb href={SHARED} label="Shared with me" />}
       <Suspense fallback={<Block className="h-4 w-32" />}>
         <SharedName key={at} at={at} shared={shared} guest={guest} />
       </Suspense>
@@ -71,7 +88,7 @@ function SharedName({ at, shared, guest }: { at: string; shared: Shared; guest: 
   };
   return (
     <>
-      <PlaceLink href={SHARED} aria-label="Shared with me" className={iconBtn("lg", `-ml-2.5 size-11! ${guest ? "lg:hidden!" : "sm:hidden!"}`)}>
+      <PlaceLink href={guest ? HOME : SHARED} aria-label={guest ? "Home" : "Shared with me"} className={iconBtn("lg", "-ml-2.5 size-11! sm:hidden!")}>
         <Icon name="chevron-left" size={20} />
       </PlaceLink>
       <span className="mr-1.5 flex shrink-0" title={`Shared by ${item.by.name}`}>
