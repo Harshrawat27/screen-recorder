@@ -2,11 +2,12 @@ import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { getTeamContext } from "@/lib/team";
 import type { Workspace } from "@/lib/db";
-import { FOLDER_ID, type FolderRules, changeFolder, cleanFolderName, deleteFolder, folderWithVideos, foldersEnabled, getFolder } from "@/lib/folders";
+import { FOLDER_ID, type Folder, type FolderRules, changeFolder, cleanFolderName, deleteFolder, folderWithVideos, foldersEnabled, getFolder } from "@/lib/folders";
 import { logoUrl } from "@/lib/organizations";
 import { cleanChoice, forgetLook, lookChoice, pageLogos, saveLook } from "@/lib/page-look";
 import { clearSearchCache } from "@/lib/search";
 import { getSession } from "@/lib/session";
+import { forgetShares, noteShared } from "@/lib/shared-folders";
 import { lockOf, ownerAccess, ownerAccessCache, ownerFeatures } from "@/lib/plan";
 import { planRequired } from "@/lib/plan-response";
 import { FOLDER_LOCK_VERSION, isLocked } from "@/lib/watch";
@@ -17,7 +18,8 @@ import { readRules } from "@/lib/watch-input";
 //   GET     who can open it, the logo, theme and parts of its video pages, and the logos used before
 //   PATCH   { name, look, watch }, or only some of them. watch: { access, list, password, version, keep }:
 //           `version` is the one that was looked at. `keep`: when it gets a lock, whether the videos that
-//           follow it stay open. Without it, 409 "asks" says how many there are.
+//           follow it stay open. Without it, 409 "asks" says how many there are. Answers `added`: how
+//           many people and companies are new, who still need the link.
 //   DELETE  remove it; its videos go back to the library, with the lock it had
 
 export const dynamic = "force-dynamic";
@@ -35,7 +37,7 @@ async function folder(params: Params["params"]) {
   if (!(await ownerFeatures(team.ownerId)).folders) return { error: planRequired() };
   const ws = team.workspace;
   if (!ws || !foldersEnabled(ws)) return { error: NextResponse.json({ error: "update_needed" }, { status: 409 }) };
-  return { ws, id };
+  return { ws, id, owner: session.user };
 }
 
 const answer = (status: number, data: unknown) =>
@@ -84,9 +86,11 @@ export async function PATCH(request: Request, { params }: Params) {
     if (found.ws.worker_version < FOLDER_LOCK_VERSION) return NextResponse.json({ error: "update_needed" }, { status: 409 });
   }
   const { version, keep } = input.watch ?? {};
+  let added = 0;
   try {
+    let now: Folder | null = null;
     if (rules || !cleaned) {
-      const now = await getFolder(found.ws, found.id);
+      now = await getFolder(found.ws, found.id);
       if (!now) return answer(404, null);
       const locks = rules && (rules.access !== "link" || typeof rules.password === "string");
       if (locks && !isLocked(now) && now.following && typeof keep !== "boolean") return NextResponse.json({ error: "asks", following: now.following }, { status: 409 });
@@ -98,11 +102,19 @@ export async function PATCH(request: Request, { params }: Params) {
       clearSearchCache(found.ws.id);
       if (rules) {
         forgetAllWatchRules();
-        await forgetEmbeds(found.ws, found.id);
+        const [count] = await Promise.all([
+          // It's saved already: a notification that can't be written doesn't undo that.
+          noteShared(found.ws, found.id, now, rules, found.owner).catch((err) => {
+            console.error("Could not tell people about a shared folder", err);
+            return 0;
+          }),
+          forgetEmbeds(found.ws, found.id),
+        ]);
+        added = count;
       }
     }
     if (look) await saveLook(found.ws, "folder", found.id, look);
-    return NextResponse.json({ ...(cleaned && { name: cleaned.name }), ...(look && { look }) });
+    return NextResponse.json({ ...(cleaned && { name: cleaned.name }), ...(look && { look }), added });
   } catch (err) {
     console.error("Could not save a folder", err);
     return answer(502, null);
@@ -117,7 +129,10 @@ export async function DELETE(_request: Request, { params }: Params) {
     if (status === 200) {
       clearSearchCache(found.ws.id);
       forgetAllWatchRules();
-      await forgetLook(found.ws, "folder", found.id).catch((err) => console.error("Could not forget a deleted folder's look", err));
+      await Promise.all([
+        forgetLook(found.ws, "folder", found.id).catch((err) => console.error("Could not forget a deleted folder's look", err)),
+        forgetShares(found.ws, found.id).catch((err) => console.error("Could not forget who a deleted folder was shared with", err)),
+      ]);
     }
     return answer(status, data);
   } catch {

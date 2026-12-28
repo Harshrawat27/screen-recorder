@@ -7,8 +7,10 @@ import { useActions } from "@/components/app/actions";
 import { Icon, type IconName } from "@/components/app/icon";
 import { Face, iconBtn } from "@/components/app/ui";
 import { FolderMark } from "@/components/page-logo";
+import { SharedMark } from "@/components/shared-with-me";
 import type { FolderItem } from "@/lib/dashboard-data";
 import { SETTINGS_HOME, isSettings } from "@/lib/settings-pages";
+import type { SharedItem } from "@/lib/shared-folders";
 
 // Moving around the dashboard: the list in the sidebar, the folders under it, and the bar at the
 // bottom on phones. The sidebar is the same on every page; settings opens over it.
@@ -60,13 +62,22 @@ const isOn = (place: string, href: string) => (href === "/dashboard" ? place ===
 const row = (on: boolean) =>
   `flex h-8 min-w-0 items-center gap-2.5 rounded-control px-2 font-medium transition-colors duration-75 ${on ? "bg-sunken text-text" : "text-muted hover:bg-sunken/60"}`;
 
-function NavLink({ place, item, count, mark }: { place: string; item: Place; count?: number; /** In place of its icon. */ mark?: React.ReactNode }) {
+function NavLink({ place, item, count, mark, title, shared }: { place: string; item: Place; count?: number; /** In place of its icon. */ mark?: React.ReactNode; title?: string; /** Other people were added to it. */ shared?: boolean }) {
   const on = isOn(place, item.href);
   return (
-    <PlaceLink href={item.href} aria-current={on ? "page" : undefined} className={row(on)}>
+    <PlaceLink href={item.href} title={title} aria-current={on ? "page" : undefined} className={row(on)}>
       {mark ?? <Icon name={item.icon} />}
       <span className="truncate">{item.label}</span>
-      {count ? <span className="tabular ml-auto text-small font-normal text-faint">{count}</span> : null}
+      {(count || shared) && (
+        <span className="tabular ml-auto flex shrink-0 items-center gap-1.5 text-small font-normal text-faint">
+          {shared && (
+            <span role="img" aria-label="Shared with others" title="Shared with others" className="grid">
+              <Icon name="users" size={13} />
+            </span>
+          )}
+          {count || null}
+        </span>
+      )}
     </PlaceLink>
   );
 }
@@ -138,10 +149,37 @@ export function FolderLinks({ folders }: { folders: FolderItem[] }) {
     <ul className="flex flex-col gap-0.5">
       {folders.map((f) => (
         <li key={f.id}>
-          <NavLink place={place} item={{ href: `/dashboard/folders/${f.id}`, label: f.name, icon: "folder" }} count={f.videos} mark={<FolderMark name={f.name} logo={f.logo} />} />
+          <NavLink place={place} item={{ href: `/dashboard/folders/${f.id}`, label: f.name, icon: "folder" }} count={f.videos} shared={f.shared} mark={<FolderMark name={f.name} logo={f.logo} />} />
         </li>
       ))}
     </ul>
+  );
+}
+
+const SHARED = "/dashboard/shared";
+export const sharedHref = (item: Pick<SharedItem, "space" | "id">) => `${SHARED}/${item.space}/${item.id}`;
+
+/** Folders of other organizations that someone added you to. The same in every organization you switch to. */
+export function SharedLinks({ items }: { items: SharedItem[] }) {
+  const place = usePlace();
+  if (!items.length) return null;
+  return (
+    <>
+      <div className="mt-5 flex h-7 items-center pl-2 text-small font-medium text-faint">Shared with me</div>
+      <ul className="flex flex-col gap-0.5">
+        {items.map((item) => (
+          <li key={item.space + item.id}>
+            <NavLink
+              place={place}
+              item={{ href: sharedHref(item), label: item.name, icon: "folder" }}
+              count={item.videos}
+              title={`Shared by ${item.by.name}`}
+              mark={<SharedMark item={item} ring={isOn(place, sharedHref(item)) ? "ring-sunken" : "ring-ground"} />}
+            />
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 

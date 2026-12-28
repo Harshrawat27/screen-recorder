@@ -25,11 +25,24 @@ export const foldersOf = async (ws: Workspace | null) => {
 };
 
 /** The folders as the sidebar and the top bar show them, each with its logo. */
-export type FolderItem = { id: string; name: string; videos: number; logo: PageLogo | null; /** Not open to everyone with its link. */ locked: boolean };
+export type FolderItem = {
+  id: string;
+  name: string;
+  videos: number;
+  logo: PageLogo | null;
+  /** Not open to everyone with its link. */
+  locked: boolean;
+  /** People were added to it. For the admin also the first few. */
+  shared: boolean;
+  people?: string[];
+};
 export const folderListOf = cache(async (ws: Workspace | null): Promise<FolderItem[]> => {
   if (!ws || !foldersEnabled(ws)) return [];
-  const [folders, logos] = await Promise.all([foldersOf(ws), folderLogos(ws)]);
-  return folders.map((f) => ({ id: f.id, name: f.name, videos: f.videos, logo: logos.get(f.id) ?? null, locked: isLocked(f) }));
+  const [folders, logos, viewer] = await Promise.all([foldersOf(ws), folderLogos(ws), getViewer()]);
+  return folders.map((f) => {
+    const list = f.access === "people" ? (f.accessList ?? []) : [];
+    return { id: f.id, name: f.name, videos: f.videos, logo: logos.get(f.id) ?? null, locked: isLocked(f), shared: list.length > 0, ...(viewer.id === ws.admin_id && { people: list.slice(0, 2) }) };
+  });
 });
 
 // The storage line in the sidebar. Kept five minutes, so opening the dashboard doesn't add

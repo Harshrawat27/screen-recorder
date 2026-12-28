@@ -5,6 +5,7 @@ import { foldersOf } from "@/lib/dashboard-data";
 import { cleanChoice, saveLook } from "@/lib/page-look";
 import { clearSearchCache } from "@/lib/search";
 import { getSession } from "@/lib/session";
+import { noteShared } from "@/lib/shared-folders";
 import { lockOf, ownerAccess, ownerFeatures } from "@/lib/plan";
 import { planRequired } from "@/lib/plan-response";
 import { FOLDER_LOCK_VERSION, isLocked } from "@/lib/watch";
@@ -25,7 +26,7 @@ async function workspace() {
   if (!(await ownerFeatures(team.ownerId)).folders) return { error: planRequired() };
 
   if (!foldersEnabled(ws)) return { error: NextResponse.json({ error: "update_needed" }, { status: 409 }) };
-  return { ws, admin: team.role !== "member" };
+  return { ws, user: session.user, admin: team.role !== "member" };
 }
 
 export async function GET() {
@@ -64,7 +65,13 @@ export async function POST(request: Request) {
       }
     }
     clearSearchCache(found.ws.id);
-    return NextResponse.json({ folder: publicFolder(data.folder) });
+    const added = rules
+      ? await noteShared(found.ws, data.folder.id, null, rules, found.user).catch((err) => {
+          console.error("Could not tell people about a shared folder", err);
+          return 0;
+        })
+      : 0;
+    return NextResponse.json({ folder: publicFolder(data.folder), added });
   } catch {
     return NextResponse.json({ error: "failed" }, { status: 502 });
   }

@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/app/icon";
 import { useReady } from "@/components/app/ready";
 import { Switch } from "@/components/app/switch";
+import { toastSendLink } from "@/components/app/toast";
 import { Badge, Face, btn, iconBtn, input, radio } from "@/components/app/ui";
+import { LockAsk } from "@/components/folder-watch";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { forgetEmailPreview } from "@/lib/email-preview";
 import type { Lock } from "@/lib/plan";
@@ -12,7 +14,7 @@ import { PASSWORD_MAX, PASSWORD_MIN, type WatchChoice, addEntries, isLocked, wat
 
 type Person = { name: string; email: string; image: string | null };
 type Choice = WatchChoice | "folder";
-/** What GET /api/v/<space>/<id>/access answers. */
+/** What GET /api/v/<space>/<id>/access answers, and /api/folders/<id>/access for a folder. */
 type Settings = {
   /** "folder": nothing chosen for the video itself, so whoever can open its folder. */
   access: Choice;
@@ -27,6 +29,9 @@ type Settings = {
   organization: string;
   link: string;
   lock: Lock | null;
+  /** Only for a folder: when each person last opened it, by email, and which version of the list this is. */
+  opened?: Record<string, number>;
+  version?: number;
 };
 /** What to open on, for someone who pressed it before paying. */
 export type WatchStart = WatchChoice | "password";
@@ -35,14 +40,16 @@ export type Watched = { access: WatchChoice; hasPassword: boolean };
 /**
  * "Who can watch": anyone with the link (with a password or not), the team, or only people on a
  * list. For the admin and whoever recorded the video, in the library and on the video's page.
+ *
+ * With `folder` (its name) it's "Who can open <name>", for a folder: the same, with who opened it.
  */
-export function WatchDialog({ space, id, open, start, onClose, onSaved }: { space: string; id: string; open: boolean; start?: WatchStart; onClose: () => void; onSaved: (watched: Watched) => void }) {
+export function WatchDialog({ space, id, folder, open, start, onClose, onSaved }: { space: string; id: string; folder?: string; open: boolean; start?: WatchStart; onClose: () => void; onSaved: (watched: Watched) => void }) {
   const [busy, setBusy] = useState(false);
   return (
     <Dialog open={open} onOpenChange={(next) => !next && !busy && onClose()}>
       {/* On a phone it's the whole screen, with its buttons at the bottom. */}
       <DialogContent flush className="max-sm:h-dvh max-sm:max-h-none! max-sm:w-full! max-sm:max-w-none! max-sm:rounded-none!">
-        {open && <Choices space={space} id={id} start={start} busy={busy} setBusy={setBusy} onClose={onClose} onSaved={onSaved} />}
+        {open && <Choices space={space} id={id} folder={folder} start={start} busy={busy} setBusy={setBusy} onClose={onClose} onSaved={onSaved} />}
       </DialogContent>
     </Dialog>
   );
@@ -53,8 +60,16 @@ const body = "min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-1 max-sm
 const foot = "flex shrink-0 items-center gap-2 px-6 pb-6 pt-5 max-sm:border-t max-sm:border-line max-sm:px-4 max-sm:pb-[max(12px,env(safe-area-inset-bottom))] max-sm:pt-3";
 const tall = "max-sm:h-11!"; // easier to press on a phone
 
-function Choices({ space, id, start, busy, setBusy, onClose, onSaved }: { space: string; id: string; start?: WatchStart; busy: boolean; setBusy: (busy: boolean) => void; onClose: () => void; onSaved: (watched: Watched) => void }) {
-  const api = `/api/v/${space}/${id}/access`;
+function openedText(at: number | undefined) {
+  if (!at) return "Not opened yet";
+  const day = (ms: number) => new Date(ms).setHours(0, 0, 0, 0);
+  const days = Math.round((day(Date.now()) - day(at)) / 86_400_000);
+  return `Opened it ${days <= 0 ? "today" : days === 1 ? "yesterday" : new Date(at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}`;
+}
+
+function Choices({ space, id, folder, start, busy, setBusy, onClose, onSaved }: { space: string; id: string; folder?: string; start?: WatchStart; busy: boolean; setBusy: (busy: boolean) => void; onClose: () => void; onSaved: (watched: Watched) => void }) {
+  const api = folder ? `/api/folders/${id}/access` : `/api/v/${space}/${id}/access`;
+  const heading = folder ? `Who can open ${folder}` : "Who can watch";
   const { ready } = useReady();
   const [now, setNow] = useState<Settings | null>(null);
   const [failed, setFailed] = useState(false);
@@ -67,6 +82,8 @@ function Choices({ space, id, start, busy, setBusy, onClose, onSaved }: { space:
   const [entry, setEntry] = useState("");
   const [problem, setProblem] = useState<{ at: "password" | "list" | "save"; text: string } | null>(null);
   const [copied, setCopied] = useState(false);
+  /** How many videos would be locked with the folder. Asked first. */
+  const [asks, setAsks] = useState<number | null>(null);
   const field = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -92,7 +109,7 @@ function Choices({ space, id, start, busy, setBusy, onClose, onSaved }: { space:
 
   const title = (
     <div className={head}>
-      <DialogTitle>Who can watch</DialogTitle>
+      <DialogTitle className="line-clamp-2 break-words pr-8">{heading}</DialogTitle>
     </div>
   );
   if (!now) {
@@ -117,7 +134,7 @@ function Choices({ space, id, start, busy, setBusy, onClose, onSaved }: { space:
   }
   const { lock } = now;
   // On a lower plan: the upgrade, in place of this popup. After paying it opens again, on what they pressed.
-  const upgrade = (wanted: WatchStart, apply: () => void) => ready("whoCanWatch", apply, { as: `watch:${id}:${wanted}`, onStop: onClose });
+  const upgrade = (wanted: WatchStart, apply: () => void) => ready(folder ? "folderLock" : "whoCanWatch", apply, { as: `${folder ? "open" : "watch"}:${id}:${wanted}`, onStop: onClose });
 
   const pick = (value: Choice) => {
     // Without the plan a video can only be opened up. What it's on now stays pressed.
@@ -154,8 +171,8 @@ function Choices({ space, id, start, busy, setBusy, onClose, onSaved }: { space:
     setProblem(null);
   }
 
-  async function save(event: React.FormEvent) {
-    event.preventDefault();
+  /** `keep`: whether a folder's videos stay open, once that was asked. */
+  async function save(keep?: boolean) {
     if (!now || busy) return;
     setProblem(null);
     const people = choice === "people" ? withEntry() : [];
@@ -171,20 +188,32 @@ function Choices({ space, id, start, busy, setBusy, onClose, onSaved }: { space:
       (choice === "team" || choice === "folder" || (choice === "link" ? !typed && locked === now.hasPassword : [...people].sort().join() === [...now.list].sort().join()));
     if (same) return onClose();
     setBusy(true);
+    const rules = { access: choice, ...(choice === "people" ? { list: people } : {}), ...(choice !== "link" ? {} : !locked ? { password: null } : typed ? { password } : {}) };
     try {
-      const res = await fetch(api, {
+      const res = await fetch(folder ? `/api/folders/${id}` : api, {
         method: "PATCH",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ access: choice, ...(choice === "people" ? { list: people } : {}), ...(choice !== "link" ? {} : !locked ? { password: null } : typed ? { password } : {}) }),
+        body: JSON.stringify(folder ? { watch: { ...rules, version: now.version, keep } } : rules),
       });
-      const data = (await res.json().catch(() => ({}))) as Partial<Watched> & { error?: string; plan?: boolean };
+      const data = (await res.json().catch(() => ({}))) as Partial<Watched> & { error?: string; plan?: boolean; following?: number; added?: number };
       if (res.status === 402) return onClose(); // the upgrade popup opens by itself
+      if (data.error === "asks") return setAsks(data.following ?? 1);
+      setAsks(null);
+      if (folder) {
+        if (!res.ok) throw new Error(data.error === "update_needed" ? "This needs an update first. Reload the page, then try again." : data.error?.includes(" ") ? data.error : "Couldn’t save this. Try again in a moment.");
+        onSaved({ access: choice as WatchChoice, hasPassword: choice === "link" && locked });
+        onClose();
+        // No emails are sent: whoever is new still needs the link.
+        if (data.added) toastSendLink(space, id);
+        return;
+      }
       if (res.status === 409) throw new Error("This needs an update first. Reload the page, then try again.");
       if (!res.ok || !data.access) throw new Error(data.error && data.error.includes(" ") ? data.error : "Couldn’t save this. Try again in a moment.");
       forgetEmailPreview(space, id);
       onSaved({ access: data.access, hasPassword: Boolean(data.hasPassword) });
       onClose();
     } catch (err) {
+      setAsks(null);
       setProblem({ at: "save", text: (err as Error).message });
     } finally {
       setBusy(false);
@@ -329,6 +358,9 @@ function Choices({ space, id, start, busy, setBusy, onClose, onSaved }: { space:
           const company = item.startsWith("@");
           const person = known.get(item);
           const name = person?.name ?? item;
+          // Someone only just typed in has nothing to say yet.
+          const seen = !company && now.opened && now.access === "people" && now.list.includes(item) ? openedText(now.opened[item]) : null;
+          const under = company ? "Everyone at this company" : person ? [item, seen].filter(Boolean).join(", ") : seen;
           return (
             <li key={item} className={line}>
               {company ? (
@@ -340,7 +372,7 @@ function Choices({ space, id, start, busy, setBusy, onClose, onSaved }: { space:
               )}
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium">{name}</span>
-                {(company || person) && <span className="block truncate text-small text-muted">{company ? "Everyone at this company" : item}</span>}
+                {under && <span className="block truncate text-small text-muted">{under}</span>}
               </span>
               {!lock && (
                 <button type="button" onClick={() => setList(list.filter((x) => x !== item))} aria-label={`Remove ${name}`} title="Remove" className={iconBtn("sm")}>
@@ -355,17 +387,23 @@ function Choices({ space, id, start, busy, setBusy, onClose, onSaved }: { space:
   );
 
   return (
-    <form onSubmit={save} className="flex min-h-0 grow flex-col">
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save();
+      }}
+      className="flex min-h-0 grow flex-col"
+    >
       {title}
       <div className={body}>
-        <div role="radiogroup" aria-label="Who can watch" className="space-y-2">
+        <div role="radiogroup" aria-label={heading} className="space-y-2">
           {now.folder && option("folder", `Same as ${now.folder.name}`, watchLabel(now.folder).text)}
           {option("link", "Anyone with the link", "No account needed", passwordRow)}
           {option("team", "My team", `Everyone in ${now.organization}`)}
           {option("people", "Only people I add", "By email, or a whole company", peopleRows)}
         </div>
         {lock && (now.access === "folder" ? now.folder && isLocked(now.folder) : now.access !== "link" || now.hasPassword) && (
-          <p className="mt-3 text-small text-muted">This video stays as it is. Without the Team plan you can only open it to anyone with the link.</p>
+          <p className="mt-3 text-small text-muted">This {folder ? "folder" : "video"} stays as it is. Without the Team plan you can only open it to anyone with the link.</p>
         )}
         {problem?.at === "save" && (
           <p role="alert" className="mt-3 text-small text-danger">
@@ -385,6 +423,13 @@ function Choices({ space, id, start, busy, setBusy, onClose, onSaved }: { space:
           {busy ? "Saving…" : "Save"}
         </button>
       </div>
+      {folder && (
+        <Dialog open={asks !== null} onOpenChange={(next) => !next && !busy && setAsks(null)}>
+          <DialogContent over>
+            <LockAsk folder={{ name: folder, access: choice as WatchChoice }} videos={asks ?? 1} busy={busy} onAnswer={(keep) => void save(keep)} />
+          </DialogContent>
+        </Dialog>
+      )}
     </form>
   );
 }

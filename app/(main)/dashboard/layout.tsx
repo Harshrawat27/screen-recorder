@@ -8,10 +8,13 @@ import { PhoneTabs, PlaceProvider } from '@/components/app/nav';
 import { ReadyProvider } from '@/components/app/ready';
 import { OrgSwitcher } from '@/components/app/org-switcher';
 import { OrganizationsProvider } from '@/components/app/organizations';
+import { AccountMenu } from '@/components/account-menu';
 import { Sidebar } from '@/components/app/sidebar';
+import { Toaster } from '@/components/app/toast';
 import { TopBar } from '@/components/app/top-bar';
 import { DashboardSearch } from '@/components/dashboard-search';
 import { NotificationBell } from '@/components/notification-bell';
+import { LogoMark } from '@/components/ui';
 import { VideoUploads } from '@/components/video-upload';
 import { NEW_ACCOUNT_MS } from '@/lib/ads';
 import { getAccess, isSumoIndividual, ownAccess } from '@/lib/billing';
@@ -20,8 +23,10 @@ import { folderListOf } from '@/lib/dashboard-data';
 import { foldersEnabled } from '@/lib/folders';
 import { markSeen } from '@/lib/last-seen';
 import { newOrganization } from '@/lib/new-organization';
+import { hasShares, sharedWithMe } from '@/lib/shared-folders';
 import { readyForDashboard } from '@/lib/onboarding';
 import { featuresFor, lockOf, ownerAccess } from '@/lib/plan';
+import { site } from '@/lib/site';
 import { standingOf } from '@/lib/standing';
 import { requireSession } from '@/lib/session';
 import { firstName, getTeamContext, teamChoices, teamPeople, teamsEnabled } from '@/lib/team';
@@ -38,10 +43,14 @@ export default async function DashboardLayout({ children, settings }: { children
   after(() => markSeen(user.id).catch((err) => console.error('Could not record last seen', err)));
   const [access, team] = await Promise.all([getAccess(user), getTeamContext(user)]);
   // Not ready to record yet (no Cloudflare, or no extension): the full-page setup first.
-  // Videos on this device are the exception: they need no Cloudflare, so that page opens anyway.
+  // Two pages need no Cloudflare, so they open anyway: videos on this device, and folders other people
+  // shared with them. With only those, that's their dashboard, and setting up is one press away.
   const ready = await readyForDashboard(team);
-  const offline = (await headers()).get('x-pathname') === '/dashboard/offline';
-  if (!ready && !offline) redirect('/onboarding');
+  const path = (await headers()).get('x-pathname') ?? '';
+  const offline = path === '/dashboard/offline';
+  const shared = path === '/dashboard/shared' || path.startsWith('/dashboard/shared/');
+  if (!ready && !offline && !shared) redirect((await hasShares()) ? '/dashboard/shared' : '/onboarding');
+  const guest = !ready && !offline;
   const member = team.role === 'member';
   // Their own organizations, plus any they're a member of.
   const [all, adding] = await Promise.all([teamChoices(user, true), newOrganization(user, team)]);
@@ -85,23 +94,35 @@ export default async function DashboardLayout({ children, settings }: { children
                   update={update}
                   adminBehind={adminBehind}
                   ready={ready}
+                  guest={guest}
                   hasTeam={hasTeam}
                 />
 
                 <header className='sticky top-0 z-20 flex h-14 items-center gap-1 border-b border-line bg-canvas pl-4 pr-2 lg:hidden'>
-                  <OrgSwitcher phone choices={choices} current={team.ownerId} admin={!member} />
-                  <span className='flex-1' />
-                  <DashboardSearch compact member={member} />
+                  {guest ? (
+                    <span className='flex flex-1 items-center gap-2.5 text-heading font-bold tracking-[-0.02em]'>
+                      <LogoMark className='size-6 shrink-0' />
+                      {site.name}
+                    </span>
+                  ) : (
+                    <>
+                      <OrgSwitcher phone choices={choices} current={team.ownerId} admin={!member} />
+                      <span className='flex-1' />
+                      <DashboardSearch compact member={member} />
+                    </>
+                  )}
                   <NotificationBell phone />
+                  {guest && <AccountMenu phone name={user.name} email={user.email} image={user.image} />}
                 </header>
 
                 <div className='min-w-0 flex-1 pb-20 lg:pb-0'>
-                  <TopBar folders={folders} people={people} admin={!member} />
+                  <TopBar folders={folders} people={people} shared={sharedWithMe()} admin={!member} guest={guest} />
                   {children}
                 </div>
-                <PhoneTabs me={me} />
+                {!guest && <PhoneTabs me={me} />}
                 {settings}
               </div>
+              <Toaster tabs={!guest} />
             </PlaceProvider>
           </OrganizationsProvider>
         </AppActions>

@@ -30,8 +30,8 @@ export function useSignOut() {
   return { busy, signOut };
 }
 
-/** You, at the bottom of the sidebar. Pressing your name opens settings, the theme and sign out. */
-export function AccountMenu({ name, email, image }: { name: string; email: string; image?: string | null }) {
+/** You, at the bottom of the sidebar. Pressing your name opens settings, the theme and sign out. `phone`: only your face, in the bar at the top. */
+export function AccountMenu({ name, email, image, phone = false }: { name: string; email: string; image?: string | null; phone?: boolean }) {
   const router = useRouter();
   const theme = useTheme();
   const { busy, signOut } = useSignOut();
@@ -39,15 +39,21 @@ export function AccountMenu({ name, email, image }: { name: string; email: strin
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        id="account"
-        className="flex h-11 w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-control px-2 text-left font-medium transition-colors duration-75 hover:bg-sunken/60 data-popup-open:bg-sunken"
-      >
-        <Face name={name} image={image} />
-        <span className="min-w-0 flex-1 truncate">{name}</span>
-        <Icon name="chevrons-up-down" size={14} className="text-faint" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent side="top" align="start" sideOffset={6} className="w-62">
+      {phone ? (
+        <DropdownMenuTrigger aria-label="Your account" className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-control">
+          <Face name={name} image={image} />
+        </DropdownMenuTrigger>
+      ) : (
+        <DropdownMenuTrigger
+          id="account"
+          className="flex h-11 w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-control px-2 text-left font-medium transition-colors duration-75 hover:bg-sunken/60 data-popup-open:bg-sunken"
+        >
+          <Face name={name} image={image} />
+          <span className="min-w-0 flex-1 truncate">{name}</span>
+          <Icon name="chevrons-up-down" size={14} className="text-faint" />
+        </DropdownMenuTrigger>
+      )}
+      <DropdownMenuContent side={phone ? "bottom" : "top"} align={phone ? "end" : "start"} sideOffset={6} className="w-62">
         <div className="flex items-center gap-2.5 p-2">
           <Face name={name} image={image} size="lg" />
           <span className="min-w-0 flex-1">

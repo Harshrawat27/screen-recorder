@@ -227,6 +227,18 @@ export async function folderPageLook(ws: Workspace, folderId: string, fresh = fa
   }
 }
 
+/** Whether each of a folder's videos says when it was made: that can be off for all of them, or for one. */
+export async function datesIn(ws: Workspace, folderId: string): Promise<(videoId: string) => boolean> {
+  try {
+    if (!(await ownerFeatures(ws.owner_id)).pageLook) return () => true;
+    const [folder, videos] = await Promise.all([folderPageLook(ws, folderId), read(ws.owner_id, "video")]);
+    return (id) => videos.get(id)?.choice.show.date ?? folder.show.date;
+  } catch (err) {
+    console.error("Could not read which videos show their date", err);
+    return () => false;
+  }
+}
+
 /** What a video follows, for its popup: its folder's name and look, or null when it's in none. */
 export async function folderLookOf(ws: Workspace, videoId: string): Promise<{ id: string; name: string; look: PageLook; colors: LookChoice["colors"] } | null> {
   const id = await videoFolder(ws, videoId);

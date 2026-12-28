@@ -1,12 +1,16 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Icon } from "@/components/app/icon";
+import { Toaster, toast } from "@/components/app/toast";
 import { iconBtn } from "@/components/app/ui";
 import { Picture } from "@/components/app/video-card";
 import { PageLogo } from "@/components/page-logo";
+import { SharedMenu, useOpened } from "@/components/shared-with-me";
 import { setTheme, useTheme } from "@/components/theme-toggle";
 import type { PageColors, PageLogo as Logo } from "@/lib/page-theme";
+import type { SharedItem } from "@/lib/shared-folders";
 import { site } from "@/lib/site";
 
 // What a folder's link opens (app/(main)/f): its logo, its name and its videos, in the folder's own
@@ -14,7 +18,32 @@ import { site } from "@/lib/site";
 
 export type SharedVideo = { id: string; title: string; href: string; thumb: string | null; length: string | null };
 
-export function SharedFolder({ name, logo, colors, videos, badge }: { name: string; logo: Logo | null; colors: PageColors | null; videos: SharedVideo[]; /** "Recorded with Showthrough", as on the video pages. */ badge: boolean }) {
+export function SharedFolder({
+  space,
+  id,
+  name,
+  logo,
+  colors,
+  videos,
+  badge,
+  known,
+  mine,
+}: {
+  space: string;
+  id: string;
+  name: string;
+  logo: Logo | null;
+  colors: PageColors | null;
+  videos: SharedVideo[];
+  /** "Recorded with Showthrough", as on the video pages. */
+  badge: boolean;
+  /** Signed in with a confirmed email: its owner sees that they opened it, if they were added. */
+  known: boolean;
+  /** Shared with this person, who can keep it in their dashboard or leave. */
+  mine: Pick<SharedItem, "by" | "offList"> | null;
+}) {
+  const router = useRouter();
+  useOpened(space, id, known, () => toast("Saved in your dashboard", { label: "Show", run: () => router.push(`/dashboard/shared/${space}/${id}`) }));
   const theme = useTheme();
   const other = theme === "dark" ? "Light colors" : "Dark colors";
   return (
@@ -37,6 +66,16 @@ export function SharedFolder({ name, logo, colors, videos, badge }: { name: stri
           <button type="button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={other} title={other} className={iconBtn()}>
             <Icon name={theme === "dark" ? "sun" : "moon"} size={18} />
           </button>
+        )}
+        {mine && (
+          <SharedMenu
+            page
+            item={{ space, id, name, ...mine }}
+            onLeft={() => {
+              toast(`You left ${name}`, { label: "OK", run: () => {} });
+              router.push("/dashboard/shared");
+            }}
+          />
         )}
       </header>
       <main className="flex-1 pb-12">
@@ -64,6 +103,7 @@ export function SharedFolder({ name, logo, colors, videos, badge }: { name: stri
           . Stored in the sender&rsquo;s own cloud.
         </footer>
       )}
+      <Toaster />
     </div>
   );
 }

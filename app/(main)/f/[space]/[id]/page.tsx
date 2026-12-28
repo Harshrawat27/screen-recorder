@@ -8,10 +8,11 @@ import { clock } from "@/lib/library";
 import { folderPageLook } from "@/lib/page-look";
 import { lightLabel, schemeOf, themeVars } from "@/lib/page-theme";
 import { showsBadge } from "@/lib/plan";
+import { byEmailOnly, isSharedWith, sharer } from "@/lib/shared-folders";
 import { site } from "@/lib/site";
 import { videoFileNames } from "@/lib/video-files-names";
 import { isLocked } from "@/lib/watch";
-import { mediaBase } from "@/lib/watch-access";
+import { getViewer, mediaBase } from "@/lib/watch-access";
 
 // A folder's own link: /f/<space>/<folder>. Every video in it that this person may watch, in the
 // folder's own look. Only on showthrough.com for now: ../domain-proxy sends this address back here.
@@ -64,7 +65,9 @@ export default async function SharedFolderPage({ params }: Props) {
     return <WatchGate folder space={space} id={id} reason={access.reason} team={access.folder?.access === "team"} email={access.email} emailSignIn={emailConfigured()} />;
   }
   const { ws, folder, videos, member } = access;
-  const [{ logo, colors }, badge] = await Promise.all([folderPageLook(ws, id, member), showsBadge(ws.owner_id)]);
+  const viewer = await getViewer();
+  const shared = isSharedWith(folder, viewer, member);
+  const [{ logo, colors }, badge, by] = await Promise.all([folderPageLook(ws, id, member), showsBadge(ws.owner_id), shared ? sharer(ws) : null]);
   return (
     // Painted here on the server, like a video's page: popups and menus stay in our theme.
     <div
@@ -76,10 +79,14 @@ export default async function SharedFolderPage({ params }: Props) {
       {/* What shows when the page is pulled past its end. */}
       {colors && <style>{`html{background:${colors.background}}`}</style>}
       <SharedFolder
+        space={space}
+        id={folder.id}
         name={folder.name}
         logo={logo}
         colors={colors}
         badge={badge}
+        known={Boolean(viewer.id && viewer.email)}
+        mine={by && { by, offList: byEmailOnly(folder, viewer.email ?? "") }}
         videos={videos.map((video) => ({
           id: video.id,
           title: video.title || "Untitled recording",

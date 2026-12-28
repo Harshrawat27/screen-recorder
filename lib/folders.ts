@@ -80,6 +80,11 @@ export async function changeFolder(ws: Workspace, id: string, change: { name?: s
   return call<{ name: string; folder?: Folder }>(ws, `/${id}`, "PATCH", change);
 }
 
+/** Takes one email off its list of people (version 12). Only for whoever that email is. */
+export async function leaveFolder(ws: Workspace, id: string, email: string) {
+  return call<{ ok: true; left: boolean }>(ws, `/${id}/leave`, "POST", { email });
+}
+
 export async function deleteFolder(ws: Workspace, id: string) {
   return call<{ ok: true }>(ws, `/${id}`, "DELETE");
 }

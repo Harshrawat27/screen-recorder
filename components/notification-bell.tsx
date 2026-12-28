@@ -4,16 +4,21 @@ import { Popover } from '@base-ui/react/popover';
 import Link from 'next/link';
 import { useState, useSyncExternalStore } from 'react';
 import { Icon } from '@/components/app/icon';
-import { Face, Light, iconBtn, tab as tabClass } from '@/components/app/ui';
+import { Badge, Face, Light, iconBtn, tab as tabClass } from '@/components/app/ui';
+import { FolderMark } from '@/components/page-logo';
 import { openUpgrade } from '@/components/upgrade';
+import type { ShareNotice } from '@/lib/shared-folders';
 
 // The bell in the dashboard's top bar: new comments and reactions on your videos. They're kept
 // in your own Cloudflare. The list loads when the dashboard opens; after that a live connection
 // to your own Worker (a Durable Object in your Cloudflare) pushes new ones the moment they
 // happen. If that connection drops, it reconnects and reloads the list, so nothing is missed;
 // coming back to the tab reloads it too. Opening the bell marks everything read.
+//
+// Shared folders are in it as well, for everyone: also on the free plan and without a Cloudflare, where
+// the rest of the bell is off.
 
-type Item = {
+type VideoItem = {
   id: string;
   kind: 'comment' | 'reply' | 'reaction' | 'watched' | 'first_view';
   videoTitle: string | null;
@@ -25,6 +30,8 @@ type Item = {
   read: boolean;
   href: string;
 };
+/** Comments and views are about a video; the others are about a shared folder (lib/shared-folders.ts). */
+type Item = VideoItem | ShareNotice;
 
 type Data = { enabled: boolean; reason?: string; unread: number; items: Item[]; space?: string; live?: string };
 
@@ -108,7 +115,7 @@ const store = (() => {
   const markRead = () => void fetch('/api/notifications', { method: 'POST' }).catch(() => {});
 
   /** A notification pushed by the Worker: add it to the top, and count it unless a bell is open. */
-  function receive(item: Omit<Item, 'href'> & { videoId: string; commentId: string | null }) {
+  function receive(item: Omit<VideoItem, 'href'> & { videoId: string; commentId: string | null }) {
     if (!data || data.items.some((i) => i.id === item.id)) return;
     const seen = openBells > 0;
     const shown = { ...item, read: seen, href: hrefFor(data.space ?? '', item) };
@@ -219,6 +226,54 @@ const store = (() => {
   };
 })();
 
+function Mark({ item }: { item: Item }) {
+  if (item.kind === 'folder_shared') return <FolderMark name={item.folder.name} logo={item.folder.logo} size='lg' />;
+  if (item.kind === 'first_view') {
+    return (
+      <span aria-hidden className='grid size-9 shrink-0 place-items-center rounded-full bg-sunken text-text'>
+        <Icon name='eye' size={17} />
+      </span>
+    );
+  }
+  return <Face name={item.actor.name} image={item.actor.image} size='lg' />;
+}
+
+function AboutFolder({ item: { kind, actor, folder } }: { item: ShareNotice }) {
+  const name = <span className='break-words font-semibold'>{folder.name}</span>;
+  return (
+    <>
+      <p>
+        <span className='font-semibold'>{actor.name}</span> {kind === 'folder_shared' ? <>shared {name} with you</> : kind === 'folder_left' ? <>left {name}</> : <>opened {name}</>}
+      </p>
+      {folder.videos !== null && (
+        <p className='mt-0.5 text-muted'>
+          {folder.videos} video{folder.videos === 1 ? '' : 's'}
+        </p>
+      )}
+    </>
+  );
+}
+
+function AboutVideo({ item: n }: { item: VideoItem }) {
+  if (n.kind === 'first_view') {
+    return (
+      <p>
+        <span className='font-semibold'>{n.videoTitle || 'Your video'}</span> got its first view
+      </p>
+    );
+  }
+  return (
+    <>
+      <p>
+        <span className='font-semibold'>{n.actor.name}</span>{' '}
+        {n.kind === 'comment' ? 'commented on' : n.kind === 'reply' ? 'replied to your comment on' : n.kind === 'watched' ? 'watched' : <>reacted {n.emoji} to</>}{' '}
+        <span className='font-semibold'>{n.videoTitle || 'your video'}</span>
+      </p>
+      {(n.kind === 'comment' || n.kind === 'reply') && n.body && <p className='mt-0.5 line-clamp-2 text-muted'>“{n.body}”</p>}
+    </>
+  );
+}
+
 export function NotificationBell({ phone = false }: { phone?: boolean }) {
   const data = useSyncExternalStore(store.subscribe, store.get, () => null);
   const [open, setOpen] = useState(false);
@@ -226,8 +281,8 @@ export function NotificationBell({ phone = false }: { phone?: boolean }) {
 
   const onOpenChange = (next: boolean) => {
     if (next === open) return;
-    // Free plan: the bell is there, and pressing it offers the upgrade.
-    if (next && data?.reason === 'plan') return openUpgrade('notifications');
+    // Free plan: the bell is there, and pressing it offers the upgrade. Unless it has something to say.
+    if (next && data?.reason === 'plan' && !data.items.length) return openUpgrade('notifications');
     setOpen(next);
     if (next) store.opened();
     else store.closed();
@@ -235,7 +290,9 @@ export function NotificationBell({ phone = false }: { phone?: boolean }) {
 
   const unread = data?.unread ?? 0;
   const all = data?.items ?? [];
-  const kinds = TABS.find((t) => t.key === tab)?.kinds;
+  // Only about shared folders: the rest is off, and why is said below them.
+  const only = Boolean(data && !data.enabled && all.length);
+  const kinds = only ? null : TABS.find((t) => t.key === tab)?.kinds;
   const items = kinds ? all.filter((i) => (kinds as readonly string[]).includes(i.kind)) : all;
   const unseen = (key: Tab) => {
     const k = TABS.find((t) => t.key === key)?.kinds;
@@ -256,9 +313,9 @@ export function NotificationBell({ phone = false }: { phone?: boolean }) {
             relative to the window ("fixed"): it doesn't have to be moved on every scroll, which made it shake. */}
         <Popover.Positioner side='bottom' align={phone ? 'end' : 'start'} sideOffset={6} collisionPadding={8} positionMethod='fixed' className='z-[200]'>
           <Popover.Popup className='flex max-h-(--available-height) w-[min(420px,calc(100vw-24px))] flex-col origin-[var(--transform-origin)] overflow-hidden rounded-card bg-surface shadow-pop outline-none transition duration-150 data-[ending-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[starting-style]:opacity-0'>
-            <div className='shrink-0 border-b border-line px-4 pt-3'>
+            <div className={`shrink-0 border-b border-line px-4 pt-3 ${only ? 'pb-3' : ''}`}>
               <Popover.Title className='text-heading'>Notifications</Popover.Title>
-              <div role='tablist' aria-label='Show' className='mt-3 flex gap-5'>
+              <div role='tablist' aria-label='Show' className={`mt-3 flex gap-5 ${only ? 'hidden' : ''}`}>
                 {TABS.map((t) => (
                   <button
                     key={t.key}
@@ -282,36 +339,13 @@ export function NotificationBell({ phone = false }: { phone?: boolean }) {
               <ul className='max-h-[460px] min-h-0 overflow-y-auto overscroll-contain p-1'>
                 {items.map((n) => (
                   <li key={n.id}>
-                    <Link
-                      href={n.href}
-                      onClick={() => setOpen(false)}
-                      className='flex gap-3 rounded-control px-3 py-2.5 hover:bg-sunken'
-                    >
-                      {n.kind === 'first_view' ? (
-                        <span aria-hidden className='grid size-9 shrink-0 place-items-center rounded-full bg-sunken text-text'>
-                          <Icon name='eye' size={17} />
-                        </span>
-                      ) : (
-                        <Face name={n.actor.name} image={n.actor.image} size='lg' />
-                      )}
+                    <Link href={n.href ?? '/dashboard'} prefetch={false} onClick={() => setOpen(false)} className='flex gap-3 rounded-control px-3 py-2.5 hover:bg-sunken'>
+                      <Mark item={n} />
                       <div className='min-w-0 flex-1'>
-                        {n.kind === 'first_view' ? (
-                          <p>
-                            <span className='font-semibold'>{n.videoTitle || 'Your video'}</span> got its first view
-                          </p>
-                        ) : (
-                          <p>
-                            <span className='font-semibold'>{n.actor.name}</span>{' '}
-                            {n.kind === 'comment' ? 'commented on' : n.kind === 'reply' ? 'replied to your comment on' : n.kind === 'watched' ? 'watched' : <>reacted {n.emoji} to</>}{' '}
-                            <span className='font-semibold'>{n.videoTitle || 'your video'}</span>
-                          </p>
-                        )}
-                        {(n.kind === 'comment' || n.kind === 'reply') && n.body && (
-                          <p className='mt-0.5 line-clamp-2 text-muted'>“{n.body}”</p>
-                        )}
+                        {'folder' in n ? <AboutFolder item={n} /> : <AboutVideo item={n} />}
                         <p className='mt-0.5 text-small text-faint'>
                           {ago(n.createdAt)}
-                          {n.atSec !== null && <>, at {clock(n.atSec)}</>}
+                          {'atSec' in n && n.atSec != null && <>, at {clock(n.atSec)}</>}
                         </p>
                       </div>
                       {!n.read && <span role='img' aria-label='New'><Light className='mx-1 mt-1.5' /></span>}
@@ -320,6 +354,22 @@ export function NotificationBell({ phone = false }: { phone?: boolean }) {
                 ))}
               </ul>
             )}
+            {only &&
+              (data?.reason === 'plan' ? (
+                <button
+                  type='button'
+                  onClick={() => {
+                    onOpenChange(false);
+                    openUpgrade('notifications');
+                  }}
+                  className='flex min-h-11 shrink-0 cursor-pointer items-center gap-3 border-t border-line px-4 text-left text-muted hover:text-text'
+                >
+                  <span className='flex-1'>Comments, reactions and views</span>
+                  <Badge tone='line'>Individual</Badge>
+                </button>
+              ) : (
+                <p className='shrink-0 border-t border-line px-4 py-3 text-small text-muted'>{emptyText(data)}</p>
+              ))}
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>

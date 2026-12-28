@@ -26,11 +26,18 @@ export function PageLogo({ logo, colors, box, className = "" }: { logo: Pick<Log
   );
 }
 
-const marks = { sm: { box: 16, className: "size-4 rounded-[4px] text-[9px]" }, md: { box: 24, className: "size-6 rounded-[6px] text-xs" } };
+const marks = { sm: { box: 16, className: "size-4 rounded-[4px] text-[9px]" }, badged: { box: 20, className: "size-5 rounded-[5px] text-[10px]" }, md: { box: 24, className: "size-6 rounded-[6px] text-xs" }, lg: { box: 36, className: "size-9 rounded-control text-sm" } };
 
 /** A folder in a list: its logo, or our folder. A wide logo can't be read this small, so it's the folder's first letter. */
 export function FolderMark({ name, logo, size = "sm" }: { name: string; logo?: Logo | null; size?: keyof typeof marks }) {
   const { box, className } = marks[size];
+  if (!logo && size === "lg") {
+    return (
+      <span aria-hidden className={`${className} grid shrink-0 place-items-center bg-sunken`}>
+        <Icon name="folder" size={18} />
+      </span>
+    );
+  }
   if (!logo) return <Icon name="folder" size={box === 16 ? undefined : 18} />;
   if (logo.width > logo.height * 1.6) {
     return (

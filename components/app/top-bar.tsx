@@ -1,37 +1,89 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { Suspense, use, useState } from "react";
 import { useActions } from "@/components/app/actions";
 import { Icon } from "@/components/app/icon";
 import { PLACES, PlaceLink, usePlace } from "@/components/app/nav";
 import { useReady } from "@/components/app/ready";
-import { Light, btn } from "@/components/app/ui";
+import { copyFolderLink, toast } from "@/components/app/toast";
+import { Light, btn, iconBtn } from "@/components/app/ui";
 import { FolderMenu } from "@/components/folder-ui";
 import { PageLogo } from "@/components/page-logo";
+import { SharedBy, SharedMark, SharedMenu } from "@/components/shared-with-me";
 import { Block } from "@/components/skeletons";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { FolderItem } from "@/lib/dashboard-data";
+import type { SharedItem } from "@/lib/shared-folders";
 
 export type Folders = Promise<FolderItem[]>;
 export type People = Promise<{ id: string; name: string }[]>;
+type Shared = Promise<SharedItem[]>;
 
 /**
  * The bar above every page: where you are on the left, Add and Record on the right. It's part of
  * the frame (dashboard/layout.tsx), not of the pages, so it stays put while pages change and only
  * the heading's words are different. Pages don't draw one of their own.
  */
-export function TopBar({ folders, people, admin }: { folders: Folders; people: People; admin: boolean }) {
+export function TopBar({ folders, people, shared, admin, guest }: { folders: Folders; people: People; shared: Shared; admin: boolean; /** Only has folders shared with them. */ guest: boolean }) {
+  const place = usePlace();
+  // Nothing to add to someone else's folder.
+  const theirs = guest || inside(place, SHARED) !== null;
   return (
     <header className="flex h-14 items-center gap-2 px-4 lg:sticky lg:top-0 lg:z-20 lg:border-b lg:border-line lg:bg-canvas lg:pl-8 lg:pr-5">
-      <Heading folders={folders} people={people} admin={admin} />
-      <AddMenu />
-      <RecordButton />
+      {theirs ? <SharedHeading place={place} shared={shared} guest={guest} /> : <Heading folders={folders} people={people} admin={admin} />}
+      {!theirs && (
+        <>
+          <AddMenu />
+          <RecordButton />
+        </>
+      )}
     </header>
   );
 }
 
 const h1 = "min-w-0 truncate text-title lg:text-heading";
 const inside = (place: string, href: string) => (place.startsWith(href) ? decodeURIComponent(place.slice(href.length)) : null);
+
+const SHARED = "/dashboard/shared";
+
+function SharedHeading({ place, shared, guest }: { place: string; shared: Shared; guest: boolean }) {
+  const at = inside(place, `${SHARED}/`);
+  if (!at) return <h1 className={h1}>Shared with me</h1>;
+  return (
+    <>
+      {!guest && <Crumb href={SHARED} label="Shared with me" />}
+      <Suspense fallback={<Block className="h-4 w-32" />}>
+        <SharedName key={at} at={at} shared={shared} guest={guest} />
+      </Suspense>
+    </>
+  );
+}
+
+function SharedName({ at, shared, guest }: { at: string; shared: Shared; guest: boolean }) {
+  const item = use(shared).find((i) => `${i.space}/${i.id}` === at);
+  const router = useRouter();
+  if (!item) return <h1 className={h1}>Shared folder</h1>;
+  const left = () => {
+    toast(`You left ${item.name}`, { label: "OK", run: () => {} });
+    router.push(guest ? SHARED : "/dashboard");
+    router.refresh();
+  };
+  return (
+    <>
+      <PlaceLink href={SHARED} aria-label="Shared with me" className={iconBtn("lg", `-ml-2.5 size-11! ${guest ? "lg:hidden!" : "sm:hidden!"}`)}>
+        <Icon name="chevron-left" size={20} />
+      </PlaceLink>
+      <span className="mr-1.5 flex shrink-0" title={`Shared by ${item.by.name}`}>
+        <SharedMark item={item} size="md" ring="ring-canvas" />
+      </span>
+      <h1 className={h1}>{item.name}</h1>
+      <span className="flex-1" />
+      <SharedBy by={item.by} className="max-sm:hidden" />
+      <SharedMenu item={item} onLeft={left} />
+    </>
+  );
+}
 
 function Heading({ folders, people, admin }: { folders: Folders; people: People; admin: boolean }) {
   const place = usePlace();
@@ -79,7 +131,7 @@ function FolderName({ id, folders, admin }: { id: string; folders: Folders; admi
       {folder ? <h1 className={h1}>{folder.name}</h1> : <Block className="h-4 w-32" />}
       <span className="flex-1" />
       {/* A team's folders are shared; changing or deleting them is for the admin. */}
-      {folder && admin && <FolderMenu id={folder.id} name={folder.name} videos={folder.videos} locked={folder.locked} space={space} />}
+      {folder && admin && <FolderMenu id={folder.id} name={folder.name} videos={folder.videos} locked={folder.locked} people={folder.people} space={space} />}
       {folder && space && <CopyFolderLink space={space} id={folder.id} />}
     </>
   );
@@ -90,7 +142,7 @@ function CopyFolderLink({ space, id }: { space: string; id: string }) {
   const { ready } = useReady();
   const [copied, setCopied] = useState(false);
   async function copy() {
-    await navigator.clipboard?.writeText(`${window.location.origin}/f/${space}/${id}`).catch(() => {});
+    await copyFolderLink(space, id);
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1500);
   }

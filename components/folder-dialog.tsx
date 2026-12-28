@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useLogoDrop } from "@/components/app/logo";
+import { toastSendLink } from "@/components/app/toast";
 import { btn, input } from "@/components/app/ui";
 import { type Draft, LoadingFields, LogoField, PagePreview, PlanNeeded, ShowField, ThemeField, body, draftOf, foot, head, keepLogo } from "@/components/page-look";
 import { ANYONE, LockAsk, type OpenProblem, type OpenStart, OpenField, type Opening, rulesToSave } from "@/components/folder-watch";
@@ -105,7 +106,7 @@ function Fields({ folder, space, start, busy, setBusy, onClose, onDelete }: { fo
       const logo = await keepLogo(space, draft.logo);
       setDraft((d) => ({ ...d, logo }));
       const look = choiceFor({ ...draft, logo }, DEFAULT, before, mixed);
-      const { folder: made } = await send(
+      const { folder: made, added } = await send(
         folder ? `/api/folders/${folder.id}` : "/api/folders",
         folder ? "PATCH" : "POST",
         // A folder without any choices saves nothing more than its name.
@@ -113,6 +114,8 @@ function Fields({ folder, space, start, busy, setBusy, onClose, onDelete }: { fo
       );
       setAsks(null);
       setSaved(true);
+      const saved = made?.id ?? folder?.id;
+      if (added && saved) toastSendLink(space, saved);
       refresh(() => {
         if (made) router.push(`/dashboard/folders/${made.id}`);
         router.refresh();
@@ -245,10 +248,10 @@ class Asks extends Error {
   }
 }
 
-async function send(url: string, method: string, data: unknown): Promise<{ folder?: { id: string } }> {
+async function send(url: string, method: string, data: unknown): Promise<{ folder?: { id: string }; /** People and companies who are new, and need the link. */ added?: number }> {
   const res = await fetch(url, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(data) }).catch(() => null);
   if (res?.status === 402) throw new PlanNeeded();
-  const answer = (await res?.json().catch(() => ({}))) as { error?: string; following?: number; folder?: { id: string } };
+  const answer = (await res?.json().catch(() => ({}))) as { error?: string; following?: number; folder?: { id: string }; added?: number };
   if (answer?.error === "asks") throw new Asks(answer.following ?? 1);
   if (answer?.error === "update_needed") throw new Error("This needs an update first. Reload the page, then try again.");
   // The server names what's wrong with a word, or says it in a sentence.

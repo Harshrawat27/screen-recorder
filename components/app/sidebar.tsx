@@ -2,16 +2,18 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { AccountMenu } from "@/components/account-menu";
 import { Icon } from "@/components/app/icon";
-import { FolderLinks, NewFolderIcon, PlaceLink, SidebarNav } from "@/components/app/nav";
+import { FolderLinks, NewFolderIcon, PlaceLink, SharedLinks, SidebarNav } from "@/components/app/nav";
 import { type OrgChoice, OrgSwitcher } from "@/components/app/org-switcher";
 import { Meter } from "@/components/app/ui";
 import { DashboardSearch } from "@/components/dashboard-search";
 import { NotificationBell } from "@/components/notification-bell";
+import { SetupBox } from "@/components/shared-with-me";
 import { LogoMark } from "@/components/ui";
 import { UpdateBox } from "@/components/update-box";
 import { folderListOf, libraryOf, storageOf } from "@/lib/dashboard-data";
 import type { Workspace } from "@/lib/db";
 import { videosBy } from "@/lib/library";
+import { sharedWithMe } from "@/lib/shared-folders";
 import { site } from "@/lib/site";
 import { type Person, type TeamContext, firstName, teamPeople } from "@/lib/team";
 import type { UpdateInfo } from "@/lib/updates";
@@ -20,6 +22,8 @@ import { FREE, money, size, storageCost } from "@/lib/usage";
 // The left side of the dashboard, the same on every page: where you are (the organization), search,
 // the five places, folders, whose Cloudflare the videos are in, and you. What comes from their
 // Cloudflare fills in when it arrives, so the page never waits for it.
+
+const aside = "hidden border-r border-line bg-ground px-2.5 pb-2.5 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-60 lg:shrink-0 lg:flex-col";
 
 type Me = { id: string; name: string; email: string; image?: string | null };
 
@@ -30,6 +34,7 @@ export function Sidebar({
   update,
   adminBehind,
   ready,
+  guest,
   hasTeam,
 }: {
   user: Me;
@@ -39,21 +44,42 @@ export function Sidebar({
   adminBehind: boolean;
   /** Set up to record. Before that only On this device works. */
   ready: boolean;
+  /** Not set up, and here for a folder someone shared: only that, and a way to set up. */
+  guest: boolean;
   /** The plan has team members and the Cloudflare part supports them. */
   hasTeam: boolean;
 }) {
   const member = team.role === "member";
   const ws = team.workspace;
   const me = { id: user.id, name: user.name, image: user.image ?? null };
+  const top = (
+    <div className="flex h-14 shrink-0 items-center gap-1 pl-0.5">
+      <PlaceLink href={guest ? "/dashboard/shared" : "/dashboard"} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-control pl-1.5 text-heading font-bold tracking-[-0.02em]">
+        <LogoMark className="size-6 shrink-0" />
+        {site.name}
+      </PlaceLink>
+      <NotificationBell />
+    </div>
+  );
+  if (guest) {
+    return (
+      <aside className={aside}>
+        {top}
+        <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pb-4 [&>:first-child]:mt-0">
+          <Suspense>
+            <Shared />
+          </Suspense>
+        </div>
+        <div className="flex shrink-0 flex-col gap-2">
+          <SetupBox />
+          <AccountMenu name={user.name} email={user.email} image={user.image} />
+        </div>
+      </aside>
+    );
+  }
   return (
-    <aside className="hidden border-r border-line bg-ground px-2.5 pb-2.5 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-60 lg:shrink-0 lg:flex-col">
-      <div className="flex h-14 shrink-0 items-center gap-1 pl-0.5">
-        <PlaceLink href="/dashboard" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-control pl-1.5 text-heading font-bold tracking-[-0.02em]">
-          <LogoMark className="size-6 shrink-0" />
-          {site.name}
-        </PlaceLink>
-        <NotificationBell />
-      </div>
+    <aside className={aside}>
+      {top}
       <OrgSwitcher choices={choices} current={team.ownerId} admin={!member} />
       <div className="pb-3 pt-2">
         <DashboardSearch member={member} />
@@ -74,6 +100,9 @@ export function Sidebar({
             </Suspense>
           </>
         )}
+        <Suspense>
+          <Shared />
+        </Suspense>
       </div>
 
       <div className="flex shrink-0 flex-col gap-2">
@@ -104,6 +133,11 @@ async function Places({ user, team, ready, hasTeam }: { user: { id: string; name
       limited={!ready}
     />
   );
+}
+
+/** What they opened. What's waiting for them is in the bell. */
+async function Shared() {
+  return <SharedLinks items={(await sharedWithMe()).filter((item) => !item.fresh)} />;
 }
 
 async function Folders({ ws }: { ws: Workspace | null }) {

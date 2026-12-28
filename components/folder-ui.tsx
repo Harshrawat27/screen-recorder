@@ -6,7 +6,8 @@ import { useContinue, useReady } from "@/components/app/ready";
 import { Icon } from "@/components/app/icon";
 import { FolderDialog } from "@/components/folder-dialog";
 import { MoveAsk, type OpenStart } from "@/components/folder-watch";
-import { Field, btn, iconBtn, input, radio } from "@/components/app/ui";
+import { WatchDialog, type WatchStart } from "@/components/watch-dialog";
+import { Face, Field, btn, iconBtn, input, radio } from "@/components/app/ui";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { type WatchRules } from "@/lib/watch";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -96,8 +97,8 @@ export function NameDialog({ open, onClose, onSave }: { open: boolean; onClose: 
 }
 
 /** Settings and delete, in the top bar of a folder's own page. */
-export function FolderMenu({ id, name, videos, locked, space }: { id: string; name: string; videos: number; /** Not open to everyone. */ locked: boolean; space: string }) {
-  const [dialog, setDialog] = useState<"settings" | "delete" | null>(null);
+export function FolderMenu({ id, name, videos, locked, people = [], space }: { id: string; name: string; videos: number; /** Not open to everyone. */ locked: boolean; /** The first ones on its list, when it has one. */ people?: string[]; space: string }) {
+  const [dialog, setDialog] = useState<"settings" | "delete" | "people" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const router = useRouter();
@@ -116,6 +117,17 @@ export function FolderMenu({ id, name, videos, locked, space }: { id: string; na
       { as: `folder:${rest}` },
     );
   });
+  const [wanted, setWanted] = useState<WatchStart>();
+  const openPeople = (on?: WatchStart) => {
+    setWanted(on);
+    setDialog("people");
+  };
+  // The same, from "Who can open".
+  useContinue("open", (rest) => {
+    const [folder, on] = rest.split(":");
+    if (folder !== id) return false;
+    ready("folderLock", () => openPeople(on as WatchStart), { as: `open:${rest}` });
+  });
 
   async function remove() {
     setBusy(true);
@@ -132,11 +144,31 @@ export function FolderMenu({ id, name, videos, locked, space }: { id: string; na
 
   return (
     <>
+      {people.length > 0 && (
+        <button type="button" onClick={() => openPeople()} className={btn("quiet", "md", "max-sm:hidden!")}>
+          <span aria-hidden className="flex">
+            {people.map((who, i) =>
+              who.startsWith("@") ? (
+                <span key={who} className={`grid size-6 place-items-center rounded-[6px] bg-sunken ring-2 ring-canvas ${i ? "-ml-1.5" : ""}`}>
+                  <Icon name="building-2" size={13} />
+                </span>
+              ) : (
+                <Face key={who} name={who} size="sm" className={`ring-2 ring-canvas ${i ? "-ml-1.5" : ""}`} />
+              ),
+            )}
+          </span>
+          Shared
+        </button>
+      )}
       <DropdownMenu>
         <DropdownMenuTrigger aria-label="Folder options" className={iconBtn()}>
           <Icon name="ellipsis" size={18} />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" sideOffset={6} className="w-48">
+          <DropdownMenuItem onClick={() => openPeople()}>
+            <Icon name="users" />
+            Who can open it
+          </DropdownMenuItem>
           <DropdownMenuItem
             onClick={() => {
               setStart(undefined);
@@ -153,6 +185,8 @@ export function FolderMenu({ id, name, videos, locked, space }: { id: string; na
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+
+      <WatchDialog space={space} id={id} folder={name} open={dialog === "people"} start={wanted} onClose={() => setDialog(null)} onSaved={() => router.refresh()} />
 
       <FolderDialog folder={{ id, name }} space={space} open={dialog === "settings"} start={start} onClose={() => setDialog(null)} onDelete={() => setDialog("delete")} />
 
