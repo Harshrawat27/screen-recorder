@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function Privacy() {
   return (
-    <LegalPage title="Privacy" updated="27 December 2026" path="/privacy">
+    <LegalPage title="Privacy" updated="28 December 2026" path="/privacy">
       <p>
         {site.name} is a screen recorder (a website and a Chrome extension) built so that your recordings live in your
         own Cloudflare account, not ours. This page explains what we keep, what passes through our services, and what
@@ -42,6 +42,16 @@ export default function Privacy() {
         <li>
           <strong>Your organizations:</strong> their names and logos, who is in them, the email addresses you invite, and
           your own domain for share links if you add one.
+        </li>
+        <li>
+          <strong>Your pages:</strong> the logos and colors you choose for your video and folder pages, and which parts
+          you show on them.
+        </li>
+        <li>
+          <strong>Folders you share with certain people:</strong> the email address of each person you add, or who opens
+          the folder because you added their company. We also keep when you added them, when they opened or left the
+          folder, and the notifications about it. We use this to show the folder in their dashboard and for
+          notifications. We keep the email address until the person is taken off the list or the folder is deleted.
         </li>
         <li>When you connected the Chrome extension to your account.</li>
       </ul>
@@ -77,21 +87,26 @@ export default function Privacy() {
           created during setup), not on our servers.
         </li>
         <li>
-          Unless you choose who can watch, anyone with a share link can watch that video. Only share links with people you
-          want to see it.
+          Unless you choose who can watch, anyone with a share link can watch that video, and anyone with a
+          folder&rsquo;s link can watch the videos in it. Only share links with people you want to see them.
         </li>
       </ul>
 
       <h2>Who can watch</h2>
       <ul>
         <li>
-          With Team and Business, you can set a password, or let in only your team or only people you add. Your choice, the
-          emails and companies you add, and the password are stored in your Cloudflare account, not on our servers. The
-          password is stored scrambled (as a hash), so nobody can read it there.
+          With Team and Business, you can set a password for a video or a folder, or let in only your team or only people
+          you add. Your choice, the emails and companies you add, and the password are stored in your Cloudflare account.
+          The password is stored scrambled (as a hash), so nobody can read it there.
         </li>
         <li>
-          When someone opens a video that&rsquo;s only for a team or for certain people, our server checks the account they
-          signed in with. We don&rsquo;t keep a record of these checks.
+          For a video, we don&rsquo;t store any of this on our servers. For a folder, we also store email addresses, as
+          described under &ldquo;What we store about you&rdquo;.
+        </li>
+        <li>
+          When someone opens a video or folder that&rsquo;s only for a team or for certain people, our server checks the
+          account they signed in with. For videos, we don&rsquo;t keep a record of these checks. For a folder, we save when
+          the people it was shared with first and last opened it, and its owner can see this.
         </li>
         <li>
           Our server checks the password you type and doesn&rsquo;t keep it. If it&rsquo;s right, we set a cookie for 24
@@ -176,7 +191,7 @@ export default function Privacy() {
           When you sign in, we link these visits to your {site.name} account using an internal ID, never your email. We
           also note when you buy, connect Cloudflare and connect the extension, so we can see where people get stuck.
         </li>
-        <li>PostHog and the Google Ads tag don&rsquo;t run on shared video pages, so people watching your recordings aren&rsquo;t tracked.</li>
+        <li>PostHog and the Google Ads tag don&rsquo;t run on shared video and folder pages, so people watching your recordings aren&rsquo;t tracked.</li>
         <li>
           Visitors in Europe (the EU, EEA, UK and Switzerland) are asked first, and PostHog loads only if they choose
           Allow. The Google Ads tag follows the same choice. Everyone else can turn both off at any time: choose Cookie
