@@ -3,6 +3,7 @@ import { nextCookies } from "better-auth/next-js";
 import { emailOTP } from "better-auth/plugins";
 import { pool } from "@/lib/db";
 import { layout, sendEmail } from "@/lib/email";
+import { perRequest } from "@/lib/request-scope";
 import { NEXT_HEADER, safeNext } from "@/lib/safe-next";
 import { site } from "@/lib/site";
 
@@ -50,11 +51,16 @@ async function sendCode({ email, otp, type }: { email: string; otp: string; type
 //
 // This is not where the Cloudflare connection happens: that runs in the user's
 // browser so our server never holds their Cloudflare access.
-export const auth = betterAuth({
+//
+// One for each request on Cloudflare: it starts work and remembers promises that belong to whoever came
+// first, and the next visitor can't use those there (lib/request-scope.ts).
+const makeAuth = () => betterAuth({
   appName: "Showthrough",
   baseURL: process.env.BETTER_AUTH_URL,
   secret: process.env.BETTER_AUTH_SECRET,
   database: pool,
+  // Its tables are looked after by hand (README.md): comparing them on every start only costs time.
+  advanced: { database: { validateSchema: false } },
   socialProviders: {
     google: {
       clientId: process.env.GOOGLE_CLIENT_ID as string,
@@ -92,6 +98,14 @@ export const auth = betterAuth({
     }),
     nextCookies(), // must stay last
   ],
+});
+
+const authOf = perRequest(makeAuth);
+
+/** Used like what betterAuth() gives back; which one it is gets decided when it's used. */
+export const auth = new Proxy({} as ReturnType<typeof makeAuth>, {
+  has: (_, key) => key in authOf(),
+  get: (_, key) => Reflect.get(authOf(), key),
 });
 
 export type Session = typeof auth.$Infer.Session;
