@@ -64,18 +64,6 @@ export type Purchase = {
   created_at: Date;
 };
 
-/**
- * How many accounts have bought on the site so far (refunds give the spot back). AppSumo
- * redemptions don't count, so they never use up the early-bird spots.
- */
-export async function soldCount(): Promise<number> {
-  await ensureSchema();
-  const { rows } = await pool.query<{ n: string }>(
-    "select count(distinct user_id) as n from purchase where status = 'paid' and tier not in ('appsumo', 'appsumo_individual', 'appsumo_team', 'mac', 'mac_early', 'mac_appsumo', 'mac_appsumo_ind', 'mac_appsumo_up')",
-  );
-  return Number(rows[0]?.n ?? 0);
-}
-
 export async function getPurchase(userId: string): Promise<Purchase | null> {
   await ensureSchema();
   const { rows } = await pool.query<Purchase>(
@@ -307,18 +295,6 @@ export function verifyWebhook(body: string, headers: Headers): boolean {
     const given = Buffer.from(value, "base64");
     return given.length === expected.length && timingSafeEqual(given, expected);
   });
-}
-
-/** For the marketing pages: how many have sold and what's on sale now. Never throws. */
-export async function currentOffer(): Promise<{ sold: number; tier: Tier | null; price: number }> {
-  let sold = 0;
-  try {
-    sold = await soldCount();
-  } catch (err) {
-    console.error("Could not count purchases", err);
-  }
-  const tier = tierOf("individual");
-  return { sold, tier, price: tier.price };
 }
 
 // ---- Mac license keys ----------------------------------------------------------------------

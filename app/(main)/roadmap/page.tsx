@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FinalCta, SiteFooter } from "@/components/home-sections";
-import { currentOffer } from "@/lib/billing";
+import { INDIVIDUAL_PRICE } from "@/lib/pricing";
 import { SiteNav } from "@/components/site-nav";
 import { CheckIcon } from "@/components/ui";
 import { site } from "@/lib/site";
@@ -152,7 +152,6 @@ const more: { title: string; body: string }[] = [
 ];
 
 export default async function RoadmapPage() {
-  const offer = await currentOffer();
   return (
     <>
       <SiteNav />
@@ -162,7 +161,7 @@ export default async function RoadmapPage() {
             What&rsquo;s coming next
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-muted">
-            We ship every week. Here&rsquo;s what&rsquo;s already done and what we&rsquo;re building next. Everyone who buys at ${offer.price} gets every one of
+            We ship every week. Here&rsquo;s what&rsquo;s already done and what we&rsquo;re building next. Everyone who buys at ${INDIVIDUAL_PRICE} gets every one of
             these updates free, forever.
           </p>
         </section>
@@ -271,7 +270,7 @@ export default async function RoadmapPage() {
           </div>
         </section>
 
-        <FinalCta price={offer.price} />
+        <FinalCta price={INDIVIDUAL_PRICE} />
       </main>
       <SiteFooter />
     </>

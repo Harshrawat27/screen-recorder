@@ -480,7 +480,7 @@ export function PlanCards({ locale = "en", className = "" }: { locale?: Locale; 
   );
 }
 
-export function Pricing({ notice, locale = "en" }: { sold?: number; price?: number; notice?: React.ReactNode; locale?: Locale }) {
+export function Pricing({ notice, locale = "en" }: { price?: number; notice?: React.ReactNode; locale?: Locale }) {
   const copy = homeCopy(locale);
   const t = copy.pricing;
   const s = copy.savings;

@@ -7,7 +7,6 @@ import { money, pricingPageCopy } from "@/lib/i18n/pricing-page";
 import { BUSINESS_PRICE, INDIVIDUAL_PRICE, TEAM_PRICE } from "@/lib/pricing";
 import { breadcrumbSchema } from "@/lib/schema";
 import { RootShell, baseMetadata } from "@/app/root-shell";
-import { currentOffer } from "@/lib/billing";
 import { type OtherLocale, localePath, ogLocales } from "@/lib/i18n";
 import { guideCopies } from "@/lib/i18n/guide";
 import { homeCopy } from "@/lib/i18n/home";
@@ -38,7 +37,7 @@ export function homeMetadata(locale: OtherLocale): Metadata {
 }
 
 export async function HomeRoute({ locale }: { locale: OtherLocale }) {
-  const { sold, price } = await currentOffer();
+  const price = INDIVIDUAL_PRICE;
   const t = homeCopy(locale);
   return (
     <>
@@ -55,7 +54,7 @@ export async function HomeRoute({ locale }: { locale: OtherLocale }) {
           ],
         }}
       />
-      <LocalizedHome locale={locale} price={price} sold={sold} />
+      <LocalizedHome locale={locale} price={price} />
     </>
   );
 }
@@ -66,7 +65,7 @@ export function pricingMetadata(locale: OtherLocale): Metadata {
 }
 
 export async function PricingRoute({ locale }: { locale: OtherLocale }) {
-  const { price } = await currentOffer();
+  const price = INDIVIDUAL_PRICE;
   return (
     <>
       <JsonLd

@@ -4,7 +4,6 @@ import { FinalCta, SiteFooter } from "@/components/home-sections";
 import { PricingPage as PricingContent, pricingQuestions } from "@/components/pricing-page";
 import { JsonLd } from "@/components/json-ld";
 import { SiteNav } from "@/components/site-nav";
-import { currentOffer } from "@/lib/billing";
 import { BUSINESS_PRICE, INDIVIDUAL_PRICE, TEAM_PRICE } from "@/lib/pricing";
 import { breadcrumbSchema, softwareAppSchema } from "@/lib/schema";
 
@@ -25,7 +24,7 @@ function Notice({ children }: { children: React.ReactNode }) {
 }
 
 export default async function PricingPage({ searchParams }: PageProps<"/pricing">) {
-  const { price } = await currentOffer();
+  const price = INDIVIDUAL_PRICE;
   const params = await searchParams;
 
   let notice: React.ReactNode = null;

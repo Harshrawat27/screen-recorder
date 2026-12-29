@@ -8,7 +8,7 @@ import { RoadmapText } from "@/components/roadmap-text";
 import { SiteNav } from "@/components/site-nav";
 import { CheckIcon, buttonClass } from "@/components/ui";
 import { alternatives, getAlternative } from "@/lib/alternatives";
-import { currentOffer } from "@/lib/billing";
+import { INDIVIDUAL_PRICE } from "@/lib/pricing";
 import { site } from "@/lib/site";
 
 // Rendered per request so the price in the comparison is always the one on sale.
@@ -46,7 +46,7 @@ export default async function AlternativePage({ params }: PageProps<"/alternativ
   const alt = getAlternative(slug);
   if (!alt) notFound();
 
-  const { price } = await currentOffer();
+  const price = INDIVIDUAL_PRICE;
   const withPrice = (text: string) => text.replaceAll("{price}", `$${price}`);
   const others = alternatives.filter((a) => a.slug !== alt.slug);
   const pageUrl = `${site.url}/alternatives/${alt.slug}`;
