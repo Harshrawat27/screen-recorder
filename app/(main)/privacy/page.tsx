@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function Privacy() {
   return (
-    <LegalPage title="Privacy" updated="28 December 2026" path="/privacy">
+    <LegalPage title="Privacy" updated="29 December 2026" path="/privacy">
       <p>
         {site.name} is a screen recorder (a website and a Chrome extension) built so that your recordings live in your
         own Cloudflare account, not ours. This page explains what we keep, what passes through our services, and what
@@ -46,6 +46,10 @@ export default function Privacy() {
         <li>
           <strong>Your pages:</strong> the logos and colors you choose for your video and folder pages, and which parts
           you show on them.
+        </li>
+        <li>
+          <strong>Your Loom imports:</strong> which of your videos came from Loom, and their Loom ID, so the same one
+          isn’t imported twice.
         </li>
         <li>
           <strong>Folders you share with certain people:</strong> the email address of each person you add, or who opens

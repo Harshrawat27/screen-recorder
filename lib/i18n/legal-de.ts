@@ -5,7 +5,7 @@ export const privacyDe: LegalDoc = {
   title: "Datenschutz",
   description:
     "Was Showthrough speichert, was es nie sieht und wie Analyse und Cookies funktionieren. Deine Videos bleiben in deinem eigenen Cloudflare-Konto, nicht auf unseren Servern.",
-  updated: "28. Dezember 2026",
+  updated: "29. Dezember 2026",
   intro: [
     "Showthrough ist ein Bildschirmrekorder (eine Website und eine Chrome-Erweiterung), der so gebaut ist, dass deine Aufnahmen in deinem eigenen Cloudflare-Konto liegen, nicht in unserem. Diese Seite erklärt, was wir speichern, was durch unsere Dienste läuft und was die Erweiterung auf deinem Computer tut.",
   ],
@@ -19,6 +19,7 @@ export const privacyDe: LegalDoc = {
         "**Deine Cloudflare-Verbindung:** deine Cloudflare-Konto-ID und der Name, der Name des Speicher-Buckets und die Adresse der kleinen Video-App (ein Cloudflare Worker) in deinem Konto sowie der Upload-Schlüssel für diese App. Mit dem Schlüssel lädt die Erweiterung Aufnahmen hoch und dein Dashboard listet sie auf. Er funktioniert nur mit dieser Video-App und ihrem Speicher, nicht mit dem Rest deines Cloudflare-Kontos.",
         "**Deine Organisationen:** ihre Namen und Logos, wer dazugehört, die E-Mail-Adressen, die du einlädst, und deine eigene Domain für Links, falls du eine hinzufügst.",
         "**Deine Seiten:** die Logos und Farben, die du für deine Video- und Ordnerseiten auswählst, und welche Teile dort zu sehen sind.",
+        "**Deine Loom-Importe:** welche deiner Videos von Loom stammen, mit ihrer Loom-ID, damit kein Video doppelt importiert wird.",
         "**Ordner, die du mit bestimmten Personen teilst:** die E-Mail-Adresse jeder Person, die du hinzufügst oder die den Ordner öffnet, weil du ihr Unternehmen hinzugefügt hast. Wir speichern auch, wann du sie hinzugefügt hast, wann sie den Ordner geöffnet oder verlassen hat, und die Benachrichtigungen dazu. Wir nutzen das, um den Ordner in ihrem Dashboard zu zeigen, und für Benachrichtigungen. Die E-Mail-Adresse behalten wir, bis die Person von der Liste genommen oder der Ordner gelöscht wird.",
         "Wann du die Chrome-Erweiterung mit deinem Konto verbunden hast.",
       ],

@@ -5,7 +5,7 @@ export const privacyFr: LegalDoc = {
   title: "Politique de confidentialité",
   description:
     "Ce que Showthrough conserve, ce qu’il ne voit jamais, et comment fonctionnent l’analyse et les cookies. Vos vidéos restent dans votre propre compte Cloudflare, pas sur nos serveurs.",
-  updated: "28 décembre 2026",
+  updated: "29 décembre 2026",
   intro: [
     "Showthrough est un enregistreur d’écran (un site web et une extension Chrome) conçu pour que vos enregistrements restent dans votre propre compte Cloudflare, pas dans le nôtre. Cette page explique ce que nous conservons, ce qui transite par nos services et ce que l’extension fait sur votre ordinateur.",
   ],
@@ -19,6 +19,7 @@ export const privacyFr: LegalDoc = {
         "**Votre connexion Cloudflare :** l’identifiant et le nom de votre compte Cloudflare, le nom du bucket de stockage et l’adresse de la petite app vidéo (un Cloudflare Worker) installée dans votre compte, ainsi que la clé d’envoi de cette app. Cette clé permet à l’extension d’envoyer les enregistrements et à votre tableau de bord de les lister. Elle ne fonctionne qu’avec cette app vidéo et son stockage, pas avec le reste de votre compte Cloudflare.",
         "**Vos organisations :** leurs noms et logos, qui en fait partie, les adresses e-mail que vous invitez et votre propre domaine pour les liens de partage si vous en ajoutez un.",
         "**Vos pages :** les logos et les couleurs que vous choisissez pour vos pages de vidéos et de dossiers, et les éléments que vous y affichez.",
+        "**Vos imports Loom :** lesquelles de vos vidéos viennent de Loom, avec leur identifiant Loom, pour qu’aucune ne soit importée deux fois.",
         "**Les dossiers que vous partagez avec certaines personnes :** l’adresse e-mail de chaque personne que vous ajoutez, ou qui ouvre le dossier parce que vous avez ajouté son entreprise. Nous conservons aussi la date à laquelle vous l’avez ajoutée, les dates auxquelles elle a ouvert ou quitté le dossier, et les notifications correspondantes. Nous utilisons ces informations pour afficher le dossier dans son tableau de bord et pour les notifications. Nous conservons l’adresse e-mail jusqu’à ce que la personne soit retirée de la liste ou que le dossier soit supprimé.",
         "La date à laquelle vous avez connecté l’extension Chrome à votre compte.",
       ],

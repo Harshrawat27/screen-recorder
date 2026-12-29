@@ -32,14 +32,13 @@ export function loomId(input: string): string | null {
 }
 
 /** The links in a pasted block of text: anything that looks like a Loom video link, once each. */
-export function loomIds(text: string, max = 100): string[] {
-  const ids: string[] = [];
+export function loomIds(text: string): string[] {
+  const ids = new Set<string>();
   for (const token of text.split(/[\s,;]+/)) {
     const id = token ? loomId(token.replace(/^[<"'(]+|[>"')]+$/g, "")) : null;
-    if (id && !ids.includes(id)) ids.push(id);
-    if (ids.length >= max) break;
+    if (id) ids.add(id);
   }
-  return ids;
+  return [...ids];
 }
 
 const LOOM = "https://www.loom.com";

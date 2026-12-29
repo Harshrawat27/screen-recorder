@@ -48,6 +48,8 @@ type Context = {
   pick: () => void;
   /** Queue public Loom videos (components/loom-import.tsx), optionally into a new folder. */
   importLoom: (videos: LoomSource[], folderName: string | null) => Promise<void>;
+  /** The Loom videos still being imported into the open organization, or waiting for it. */
+  loomWaiting: () => string[];
   locked: boolean;
 };
 const UploadContext = createContext<Context | null>(null);
@@ -74,6 +76,7 @@ export function VideoUploads({
   const inputRef = useRef<HTMLInputElement>(null);
   const queue = useRef<Queued[]>([]);
   const running = useRef(false);
+  const current = useRef<Queued | null>(null);
   const abort = useRef<AbortController | null>(null);
   const busy = Boolean(job && job.phase !== "done" && job.phase !== "error");
 
@@ -84,7 +87,8 @@ export function VideoUploads({
     let imported = 0;
     const failed: Failed[] = [];
     while (queue.current.length) {
-      const { source: file, folderId, org } = queue.current.shift()!;
+      current.current = queue.current.shift()!;
+      const { source: file, folderId, org } = current.current;
       const name = sourceName(file);
       const controller = new AbortController();
       abort.current = controller;
@@ -140,6 +144,7 @@ export function VideoUploads({
       }
     }
     abort.current = null;
+    current.current = null;
     running.current = false;
   }, [router]);
 
@@ -201,6 +206,11 @@ export function VideoUploads({
       void run();
     },
     [org, locked, run],
+  );
+
+  const loomWaiting = useCallback(
+    () => [current.current, ...queue.current].flatMap((q) => (q && q.org === org && !(q.source instanceof File) ? [q.source.id] : [])),
+    [org],
   );
 
   const retry = useCallback(
@@ -296,7 +306,7 @@ export function VideoUploads({
             : "Upload failed";
 
   return (
-    <UploadContext.Provider value={{ pick, importLoom, locked }}>
+    <UploadContext.Provider value={{ pick, importLoom, loomWaiting, locked }}>
       {children}
       <input
         ref={inputRef}

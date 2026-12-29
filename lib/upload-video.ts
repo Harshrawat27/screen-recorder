@@ -511,6 +511,14 @@ export async function uploadFile(
       "application/json",
       "no-cache",
     );
+    // So the same link is skipped the next time. Not waited for (lib/loom-imported.ts).
+    if (!(file instanceof File)) {
+      void fetch("/api/import/loom/done", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id: file.id, video: grant.id, org }),
+      }).catch(() => {});
+    }
     // Into its folder; the video is already saved, so a failure here only leaves it in the library.
     if (folderId) {
       await fetch(`/api/videos/${grant.id}`, {

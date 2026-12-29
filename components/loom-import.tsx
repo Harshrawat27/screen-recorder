@@ -27,12 +27,32 @@ function costLine(adding: number, using: number | null) {
   return `You're using ${gb(using)} of Cloudflare's 10 GB free storage. After this, ${gb(after)}: ${cost} a month for the storage above 10 GB, billed by Cloudflare.`;
 }
 
+type Found = {
+  videos: LoomVideo[];
+  storageBytes: number | null;
+  total: number;
+  imported: number;
+  waiting: number;
+  left: number;
+};
+
+/** What happened to the rest of a long list, in short sentences. */
+function restLine({ imported, waiting, left }: Found) {
+  return [
+    imported > 0 && `${imported} already in your library, skipped.`,
+    waiting > 0 && `${waiting} still importing.`,
+    left > 0 && `${left} left for later: paste the same list again.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 export function LoomImportDialog({ onClose }: { onClose: () => void }) {
   const uploads = useVideoUploads();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [found, setFound] = useState<{ videos: LoomVideo[]; storageBytes: number | null } | null>(null);
+  const [found, setFound] = useState<Found | null>(null);
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [folder, setFolder] = useState("Imported from Loom");
 
@@ -40,11 +60,12 @@ export function LoomImportDialog({ onClose }: { onClose: () => void }) {
     setBusy(true);
     setError("");
     try {
-      const res = await fetch("/api/import/loom", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }) });
+      const res = await fetch("/api/import/loom", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, waiting: uploads?.loomWaiting() ?? [] }) });
       if (res.status === 402) return onClose();
-      const body = (await res.json().catch(() => ({}))) as { videos?: LoomVideo[]; storageBytes?: number | null; error?: string };
+      const body = (await res.json().catch(() => ({}))) as Partial<Found> & { error?: string };
       if (!res.ok || !body.videos) throw new Error(body.error ?? "Couldn’t read those links. Try again.");
-      setFound({ videos: body.videos, storageBytes: body.storageBytes ?? null });
+      const { videos, storageBytes = null, total = videos.length, imported = 0, waiting = 0, left = 0 } = body;
+      setFound({ videos, storageBytes, total, imported, waiting, left });
       setChosen(new Set(body.videos.filter((v) => !v.error).map((v) => v.id)));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn’t read those links. Try again.");
@@ -55,6 +76,9 @@ export function LoomImportDialog({ onClose }: { onClose: () => void }) {
 
   const ready = found?.videos.filter((v) => !v.error) ?? [];
   const picked = ready.filter((v) => chosen.has(v.id));
+  const rest = found ? restLine(found) : "";
+  // Everything they pasted is there already, or on its way.
+  const nothing = found !== null && !found.videos.length;
   const adding = picked.reduce((sum, v) => sum + (v.bytes ?? 0), 0);
 
   async function start() {
@@ -71,9 +95,9 @@ export function LoomImportDialog({ onClose }: { onClose: () => void }) {
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
       <DialogContent className="max-w-[560px]!">
         <DialogHeader>
-          <DialogTitle>{found ? `${ready.length} video${ready.length === 1 ? "" : "s"} found` : "Import from Loom"}</DialogTitle>
+          <DialogTitle>{!found ? "Import from Loom" : nothing ? "Nothing new to import" : `${ready.length}${rest ? ` of ${found.total}` : ""} video${(rest ? found.total : ready.length) === 1 ? "" : "s"}`}</DialogTitle>
           <DialogDescription>
-            {found ? (ready.length ? costLine(adding, found.storageBytes) : "None of these can be imported.") : "Paste public Loom links, one per line. Each video is copied into your own Cloudflare."}
+            {found ? (ready.length ? costLine(adding, found.storageBytes) : nothing ? rest : "None of these can be imported.") : "Paste public Loom links, one per line. Each video is copied into your own Cloudflare."}
           </DialogDescription>
         </DialogHeader>
 
@@ -87,7 +111,7 @@ export function LoomImportDialog({ onClose }: { onClose: () => void }) {
               aria-label="Loom links"
               className={input("h-auto! resize-y py-2.5")}
             />
-            <p className="mt-2 text-small text-muted">Only import videos you made or have permission to use. Private ones can’t be imported.</p>
+            <p className="mt-2 text-small text-muted">Up to 100 at a time. Only import videos you made or have permission to use. Private ones can’t be imported.</p>
             <DialogFooter>
               <DialogClose className={btn("quiet")} disabled={busy}>
                 Cancel
@@ -99,7 +123,8 @@ export function LoomImportDialog({ onClose }: { onClose: () => void }) {
           </div>
         ) : (
           <div className="mt-5">
-            <ul className="max-h-72 divide-y divide-line overflow-y-auto rounded-card border border-line">
+            {rest && !nothing && <p className="mb-3 text-small text-muted">{rest}</p>}
+            <ul hidden={nothing} className="max-h-72 divide-y divide-line overflow-y-auto rounded-card border border-line">
               {found.videos.map((v) => (
                 <li key={v.id} className="flex min-h-14 items-center gap-3 px-3.5 py-2.5">
                   <input
@@ -139,9 +164,13 @@ export function LoomImportDialog({ onClose }: { onClose: () => void }) {
               <button type="button" onClick={() => setFound(null)} disabled={busy} className={btn("quiet")}>
                 Back
               </button>
-              <button type="button" onClick={start} disabled={busy || !picked.length} className={btn("primary")}>
-                {busy ? "Starting…" : `Import ${picked.length} video${picked.length === 1 ? "" : "s"}`}
-              </button>
+              {nothing ? (
+                <DialogClose className={btn("primary")}>Done</DialogClose>
+              ) : (
+                <button type="button" onClick={start} disabled={busy || !picked.length} className={btn("primary")}>
+                  {busy ? "Starting…" : `Import ${picked.length} video${picked.length === 1 ? "" : "s"}`}
+                </button>
+              )}
             </DialogFooter>
           </div>
         )}
