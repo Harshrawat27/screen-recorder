@@ -5,7 +5,7 @@ import { Comparison, FounderNote, MacComingSoon } from "@/components/home-story"
 import { JsonLd } from "@/components/json-ld";
 import { SkyHero } from "@/components/sky-hero";
 import { ModeSections } from "@/components/hero-modes";
-import { currentOffer } from "@/lib/billing";
+import { INDIVIDUAL_PRICE } from "@/lib/pricing";
 import { authorId, personSchema } from "@/lib/author";
 import { softwareAppSchema } from "@/lib/schema";
 import { site } from "@/lib/site";
@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { alternates: { canonical: "/", languages: languageAlternates("/") } };
 
 export default async function Home() {
-  const { sold, price } = await currentOffer();
+  const price = INDIVIDUAL_PRICE;
   return (
     <>
       <JsonLd
@@ -48,7 +48,7 @@ export default async function Home() {
         <Comparison />
         <FounderNote />
         <MacComingSoon price={price} />
-        <Pricing sold={sold} price={price} />
+        <Pricing price={price} />
         <Faq />
         <FinalCta price={price} />
       </main>

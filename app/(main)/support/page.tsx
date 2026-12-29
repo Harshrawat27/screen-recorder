@@ -3,7 +3,7 @@ import Link from "next/link";
 import { FinalCta, SiteFooter } from "@/components/home-sections";
 import { JsonLd } from "@/components/json-ld";
 import { SiteNav } from "@/components/site-nav";
-import { currentOffer } from "@/lib/billing";
+import { INDIVIDUAL_PRICE } from "@/lib/pricing";
 import { site } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
@@ -79,7 +79,6 @@ const questions: { q: string; text: string; a: React.ReactNode }[] = [
 ];
 
 export default async function SupportPage() {
-  const offer = await currentOffer();
   return (
     <>
       <JsonLd
@@ -122,7 +121,7 @@ export default async function SupportPage() {
           </p>
         </section>
 
-        <FinalCta price={offer.price} />
+        <FinalCta price={INDIVIDUAL_PRICE} />
       </main>
       <SiteFooter />
     </>

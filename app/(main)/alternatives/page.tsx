@@ -3,7 +3,7 @@ import Link from "next/link";
 import { FinalCta, SiteFooter } from "@/components/home-sections";
 import { JsonLd } from "@/components/json-ld";
 import { SiteNav } from "@/components/site-nav";
-import { currentOffer } from "@/lib/billing";
+import { INDIVIDUAL_PRICE } from "@/lib/pricing";
 import { authorId, personSchema } from "@/lib/author";
 import { breadcrumbSchema } from "@/lib/schema";
 import { site } from "@/lib/site";
@@ -220,7 +220,7 @@ function tools(price: number): Tool[] {
 }
 
 export default async function AlternativesPage() {
-  const { price } = await currentOffer();
+  const price = INDIVIDUAL_PRICE;
   const list = tools(price);
 
   return (

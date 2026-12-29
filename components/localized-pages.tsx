@@ -31,7 +31,7 @@ export function LocalizedPricing({ locale, price }: { locale: OtherLocale; price
   );
 }
 
-export function LocalizedHome({ locale, price, sold }: { locale: OtherLocale; price: number; sold: number }) {
+export function LocalizedHome({ locale, price }: { locale: OtherLocale; price: number }) {
   return (
     <div lang={locale}>
       <main>
@@ -41,7 +41,7 @@ export function LocalizedHome({ locale, price, sold }: { locale: OtherLocale; pr
         <Comparison locale={locale} />
         <FounderNote locale={locale} />
         <MacComingSoon price={price} locale={locale} />
-        <Pricing sold={sold} price={price} locale={locale} />
+        <Pricing price={price} locale={locale} />
         <Faq locale={locale} />
         <FinalCta price={price} locale={locale} />
       </main>
