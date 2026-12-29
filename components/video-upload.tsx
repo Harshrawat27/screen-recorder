@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 import { Icon } from "@/components/app/icon";
+import type { LoomVideo } from "@/lib/loom";
 import { Meter, btn, iconBtn } from "@/components/app/ui";
 import { openUpgrade } from "@/components/upgrade";
 
@@ -39,15 +40,27 @@ type Job = {
   link?: string;
   waiting: number;
   /** A Loom import: how many are in so far, and which didn't make it, with the reason. */
-  loom?: { imported: number; failed: Failed[] };
+  loom?: { imported: number; failed: Failed[]; /** Why it stopped before the end of a long list. */ stopped?: string };
 };
 type Queued = { source: Source; folderId: string | null; /** The organization it was added in. */ org: string };
 type Failed = Queued & { error: string };
+/** The rest of a long list of Loom links, taken 100 at a time as long as this tab is open. */
+type More = {
+  text: string;
+  folderId: string | null;
+  org: string;
+  /** Seen already: imported, failed, or unticked. Without this the ones that fail would come back forever. */
+  seen: Set<string>;
+  left: number;
+};
+/** This many in a row that fail: something is wrong (offline, or Loom says no), so no next round. */
+const TOO_MANY_FAILED = 5;
+const TRY_AGAIN_AFTER = [5_000, 30_000, 120_000];
 
 type Context = {
   pick: () => void;
   /** Queue public Loom videos (components/loom-import.tsx), optionally into a new folder. */
-  importLoom: (videos: LoomSource[], folderName: string | null) => Promise<void>;
+  importLoom: (videos: LoomSource[], folderName: string | null, more?: { text: string; seen: string[]; left: number }) => Promise<void>;
   /** The Loom videos still being imported into the open organization, or waiting for it. */
   loomWaiting: () => string[];
   locked: boolean;
@@ -77,6 +90,7 @@ export function VideoUploads({
   const queue = useRef<Queued[]>([]);
   const running = useRef(false);
   const current = useRef<Queued | null>(null);
+  const more = useRef<More | null>(null);
   const abort = useRef<AbortController | null>(null);
   const busy = Boolean(job && job.phase !== "done" && job.phase !== "error");
 
@@ -86,7 +100,61 @@ export function VideoUploads({
     let last: string | null = null;
     let imported = 0;
     const failed: Failed[] = [];
-    while (queue.current.length) {
+    let failedInARow = 0;
+    const waiting = () => queue.current.length + (more.current?.left ?? 0);
+
+    /** Puts the next 100 of a long list in the queue. False when there's nothing more to do. */
+    const nextRound = async (): Promise<boolean> => {
+      const list = more.current;
+      if (!list) return false;
+      const end = (stopped?: string) => {
+        if (more.current === list) more.current = null;
+        setJob({ name: "", phase: "done", progress: 1, link: last ?? undefined, waiting: 0, loom: { imported, failed: [...failed], stopped } });
+        return false;
+      };
+      const again = "Paste the same list again to go on.";
+      const controller = new AbortController();
+      abort.current = controller;
+      const { signal } = controller;
+      if (failedInARow >= TOO_MANY_FAILED) return end(`Stopped: ${failedInARow} videos in a row didn’t import. ${again}`);
+      setJob({ name: "Finding the next videos", phase: "fetching", progress: 0, waiting: list.left, loom: { imported, failed: [...failed] } });
+      for (let attempt = 0; ; attempt++) {
+        const res = await fetch("/api/import/loom", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ text: list.text, waiting: [...list.seen], org: list.org }),
+          signal,
+        }).catch(() => null);
+        if (signal.aborted) return end();
+        if (more.current !== list) return more.current || queue.current.length ? true : end();
+        const body = (await res?.json().catch(() => null)) as { videos?: LoomVideo[]; left?: number; error?: string } | null;
+        if (res?.ok && body?.videos) {
+          // Someone may have pasted some of these again meanwhile.
+          const fresh = body.videos.filter((v) => !list.seen.has(v.id));
+          for (const { error, ...v } of fresh) {
+            list.seen.add(v.id);
+            const item: Queued = { source: { kind: "loom", id: v.id, title: v.title, description: v.description, createdAt: v.createdAt }, folderId: list.folderId, org: list.org };
+            if (error) failed.push({ ...item, error });
+            else queue.current.push(item);
+          }
+          list.left = body.left ?? 0;
+          if (!list.left || !fresh.length) more.current = null;
+          return queue.current.length > 0 || more.current !== null || end();
+        }
+        // Signed out, or no longer allowed: trying again won't help.
+        if (res && res.status < 500 && res.status !== 429) return end(`${body?.error ?? "Stopped."} ${again}`);
+        if (attempt >= TRY_AGAIN_AFTER.length) return end(`We couldn’t get the next videos. ${again}`);
+        await new Promise<void>((done) => {
+          const timer = setTimeout(done, TRY_AGAIN_AFTER[attempt]);
+          signal.addEventListener("abort", () => (clearTimeout(timer), done()), { once: true });
+        });
+        if (signal.aborted) return end();
+        if (more.current !== list) return more.current || queue.current.length ? true : end();
+      }
+    };
+
+    while (queue.current.length || (await nextRound())) {
+      if (!queue.current.length) continue;
       current.current = queue.current.shift()!;
       const { source: file, folderId, org } = current.current;
       const name = sourceName(file);
@@ -98,7 +166,7 @@ export function VideoUploads({
         name,
         phase: fromLoom ? "fetching" : "preparing",
         progress: 0,
-        waiting: queue.current.length,
+        waiting: waiting(),
         loom: loom(),
       });
       try {
@@ -107,38 +175,44 @@ export function VideoUploads({
           controller.signal,
           (phase, progress) =>
             setJob((j) =>
-              j ? { ...j, phase, progress, waiting: queue.current.length } : j,
+              j ? { ...j, phase, progress, waiting: waiting() } : j,
             ),
           folderId,
           org,
         );
-        if (fromLoom) imported++;
+        if (fromLoom) {
+          imported++;
+          failedInARow = 0;
+        }
         setJob({
           name,
           phase: "done",
           progress: 1,
           link: last,
-          waiting: queue.current.length,
+          waiting: waiting(),
           loom: loom(),
         });
         router.refresh();
       } catch (err) {
         if (err instanceof Cancelled) {
-          setJob(null);
+          const over = !queue.current.length && !more.current;
+          setJob(over && fromLoom && (imported || failed.length) ? { name, phase: "done", progress: 1, link: last ?? undefined, waiting: 0, loom: { imported, failed: [...failed], stopped: "Stopped. Paste the same list again to go on." } } : null);
           continue;
         }
         console.error("Upload failed", err);
         const error = (err as Error).message || "Upload failed.";
         // One Loom video failing (private now, too old) doesn't stop the rest of an import. The
         // card lists them all at the end.
-        if (fromLoom) failed.push({ source: file, folderId, org, error });
-        else queue.current = [];
+        if (fromLoom) {
+          failed.push({ source: file, folderId, org, error });
+          failedInARow++;
+        } else queue.current = [];
         setJob({
           name,
           phase: "error",
           progress: 0,
           error,
-          waiting: queue.current.length,
+          waiting: waiting(),
           loom: loom(),
         });
       }
@@ -181,7 +255,7 @@ export function VideoUploads({
   );
 
   const importLoom = useCallback(
-    async (videos: LoomSource[], folderName: string | null) => {
+    async (videos: LoomSource[], folderName: string | null, rest?: { text: string; seen: string[]; left: number }) => {
       if (locked) return openUpgrade("upload");
       if (!videos.length) return;
       // A folder for them, if folders are on this plan and backend; otherwise the library.
@@ -203,6 +277,18 @@ export function VideoUploads({
         }
       }
       queue.current.push(...videos.map((source) => ({ source, folderId, org })));
+      const before = more.current?.org === org ? more.current : null;
+      for (const v of videos) before?.seen.add(v.id);
+      // A second long list while one is going: they go on as one.
+      if (rest?.left) {
+        more.current = {
+          text: before ? `${before.text}\n${rest.text}` : rest.text,
+          folderId,
+          org,
+          seen: new Set([...(before?.seen ?? []), ...rest.seen]),
+          left: rest.left,
+        };
+      }
       void run();
     },
     [org, locked, run],
@@ -212,6 +298,12 @@ export function VideoUploads({
     () => [current.current, ...queue.current].flatMap((q) => (q && q.org === org && !(q.source instanceof File) ? [q.source.id] : [])),
     [org],
   );
+
+  const stopAll = useCallback(() => {
+    more.current = null;
+    queue.current = [];
+    abort.current?.abort();
+  }, []);
 
   const retry = useCallback(
     (failed: Failed[]) => {
@@ -274,6 +366,27 @@ export function VideoUploads({
     return () => window.removeEventListener("beforeunload", warn);
   }, [busy]);
 
+  // A long Loom import: keep the computer awake. Browsers only allow it while this tab is in front.
+  const importing = busy && Boolean(job?.loom);
+  useEffect(() => {
+    if (!importing || !("wakeLock" in navigator)) return;
+    let lock: WakeLockSentinel | null = null;
+    let over = false;
+    const ask = async () => {
+      if (document.visibilityState !== "visible") return;
+      const got = await navigator.wakeLock.request("screen").catch(() => null);
+      if (over) void got?.release().catch(() => {});
+      else lock = got;
+    };
+    void ask();
+    document.addEventListener("visibilitychange", ask);
+    return () => {
+      over = true;
+      document.removeEventListener("visibilitychange", ask);
+      void lock?.release().catch(() => {});
+    };
+  }, [importing]);
+
   const [copied, setCopied] = useState(false);
   const copy = (link: string) => {
     void navigator.clipboard.writeText(link).then(() => {
@@ -284,9 +397,9 @@ export function VideoUploads({
 
   const percent = `${Math.round((job?.progress ?? 0) * 100)}%`;
   // The end of a Loom import with more than one video, or with problems: a summary.
-  const summary = !busy && job?.loom && (job.loom.failed.length > 0 || job.loom.imported > 1) ? job.loom : null;
+  const summary = !busy && job?.loom && (job.loom.failed.length > 0 || job.loom.imported > 1 || job.loom.stopped) ? job.loom : null;
   const heading = summary
-    ? [summary.imported && `${summary.imported} imported`, summary.failed.length && `${summary.failed.length} didn’t import`].filter(Boolean).join(", ")
+    ? [summary.imported && `${summary.imported} imported`, summary.failed.length && `${summary.failed.length} didn’t import`].filter(Boolean).join(", ") || "Import stopped"
     : job?.phase === "fetching"
       ? "Getting it from Loom…"
       : job?.phase === "converting"
@@ -338,7 +451,7 @@ export function VideoUploads({
             </p>
             {busy ? (
               <button type="button" onClick={() => abort.current?.abort()} className={btn("quiet", "sm", "-mr-1.5 -mt-1")}>
-                Cancel
+                {job.loom && job.waiting > 0 ? "Skip" : "Cancel"}
               </button>
             ) : (
               <button type="button" onClick={() => setJob(null)} aria-label="Close" className={iconBtn("sm", "-mr-1.5 -mt-1")}>
@@ -350,8 +463,14 @@ export function VideoUploads({
             <>
               <Meter calm value={Math.max(3, job.progress * 100)} label={heading} className={`mt-3 ${(job.phase === "preparing" || job.phase === "fetching") && job.progress === 0 ? "animate-pulse" : ""}`} />
               <p className="mt-2 text-small text-muted">You can keep working. Leave this tab open.</p>
+              {job.loom && job.waiting > 0 && (
+                <button type="button" onClick={stopAll} className={btn("secondary", "sm", "mt-3")}>
+                  Stop importing
+                </button>
+              )}
             </>
           )}
+          {summary?.stopped && <p className="mt-1 text-small text-muted">{summary.stopped}</p>}
           {summary && summary.failed.length > 0 && (
             <>
               <ul className="mt-3 max-h-48 space-y-2 overflow-y-auto">

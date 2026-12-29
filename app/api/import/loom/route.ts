@@ -6,13 +6,14 @@ import { sharingAccount } from "@/lib/organizations";
 import { getUsage } from "@/lib/usage";
 import { getViewer } from "@/lib/watch-access";
 
-// POST { text, waiting }: the Loom videos in the pasted text, with their titles, lengths and sizes, and
+// POST { text, waiting, org }: the Loom videos in the pasted text, with their titles, lengths and sizes, and
 // how much of that Cloudflare account's storage is already used. Nothing is imported here; the dialog
 // shows this so people know what they're about to add (lib/loom.ts).
 //
 // Up to 100 at a time: each one is converted in their browser, and a very long import may stop halfway.
 // Ones already in the library, and ones still `waiting` in this tab, are left out first, so pasting the
-// same long list again takes the next 100.
+// same long list again takes the next 100. With the tab open it goes on by itself
+// (components/video-upload.tsx), and `waiting` has everything it saw before.
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -22,10 +23,10 @@ const PER_ROUND = 100;
 const LOOK_FOR_MS = 25_000;
 
 export async function POST(request: Request) {
-  const access = await loomImportAccess();
+  const input = (await request.json().catch(() => ({}))) as { text?: unknown; waiting?: unknown; org?: unknown };
+  const access = await loomImportAccess(input.org);
   if ("error" in access) return access.error;
   const { ws } = access;
-  const input = (await request.json().catch(() => ({}))) as { text?: unknown; waiting?: unknown };
   const ids = loomIds(typeof input.text === "string" ? input.text.slice(0, 1_000_000) : "");
   if (!ids.length) return NextResponse.json({ error: "Paste at least one Loom link, like https://www.loom.com/share/…" }, { status: 400 });
 

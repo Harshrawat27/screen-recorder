@@ -14,17 +14,18 @@ import type { LoomVideo } from "@/lib/loom";
 const FREE_BYTES = 10 * 1e9;
 const PRICE_PER_GB = 0.015;
 
-const gb = (bytes: number) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`);
+const size = (bytes: number) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`);
 const length = (sec: number | null) => (sec ? `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}` : "");
 
 /** What the import does to their Cloudflare storage, in one sentence. */
-function costLine(adding: number, using: number | null) {
-  if (using === null) return `These videos are about ${gb(adding)}. Cloudflare's free plan includes 10 GB of storage.`;
+function costLine(adding: number, using: number | null, guess: boolean) {
+  const gb = (bytes: number) => `${guess ? "about " : ""}${size(bytes)}`;
+  if (using === null) return `These videos are about ${size(adding)}. Cloudflare's free plan includes 10 GB of storage.`;
   const after = using + adding;
-  if (after <= FREE_BYTES) return `You're using ${gb(using)} of Cloudflare's 10 GB free storage. After this, ${gb(after)}: still free.`;
+  if (after <= FREE_BYTES) return `You're using ${size(using)} of Cloudflare's 10 GB free storage. After this, ${gb(after)}: still free.`;
   const extra = ((after - FREE_BYTES) / 1e9) * PRICE_PER_GB;
   const cost = extra < 0.01 ? "less than $0.01" : `about $${extra.toFixed(2)}`;
-  return `You're using ${gb(using)} of Cloudflare's 10 GB free storage. After this, ${gb(after)}: ${cost} a month for the storage above 10 GB, billed by Cloudflare.`;
+  return `You're using ${size(using)} of Cloudflare's 10 GB free storage. After this, ${gb(after)}: ${cost} a month for the storage above 10 GB, billed by Cloudflare.`;
 }
 
 type Found = {
@@ -37,11 +38,11 @@ type Found = {
 };
 
 /** What happened to the rest of a long list, in short sentences. */
-function restLine({ imported, waiting, left }: Found) {
+function restLine({ imported, waiting, left }: Found, goOn: boolean) {
   return [
     imported > 0 && `${imported} already in your library, skipped.`,
     waiting > 0 && `${waiting} still importing.`,
-    left > 0 && `${left} left for later: paste the same list again.`,
+    left > 0 && !goOn && `${left} left for later: paste the same list again.`,
   ]
     .filter(Boolean)
     .join(" ");
@@ -54,6 +55,7 @@ export function LoomImportDialog({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState("");
   const [found, setFound] = useState<Found | null>(null);
   const [chosen, setChosen] = useState<Set<string>>(new Set());
+  const [goOn, setGoOn] = useState(true);
   const [folder, setFolder] = useState("Imported from Loom");
 
   async function check() {
@@ -76,10 +78,12 @@ export function LoomImportDialog({ onClose }: { onClose: () => void }) {
 
   const ready = found?.videos.filter((v) => !v.error) ?? [];
   const picked = ready.filter((v) => chosen.has(v.id));
-  const rest = found ? restLine(found) : "";
+  const rest = found ? restLine(found, goOn) : "";
   // Everything they pasted is there already, or on its way.
   const nothing = found !== null && !found.videos.length;
-  const adding = picked.reduce((sum, v) => sum + (v.bytes ?? 0), 0);
+  const later = goOn && picked.length ? (found?.left ?? 0) : 0;
+  // The later ones aren't looked at yet: about as big as these.
+  const adding = picked.reduce((sum, v) => sum + (v.bytes ?? 0), 0) * (1 + later / Math.max(1, picked.length));
 
   async function start() {
     if (!uploads || !picked.length) return;
@@ -87,6 +91,7 @@ export function LoomImportDialog({ onClose }: { onClose: () => void }) {
     await uploads.importLoom(
       picked.map((v) => ({ kind: "loom", id: v.id, title: v.title, description: v.description, createdAt: v.createdAt })),
       folder.trim() || null,
+      later && found ? { text, seen: found.videos.map((v) => v.id), left: later } : undefined,
     );
     onClose();
   }
@@ -95,9 +100,9 @@ export function LoomImportDialog({ onClose }: { onClose: () => void }) {
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
       <DialogContent className="max-w-[560px]!">
         <DialogHeader>
-          <DialogTitle>{!found ? "Import from Loom" : nothing ? "Nothing new to import" : `${ready.length}${rest ? ` of ${found.total}` : ""} video${(rest ? found.total : ready.length) === 1 ? "" : "s"}`}</DialogTitle>
+          <DialogTitle>{!found ? "Import from Loom" : nothing ? "Nothing new to import" : `${ready.length}${found.total > found.videos.length ? ` of ${found.total}` : ""} video${found.total === 1 ? "" : "s"}`}</DialogTitle>
           <DialogDescription>
-            {found ? (ready.length ? costLine(adding, found.storageBytes) : nothing ? rest : "None of these can be imported.") : "Paste public Loom links, one per line. Each video is copied into your own Cloudflare."}
+            {found ? (ready.length ? costLine(adding, found.storageBytes, later > 0) : nothing ? rest : "None of these can be imported.") : "Paste public Loom links, one per line. Each video is copied into your own Cloudflare."}
           </DialogDescription>
         </DialogHeader>
 
@@ -111,7 +116,7 @@ export function LoomImportDialog({ onClose }: { onClose: () => void }) {
               aria-label="Loom links"
               className={input("h-auto! resize-y py-2.5")}
             />
-            <p className="mt-2 text-small text-muted">Up to 100 at a time. Only import videos you made or have permission to use. Private ones can’t be imported.</p>
+            <p className="mt-2 text-small text-muted">Only import videos you made or have permission to use. Private ones can’t be imported.</p>
             <DialogFooter>
               <DialogClose className={btn("quiet")} disabled={busy}>
                 Cancel
@@ -145,12 +150,22 @@ export function LoomImportDialog({ onClose }: { onClose: () => void }) {
                   <span className="min-w-0 flex-1">
                     <span className={`block truncate font-medium ${v.error ? "text-muted" : ""}`}>{v.title}</span>
                     <span className={`block text-small ${v.error ? "text-danger" : "truncate text-muted"}`}>
-                      {v.error ?? [length(v.durationSec), v.createdAt ? new Date(v.createdAt).toLocaleDateString(undefined, { dateStyle: "medium" }) : "", v.bytes ? gb(v.bytes) : ""].filter(Boolean).join(", ")}
+                      {v.error ?? [length(v.durationSec), v.createdAt ? new Date(v.createdAt).toLocaleDateString(undefined, { dateStyle: "medium" }) : "", v.bytes ? size(v.bytes) : ""].filter(Boolean).join(", ")}
                     </span>
                   </span>
                 </li>
               ))}
             </ul>
+
+            {ready.length > 0 && found.left > 0 && (
+              <label className="mt-4 flex items-start gap-3">
+                <input type="checkbox" checked={goOn} onChange={(e) => setGoOn(e.target.checked)} className={`${checkbox} mt-0.5`} />
+                <span>
+                  <span className="block font-medium">Go on with the other {found.left}</span>
+                  <span className="block text-small text-muted">100 at a time, as long as this tab is open.</span>
+                </span>
+              </label>
+            )}
 
             {ready.length > 0 && (
               <div className="mt-4">
@@ -168,7 +183,7 @@ export function LoomImportDialog({ onClose }: { onClose: () => void }) {
                 <DialogClose className={btn("primary")}>Done</DialogClose>
               ) : (
                 <button type="button" onClick={start} disabled={busy || !picked.length} className={btn("primary")}>
-                  {busy ? "Starting…" : `Import ${picked.length} video${picked.length === 1 ? "" : "s"}`}
+                  {busy ? "Starting…" : `Import ${picked.length + later} video${picked.length + later === 1 ? "" : "s"}`}
                 </button>
               )}
             </DialogFooter>
