@@ -1,6 +1,6 @@
 # Showthrough web app
 
-Next.js site and dashboard for Showthrough, hosted on Vercel. See `README.md` for setup and `BRAND.md` for design.
+Next.js site and dashboard for Showthrough, hosted on Cloudflare Workers. See `README.md` for setup and for what works differently there ("Hosting") and `BRAND.md` for design.
 
 ## Working in parallel
 

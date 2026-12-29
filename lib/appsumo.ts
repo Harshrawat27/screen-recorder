@@ -1,11 +1,10 @@
 import { pool } from "@/lib/db";
 import { purchasesChanged } from "@/lib/memo";
+import { tables } from "@/lib/tables";
 
 // AppSumo lifetime-deal codes. We generate the codes (scripts/appsumo-codes.mjs), upload the
 // same list to AppSumo as a CSV, and AppSumo hands one to each buyer. Redeeming a code at
 // /appsumo writes a purchase row, which unlocks the dashboard exactly like a Dodo payment.
-
-const globalForAppsumo = globalThis as unknown as { appsumoSchema?: Promise<void> };
 
 // Same table the codes script creates. Created on first use, like the other tables.
 export const APPSUMO_SCHEMA = `
@@ -20,13 +19,7 @@ create table if not exists appsumo_code (
 create index if not exists appsumo_code_user_idx on appsumo_code (redeemed_by);
 `;
 
-function ensureSchema() {
-  globalForAppsumo.appsumoSchema ??= pool.query(APPSUMO_SCHEMA).then(() => undefined);
-  return globalForAppsumo.appsumoSchema.catch((err) => {
-    globalForAppsumo.appsumoSchema = undefined;
-    throw err;
-  });
-}
+const ensureSchema = tables(APPSUMO_SCHEMA);
 
 /** Codes are stored upper-case without spaces, so pasted codes match however they were copied. */
 export function normalizeCode(raw: string) {

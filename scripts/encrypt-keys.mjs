@@ -6,14 +6,14 @@
 //   node --env-file=.env.local scripts/encrypt-keys.mjs           # shows what it would do
 //   node --env-file=.env.local scripts/encrypt-keys.mjs --write   # does it
 //
-// Needs DATABASE_URL and KEY_ENCRYPTION_SECRET (the same secret as on Vercel).
+// Needs DATABASE_URL and KEY_ENCRYPTION_SECRET (the same secret as on the live site).
 
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import pg from "pg";
 
 const PREFIX = "enc:v1:";
 const secret = process.env.KEY_ENCRYPTION_SECRET?.trim();
-if (!secret) throw new Error("Set KEY_ENCRYPTION_SECRET (the same value as on Vercel).");
+if (!secret) throw new Error("Set KEY_ENCRYPTION_SECRET (the same value as on the live site).");
 if (!process.env.DATABASE_URL) throw new Error("Set DATABASE_URL.");
 const key = createHash("sha256").update(secret).digest();
 const write = process.argv.includes("--write");

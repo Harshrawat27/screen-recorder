@@ -8,6 +8,7 @@ import { ownerFeatures } from "@/lib/plan";
 import { TEAM_VERSION } from "@/lib/team";
 import { getVideo } from "@/lib/video-files";
 import type { VideoAi } from "@/lib/video-ai";
+import { tables } from "@/lib/tables";
 
 // "Customize page": a video page's own logo, colors and parts. Kept in our database, like an
 // organization's logo and its share settings, so it works on every version of a customer's Worker.
@@ -51,14 +52,7 @@ create table if not exists page_look (
   primary key (org_id, kind, item_id)
 );`;
 
-const globalForLooks = globalThis as unknown as { pageLookReady?: Promise<void> };
-function ensureLooks() {
-  globalForLooks.pageLookReady ??= pool.query(SCHEMA).then(() => undefined);
-  return globalForLooks.pageLookReady.catch((err) => {
-    globalForLooks.pageLookReady = undefined;
-    throw err;
-  });
-}
+const ensureLooks = tables(SCHEMA);
 
 // ---- Logos -----------------------------------------------------------------------------------------
 

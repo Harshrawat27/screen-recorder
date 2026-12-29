@@ -3,7 +3,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:
 // Encrypts the upload keys we store (workspace.upload_key, team_member.member_key and the Mac
 // app's short-lived handoff), so a copy of the database alone can't be used to reach anyone's
 // videos. AES-256-GCM, with the key derived from KEY_ENCRYPTION_SECRET, which lives only in the
-// server's environment (Vercel settings), never in the database.
+// server's environment (a secret on Cloudflare), never in the database.
 //
 // Stored form: "enc:v1:" + base64url(12-byte IV, 16-byte tag, ciphertext). Values without that
 // prefix were saved before encryption was turned on: they're read as they are and encrypted the

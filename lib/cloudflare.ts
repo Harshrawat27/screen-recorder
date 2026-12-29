@@ -1,11 +1,10 @@
 // Server-side Cloudflare setup. The access token from "Connect Cloudflare" is used
 // for the calls below during one request and then dropped: it is never stored.
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { type Names, namesFor, spaceFor, workerUrlFor } from "@/lib/cloudflare-names";
 import { CLOUDFLARE_CLIENT_ID } from "@/lib/config";
 import type { WatchChoice } from "@/lib/watch";
+import { VIDEO_WORKER } from "@/lib/video-worker.generated";
 
 const API = process.env.CLOUDFLARE_API_BASE ?? "https://api.cloudflare.com/client/v4";
 const TOKEN_URL = process.env.CLOUDFLARE_TOKEN_URL ?? "https://dash.cloudflare.com/oauth2/token";
@@ -105,9 +104,8 @@ function friendly(step: string, code?: number, message = "") {
   return `${steps[step] ?? "Setup failed."} Cloudflare said: ${message || "unknown error"}.`;
 }
 
-function workerSource() {
-  return readFileSync(path.join(process.cwd(), "worker/video-worker.mjs"), "utf8");
-}
+/** worker/video-worker.mjs as text. Packed into the site by scripts/pack-worker.mjs before every build. */
+const workerSource = () => VIDEO_WORKER;
 
 export type CloudflareAccount = { id: string; name: string };
 

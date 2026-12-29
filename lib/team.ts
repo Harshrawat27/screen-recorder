@@ -5,6 +5,7 @@ import { isSealed, open, seal, sealingEnabled } from "@/lib/secret-box";
 import { memo } from "@/lib/memo";
 import { isAdded } from "@/lib/org-id";
 import { addedOrganizations, adminOf, getOrganization, logoUrls, renameOrganization } from "@/lib/organizations";
+import { tables } from "@/lib/tables";
 
 // Teams. The admin is the account owner who connected Cloudflare; everyone they invite records
 // into the same Cloudflare with their own Showthrough login. Teams are keyed by the admin's
@@ -21,8 +22,6 @@ import { addedOrganizations, adminOf, getOrganization, logoUrls, renameOrganizat
 // "ownerId" is the organization's id: the admin's account id for someone's first organization,
 // "org_…" for ones added on the Business plan (lib/organizations.ts), whose people and invites are
 // in tables of their own. "adminId" is always the admin's account id: compare people with that.
-
-const globalForTeam = globalThis as unknown as { teamSchema?: Promise<void> };
 
 const SCHEMA = `
 create table if not exists team_member (
@@ -59,13 +58,7 @@ create table if not exists team_setting (
 );
 `;
 
-function ensureSchema() {
-  globalForTeam.teamSchema ??= pool.query(SCHEMA).then(() => undefined);
-  return globalForTeam.teamSchema.catch((err) => {
-    globalForTeam.teamSchema = undefined;
-    throw err;
-  });
-}
+const ensureSchema = tables(SCHEMA);
 
 /** Where an organization's people and invites are kept. Same columns, except the one with its id. */
 const FIRST = { members: "team_member", invites: "team_invite", org: "owner_id" } as const;

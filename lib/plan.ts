@@ -4,6 +4,7 @@ import { pool } from "@/lib/db";
 import { memo, purchasesChanged } from "@/lib/memo";
 import { adminOf } from "@/lib/organizations";
 import { getPerson } from "@/lib/team";
+import { tables } from "@/lib/tables";
 
 // Free and paid plans.
 //
@@ -118,14 +119,7 @@ create table if not exists share_setting (
 );
 alter table share_setting add column if not exists captions_off boolean not null default false;`;
 
-const globalForSettings = globalThis as unknown as { shareSettingReady?: Promise<void> };
-function ensureSettings() {
-  globalForSettings.shareSettingReady ??= pool.query(SETTINGS_SCHEMA).then(() => undefined);
-  return globalForSettings.shareSettingReady.catch((err) => {
-    globalForSettings.shareSettingReady = undefined;
-    throw err;
-  });
-}
+const ensureSettings = tables(SETTINGS_SCHEMA);
 
 export const getHideBadge = memo(60_000, async (ownerId: string): Promise<boolean> => {
   await ensureSettings();

@@ -72,7 +72,7 @@ export async function resolveVideos(items: PersonalItem[]): Promise<SavedVideo[]
           return { space: item.space, id: item.videoId, title: "Private video", href, thumb: null, length: null, at: item.at };
         }
         const { base } = access;
-        const res = await fetch(`${base}/meta.json`, { next: { revalidate: 10 }, signal: AbortSignal.timeout(5000) });
+        const res = await fetch(`${base}/meta.json`, { cache: "no-store", signal: AbortSignal.timeout(5000) });
         if (!res.ok) return null;
         const meta = (await res.json()) as { title?: string; durationSec?: number; thumbnail?: string | null };
         return {

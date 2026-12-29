@@ -3,23 +3,20 @@ import { notFound } from "next/navigation";
 import { EmbedPlayer } from "@/components/embed-player";
 import { MEDIA_URL } from "@/lib/config";
 import { type Workspace, getWorkspaceBySpace } from "@/lib/db";
+import { memo } from "@/lib/memo";
 import { showsBadge } from "@/lib/plan";
 import { SHOT_FILE, isScreenshot } from "@/lib/screenshots";
 import { videoFileNames } from "@/lib/video-files-names";
 import { WATCH_VERSION } from "@/lib/watch";
 
-// The page inside an embed (<iframe>) on another website: just the player. Built once and kept for
-// a minute, so a busy embed costs almost nothing to serve. Framing is allowed for this path
+// The page inside an embed (<iframe>) on another website: just the player. What it needs is kept
+// in memory for a moment, so a busy embed costs almost nothing. Framing is allowed for this path
 // only (next.config.ts).
 //
 // The page is the same for everyone, so for a locked video it has nothing about it: the browser asks
 // whether this viewer may watch (components/embed-player.tsx).
 
-export const revalidate = 60;
-// No pages are built ahead of time; each is built the first time it's opened, then cached.
-export async function generateStaticParams() {
-  return [];
-}
+export const dynamic = "force-dynamic";
 
 const SPACE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const ID = /^[a-z0-9]{8,64}$/;
@@ -28,26 +25,23 @@ type Params = { params: Promise<{ space: string; id: string }> };
 
 type Meta = { title?: string | null; thumbnail?: string | null; kind?: string | null };
 
-async function readMeta(base: string): Promise<Meta | null> {
-  try {
-    // Not "no-store": Next.js refuses that on a page it keeps, and answers with an error instead.
-    const res = await fetch(`${base}/meta.json`, { next: { revalidate: 60 }, signal: AbortSignal.timeout(2500) });
-    return res.ok ? ((await res.json()) as Meta) : null;
-  } catch {
-    return null;
-  }
-}
+const metaOf = memo(60_000, async (base: string): Promise<Meta | null> => {
+  const res = await fetch(`${base}/meta.json`, { cache: "no-store", signal: AbortSignal.timeout(2500) });
+  return res.ok ? ((await res.json()) as Meta) : null;
+});
+const readMeta = (base: string) => metaOf(base).catch(() => null);
+
+const lockAt = memo(10_000, async (url: string): Promise<boolean> => {
+  const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(4000) });
+  if (res.status === 404) return false; // still an older Worker
+  if (!res.ok) throw new Error(`The Worker answered ${res.status}`);
+  return ((await res.json()) as { locked?: boolean }).locked !== false;
+});
 
 /** Whether not everyone may watch it. If the Worker doesn't say, the browser finds out. */
 async function isLocked(ws: Workspace, id: string) {
   if (ws.worker_version < WATCH_VERSION) return false;
-  try {
-    const res = await fetch(`${ws.worker_url}/lock/${id}`, { next: { revalidate: 10 }, signal: AbortSignal.timeout(4000) });
-    if (res.status === 404) return false; // still an older Worker
-    return !res.ok || ((await res.json()) as { locked?: boolean }).locked !== false;
-  } catch {
-    return true;
-  }
+  return lockAt(`${ws.worker_url}/lock/${id}`).catch(() => true);
 }
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {

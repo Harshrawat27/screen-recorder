@@ -5,7 +5,6 @@ import localFont from 'next/font/local';
 import { onSale } from '@/lib/products';
 import { site } from '@/lib/site';
 import './globals.css';
-import { VercelAnalytics } from '@/components/vercel-analytics';
 import { Analytics as ProductAnalytics } from '@/components/analytics';
 import { IndiaOffer } from '@/components/india-offer';
 import { Snow } from '@/components/snow';
@@ -103,7 +102,6 @@ export function RootShell({ lang, locale = 'en', children }: { lang: string; loc
         <ThemeKeeper />
         <UpgradeHost business={onSale('business')} />
         {children}
-        <VercelAnalytics />
         <ProductAnalytics locale={locale} />
         <IndiaOffer />
         <Snow />

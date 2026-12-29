@@ -1,4 +1,3 @@
-import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { shareLink } from "@/lib/custom-domain";
 import { type Workspace, getWorkspaceBySpace } from "@/lib/db";
@@ -110,8 +109,6 @@ export async function PATCH(request: Request, { params }: Params) {
     if (!saved) return NextResponse.json({ error: "not_found" }, { status: 404 });
     forgetWatchRules(ws.space, id);
     clearSearchCache(ws.id);
-    // The embed's page is kept for a minute: make it again now, so its title and picture go too.
-    revalidatePath(`/embed/${ws.space}/${id}`);
     return NextResponse.json({ access: saved.access ?? "link", list: canManage(video, me, ws.admin_id) ? saved.list : [], hasPassword: saved.hasPassword });
   } catch (err) {
     console.error("Could not save who can watch the video", err);

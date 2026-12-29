@@ -5,6 +5,7 @@ import { type Workspace, getWorkspace, pool } from "@/lib/db";
 import { addedOrganizations, adminOf, logoUrls } from "@/lib/organizations";
 import { open, seal } from "@/lib/secret-box";
 import { getMemberships, getPerson, getTeamName, listMembers, memberKey, teamLabel } from "@/lib/team";
+import { tables } from "@/lib/tables";
 
 // Connecting the Mac app. The browser page (signed in) collects every place this person can
 // record into, stores it under a one-time code for a few minutes, and opens
@@ -26,15 +27,7 @@ create index if not exists mac_handoff_created on mac_handoff (created_at);
 
 const TTL_MINUTES = 10;
 
-const globalForHandoff = globalThis as unknown as { macHandoffReady?: Promise<void> };
-
-function ensureSchema() {
-  globalForHandoff.macHandoffReady ??= pool.query(SCHEMA).then(() => undefined);
-  return globalForHandoff.macHandoffReady.catch((err) => {
-    globalForHandoff.macHandoffReady = undefined;
-    throw err;
-  });
-}
+const ensureSchema = tables(SCHEMA);
 
 /** One place the Mac app can save recordings to. Same fields as the extension's config. */
 export type MacAccount = {

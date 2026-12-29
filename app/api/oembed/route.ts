@@ -32,7 +32,7 @@ export async function GET(request: Request) {
 
   const locked = await watchRules(space, id).then(isLocked, () => true); // can't tell: say nothing about it
   const base = `${MEDIA_URL}/${space}/videos/${id}`;
-  const meta = await (locked ? Promise.reject(new Error("locked")) : fetch(`${base}/meta.json`, { next: { revalidate: 60 }, signal: AbortSignal.timeout(2500) }))
+  const meta = await (locked ? Promise.reject(new Error("locked")) : fetch(`${base}/meta.json`, { cache: "no-store", signal: AbortSignal.timeout(2500) }))
     .then((res) => (res.ok ? (res.json() as Promise<{ title?: string | null; thumbnail?: string | null; kind?: string | null; width?: number; height?: number }>) : null))
     .catch(() => null);
   const maxWidth = Number(params.get("maxwidth")) || 0;

@@ -1,4 +1,3 @@
-import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { getTeamContext } from "@/lib/team";
 import type { Workspace } from "@/lib/db";
@@ -57,12 +56,6 @@ export async function GET(_request: Request, { params }: Params) {
   }
 }
 
-/** Embeds are kept for a minute: made again now, so a title and picture don't stay behind on a locked one. */
-async function forgetEmbeds(ws: Workspace, id: string) {
-  const found = await folderWithVideos(ws, id).catch(() => null);
-  for (const video of found?.videos ?? []) revalidatePath(`/embed/${ws.space}/${video.id}`);
-}
-
 export async function PATCH(request: Request, { params }: Params) {
   const found = await folder(params);
   if ("error" in found) return found.error;
@@ -102,15 +95,11 @@ export async function PATCH(request: Request, { params }: Params) {
       clearSearchCache(found.ws.id);
       if (rules) {
         forgetAllWatchRules();
-        const [count] = await Promise.all([
-          // It's saved already: a notification that can't be written doesn't undo that.
-          noteShared(found.ws, found.id, now, rules, found.owner).catch((err) => {
-            console.error("Could not tell people about a shared folder", err);
-            return 0;
-          }),
-          forgetEmbeds(found.ws, found.id),
-        ]);
-        added = count;
+        // It's saved already: a notification that can't be written doesn't undo that.
+        added = await noteShared(found.ws, found.id, now, rules, found.owner).catch((err) => {
+          console.error("Could not tell people about a shared folder", err);
+          return 0;
+        });
       }
     }
     if (look) await saveLook(found.ws, "folder", found.id, look);

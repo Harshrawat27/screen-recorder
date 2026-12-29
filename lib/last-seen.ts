@@ -1,4 +1,5 @@
 import { pool } from "@/lib/db";
+import { tables } from "@/lib/tables";
 
 // When each person last opened the dashboard, for the local admin panel's "opened today".
 // One row per person in a table of its own. Written at most once an hour per person, so a
@@ -12,15 +13,7 @@ create table if not exists user_last_seen (
 );
 `;
 
-const globalForSeen = globalThis as unknown as { lastSeenReady?: Promise<void> };
-
-function ensureSchema() {
-  globalForSeen.lastSeenReady ??= pool.query(SCHEMA).then(() => undefined);
-  return globalForSeen.lastSeenReady.catch((err) => {
-    globalForSeen.lastSeenReady = undefined;
-    throw err;
-  });
-}
+const ensureSchema = tables(SCHEMA);
 
 export async function markSeen(userId: string) {
   await ensureSchema();

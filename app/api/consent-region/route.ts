@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-// The visitor's country (Vercel tells us from the request; nothing is stored), and whether they
+// The visitor's country (our host tells us from the request; nothing is stored), and whether they
 // must be asked before analytics load: the EU, the rest of the EEA, the UK and Switzerland.
 // Also used for country offers (components/india-offer.tsx).
 
@@ -11,6 +11,6 @@ const ASK = new Set(
 );
 
 export function GET(request: Request) {
-  const country = request.headers.get("x-vercel-ip-country")?.toUpperCase() ?? "";
+  const country = (request.headers.get("x-visitor-country") ?? request.headers.get("x-vercel-ip-country"))?.toUpperCase() ?? "";
   return NextResponse.json({ ask: ASK.has(country), country }, { headers: { "cache-control": "private, no-store" } });
 }

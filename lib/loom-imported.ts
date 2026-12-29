@@ -3,6 +3,7 @@ import { type Workspace, pool } from "@/lib/db";
 import { visibleTo } from "@/lib/library";
 import { eachLimited, loomId } from "@/lib/loom";
 import type { Viewer } from "@/lib/watch-access";
+import { tables } from "@/lib/tables";
 
 // Which Loom videos an organization already has, so pasting the same list again goes on where the last
 // import stopped. The Loom link is in the meta.json of each imported video, in the customer's own
@@ -20,14 +21,7 @@ create table if not exists loom_import (
   primary key (org_id, video_id)
 );`;
 
-const globalForImports = globalThis as unknown as { loomImportReady?: Promise<void> };
-function ensureImports() {
-  globalForImports.loomImportReady ??= pool.query(SCHEMA).then(() => undefined);
-  return globalForImports.loomImportReady.catch((err) => {
-    globalForImports.loomImportReady = undefined;
-    throw err;
-  });
-}
+const ensureImports = tables(SCHEMA);
 
 /** A big library is read a part at a time; what is left is read the next time. */
 const READ_AT_ONCE = 20;

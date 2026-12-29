@@ -1,0 +1,31 @@
+{
+  // What visitors reach: files, finished pages, and the way to the website (front.mjs). README.md, "Hosting".
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "showthrough-front",
+  "main": "front.mjs",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "../.open-next/front/assets",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "not_found_handling": "none",
+    "run_worker_first": ["/_pages/*"]
+  },
+  "services": [{ "binding": "APP", "service": "showthrough-app" }],
+  "routes": [
+    { "pattern": "www.showthrough.com", "custom_domain": true },
+    { "pattern": "showthrough.com", "custom_domain": true }
+  ],
+  // Only for `npm run cloudflare:try`: without it, it pretends to be www.showthrough.com.
+  "dev": { "host": "localhost:3000" },
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true, "head_sampling_rate": 0.1 },
+  "env": {
+    "test": {
+      "name": "showthrough-front-test",
+      "services": [{ "binding": "APP", "service": "showthrough-app-test" }],
+      "routes": [{ "pattern": "test.showthrough.com", "custom_domain": true }]
+    }
+  }
+}

@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { pool } from "@/lib/db";
 import { purchasesChanged } from "@/lib/memo";
+import { tables } from "@/lib/tables";
 
 // AppSumo Licensing (docs.licensing.appsumo.com): AppSumo makes a license key when someone buys,
 // tells us about it by webhook (/api/appsumo/webhook), and later sends the buyer here through
@@ -18,8 +19,6 @@ import { purchasesChanged } from "@/lib/memo";
 export type SumoPlan = "individual" | "team";
 /** The purchase tier each plan unlocks. (Code buyers are "appsumo": same access as Team, 5 Macs.) */
 export const SUMO_TIER: Record<SumoPlan, "appsumo_individual" | "appsumo_team"> = { individual: "appsumo_individual", team: "appsumo_team" };
-
-const globalForSumo = globalThis as unknown as { sumoSchema?: Promise<void> };
 
 const SCHEMA = `
 create table if not exists appsumo_license (
@@ -50,13 +49,7 @@ create table if not exists appsumo_event (
 );
 `;
 
-function ensureSchema() {
-  globalForSumo.sumoSchema ??= pool.query(SCHEMA).then(() => undefined);
-  return globalForSumo.sumoSchema.catch((err) => {
-    globalForSumo.sumoSchema = undefined;
-    throw err;
-  });
-}
+const ensureSchema = tables(SCHEMA);
 
 export function planFor(name: string | undefined, tier: number | undefined): SumoPlan {
   const n = (name ?? "").toLowerCase();

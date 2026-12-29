@@ -8,14 +8,13 @@ import { onSale, productIds } from "@/lib/products";
 import { BUSINESS_TIERS, MACS, MAC_CLAIMS, MAC_ONLY_TIERS, NO_TEAM_TIERS, type SalePlan, type Tier, type TierId, tierOf, tiers } from "@/lib/pricing";
 import { purchasesChanged } from "@/lib/memo";
 import { adminOf } from "@/lib/organizations";
+import { tables } from "@/lib/tables";
 
 export { onSale };
 
 // Payments with Dodo. A purchase row means the account has paid; that is what unlocks the
 // dashboard and "Connect Cloudflare". Rows are written by the Dodo webhook, and also when the
 // buyer comes back from checkout (so access opens even if the webhook is a few seconds late).
-
-const globalForBilling = globalThis as unknown as { billingSchema?: Promise<void> };
 
 const SCHEMA = `
 create table if not exists purchase (
@@ -34,13 +33,7 @@ create index if not exists purchase_user_idx on purchase (user_id);
 alter table purchase add column if not exists updates_until integer;
 `;
 
-function ensureSchema() {
-  globalForBilling.billingSchema ??= pool.query(SCHEMA).then(() => undefined);
-  return globalForBilling.billingSchema.catch((err) => {
-    globalForBilling.billingSchema = undefined;
-    throw err;
-  });
-}
+const ensureSchema = tables(SCHEMA);
 
 const apiBase = () =>
   (process.env.DODO_PAYMENTS_ENVIRONMENT ?? "").toLowerCase().startsWith("live") ? "https://live.dodopayments.com" : "https://test.dodopayments.com";

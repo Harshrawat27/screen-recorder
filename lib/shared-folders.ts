@@ -9,6 +9,7 @@ import type { PageLogo } from "@/lib/page-theme";
 import { getMemberships, people, personCached } from "@/lib/team";
 import { onList } from "@/lib/watch";
 import { type Viewer, getViewer } from "@/lib/watch-access";
+import { tables } from "@/lib/tables";
 
 // Folders shared with people outside the organization ("Only people I add"). Who may open one is in the
 // owner's own Cloudflare, and that list always decides (lib/folder-access.ts). Here is only what goes
@@ -47,14 +48,7 @@ create table if not exists share_notice (
 );
 create index if not exists share_notice_user on share_notice (user_id, created_at desc);`;
 
-const globalForShares = globalThis as unknown as { sharesReady?: Promise<void> };
-function ensureShares() {
-  globalForShares.sharesReady ??= pool.query(SCHEMA).then(() => undefined);
-  return globalForShares.sharesReady.catch((err) => {
-    globalForShares.sharesReady = undefined;
-    throw err;
-  });
-}
+const ensureShares = tables(SCHEMA);
 
 const NOTICES = 30;
 const low = (email: string) => email.trim().toLowerCase();

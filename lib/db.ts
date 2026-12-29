@@ -1,16 +1,12 @@
-import { Pool } from "pg";
 import { memo } from "@/lib/memo";
 import { isAdded } from "@/lib/org-id";
+import { pool } from "@/lib/pool";
 import { isSealed, open, seal, sealingEnabled } from "@/lib/secret-box";
+import { tables } from "@/lib/tables";
 
-// One pool per server instance (and one across hot reloads in development).
-const globalForDb = globalThis as unknown as { pgPool?: Pool; schemaReady?: Promise<void>; organizationsReady?: Promise<void> };
+export { pool };
 
-export const pool = globalForDb.pgPool ?? new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
-if (process.env.NODE_ENV !== "production") globalForDb.pgPool = pool;
-
-// Our own tables (Better Auth manages user/session/account/verification separately).
-// Created on first use so there's no extra migration step.
+// Our own tables (lib/tables.ts).
 const SCHEMA = `
 create table if not exists workspace (
   id text primary key,
@@ -28,13 +24,7 @@ create table if not exists workspace (
 );
 `;
 
-export function ensureSchema() {
-  globalForDb.schemaReady ??= pool.query(SCHEMA).then(() => undefined);
-  return globalForDb.schemaReady.catch((err) => {
-    globalForDb.schemaReady = undefined;
-    throw err;
-  });
-}
+export const ensureSchema = tables(SCHEMA);
 
 // Organizations added on the Business plan. Everyone's first organization isn't here: its id is
 // their account id and it stays in the tables it has always been in (workspace, team_member,
@@ -94,13 +84,7 @@ create table if not exists organization_logo (
 );
 `;
 
-export function ensureOrganizations() {
-  globalForDb.organizationsReady ??= pool.query(ORGANIZATIONS).then(() => undefined);
-  return globalForDb.organizationsReady.catch((err) => {
-    globalForDb.organizationsReady = undefined;
-    throw err;
-  });
-}
+export const ensureOrganizations = tables(ORGANIZATIONS);
 
 export type Workspace = {
   id: string;

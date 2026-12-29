@@ -1,4 +1,3 @@
-import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { canFind, canManage } from "@/lib/team-access";
 import { teamFor } from "@/lib/team";
@@ -65,8 +64,6 @@ export async function PATCH(request: Request, { params }: Params) {
       forgetFolderOf(ws, id);
       forgetWatchRules(ws.space, id);
       clearSearchCache(ws.id);
-      // The embed's page is kept for a minute: made again now, so its title and picture go too.
-      revalidatePath(`/embed/${ws.space}/${id}`);
       return status === 200 ? NextResponse.json({ folderId }) : NextResponse.json({ error: "not_found" }, { status: 404 });
     } catch (err) {
       console.error("Move failed", err);

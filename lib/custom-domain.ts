@@ -1,6 +1,7 @@
 import { type Workspace, ensureOrganizations, ensureSchema, getWorkspaceBySpace, pool } from "@/lib/db";
 import { memo } from "@/lib/memo";
 import { isAdded } from "@/lib/org-id";
+import { tables } from "@/lib/tables";
 
 // Share links on a customer's own domain, e.g. https://videos.acme.com/<id>.
 //
@@ -8,7 +9,7 @@ import { isAdded } from "@/lib/org-id";
 // to our showthrough.com zone as a Cloudflare for SaaS custom hostname, so Cloudflare checks it and
 // issues its certificate. A small Worker there (../domain-proxy) forwards each visit to
 // www.showthrough.com: /<id> becomes /v/<space>/<id>, and the page knows which domain it was
-// opened on from the x-showthrough-domain header. Vercel only ever sees www.showthrough.com.
+// opened on from the x-showthrough-domain header. The website only ever sees www.showthrough.com.
 //
 // Needs CF_SAAS_ZONE_ID (the showthrough.com zone) and CF_SAAS_API_TOKEN (a token with
 // "SSL and Certificates: Edit" on that zone) on the server.
@@ -23,14 +24,10 @@ alter table workspace add column if not exists custom_domain_active boolean not 
 create unique index if not exists workspace_custom_domain on workspace (custom_domain);
 `;
 
-const globalForDomains = globalThis as unknown as { domainsReady?: Promise<void> };
+const addColumns = tables(SCHEMA);
 async function ensureDomains() {
   await Promise.all([ensureSchema(), ensureOrganizations()]);
-  globalForDomains.domainsReady ??= pool.query(SCHEMA).then(() => undefined);
-  return globalForDomains.domainsReady.catch((err) => {
-    globalForDomains.domainsReady = undefined;
-    throw err;
-  });
+  return addColumns();
 }
 
 type DomainRow = { custom_domain: string | null; custom_domain_cf_id: string | null; custom_domain_active: boolean };

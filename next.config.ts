@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { POSTHOG_ASSETS, POSTHOG_HOST } from "./lib/analytics";
+import { LARGE_WIDTHS, SMALL_WIDTHS } from "./lib/image-sizes.mjs";
 
 const nextConfig: NextConfig = {
   // Two root layouts (English, and /de /fr /ja) need one 404 page for unmatched URLs: app/global-not-found.tsx.
@@ -17,10 +18,7 @@ const nextConfig: NextConfig = {
     ];
   },
   skipTrailingSlashRedirect: true,
-  images: {
-    formats: ["image/avif", "image/webp"],
-    minimumCacheTTL: 60 * 60 * 24 * 30,
-  },
+  images: { loader: "custom", loaderFile: "./lib/image-loader.ts", deviceSizes: LARGE_WIDTHS, imageSizes: SMALL_WIDTHS },
   async headers() {
     return [
       {
@@ -31,6 +29,7 @@ const nextConfig: NextConfig = {
           { key: "Permissions-Policy", value: "geolocation=(), usb=()" },
         ],
       },
+      { source: "/_img/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000" }] },
       // Embeds may play full screen. (No frame-ancestors rule: any page may show them, including a
       // local .html file, which "frame-ancestors *" would refuse.)
       {
@@ -44,10 +43,6 @@ const nextConfig: NextConfig = {
       { source: "/guide/add-card", destination: "/guide/turn-on-r2", permanent: true },
       { source: "/guide/team/who-can-see", destination: "/guide/team/who-can-watch", permanent: true },
     ];
-  },
-  // The video Worker source is read at runtime and uploaded to the user's Cloudflare.
-  outputFileTracingIncludes: {
-    "/api/cloudflare/connect": ["./worker/**/*"],
   },
   turbopack: {
     rules: {

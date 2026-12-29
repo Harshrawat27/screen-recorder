@@ -1,7 +1,7 @@
 # Website
 
 Marketing site plus the pages the Cloudflare OAuth app needs (`/privacy`, `/terms`, `/auth/callback`).
-Next.js, hosted on Vercel.
+Next.js, hosted on Cloudflare Workers.
 
 ```sh
 npm install
@@ -11,18 +11,51 @@ npm run build
 
 Product name, domain, price and contact email live in `lib/site.ts`.
 
-## Deploy to Vercel
+## Hosting
 
-1. vercel.com → Add New → Project → import the repo.
-2. Root Directory: `web`. Framework preset: Next.js (detected automatically). Deploy.
-3. Project → Settings → Domains → add `videos.harshraw.at`.
-4. Add the DNS record Vercel shows (a CNAME for `videos`) wherever `harshraw.at`'s DNS is managed.
+Two Workers in the Cloudflare account that has showthrough.com, made from one build (`@opennextjs/cloudflare`):
+
+| Worker | Where it runs | What it does |
+| --- | --- | --- |
+| `showthrough-front` (`cloudflare/front.mjs`) | Nearest the visitor | Files, finished pages (blog, guides, legal), `/ingest`. Passes the rest on. |
+| `showthrough-app` (`cloudflare/app.jsonc`) | Next to the Neon database, in Ohio | The website itself. Only the front can reach it. |
+
+```sh
+npm run cloudflare:build         # build only
+npm run cloudflare:try           # run that build here, on Cloudflare's runtime (keys in cloudflare/.dev.vars)
+npm run cloudflare:deploy:test   # build and put it on test.showthrough.com
+npm run cloudflare:deploy        # build and put it live
+```
+
+Things that work differently from a normal server, so keep them in mind when changing code:
+
+- **Database:** through Hyperdrive, with its caching **off** (`--caching-disabled`). Every request has its own pool (`lib/pool.ts`).
+- **Shared between requests:** only finished values, never a promise or a connection. Use `memo` (`lib/memo.ts`) or `once` (`lib/once.ts`).
+- **After the answer is sent** only work inside `after()` is sure to finish.
+- **No reading files** while running. `scripts/pack-worker.mjs` puts the video Worker into the code.
+- **Our own pictures** shown with `<Image>` are resized at build time. A new folder of them goes in `lib/image-sizes.mjs`.
+- **No `revalidate`:** nothing is kept between requests except in memory. Finished pages change with a deploy.
+- **Tables** are made on first use and written down in `site_tables` (`lib/tables.ts`).
+
+The code still runs on any Node server (`npm run build`, `npm start`), Vercel included.
+
+### Database and keys
+
+Once for each site. The test one takes its values from `.env.local`, the live one from `.env.live`; neither is in git, and nothing prints them.
+
+```sh
+npm run cloudflare:database:test   # makes the Hyperdrive; needs TEST_DATABASE_URL, a Neon branch and never the real data
+npm run cloudflare:deploy:test
+npm run cloudflare:keys:test       # after the first deploy, and whenever a key changes
+```
+
+Without `:test` the same three are for the live site. `NEXT_PUBLIC_…` values are read from `.env.local` when the site is built. `KEY_ENCRYPTION_SECRET` must never change, or saved upload keys can't be read any more.
 
 ## Accounts (Better Auth + Google)
 
 Sign-in lives at `/login`; `/dashboard` requires a session. Config is in `lib/auth.ts`, the API at `app/api/auth/[...all]`.
 
-Environment variables (`.env.local` locally, and in Vercel → Settings → Environment Variables):
+Environment variables (`.env.local` locally; see Hosting for the live ones):
 
 | Name | Local | Production |
 | --- | --- | --- |

@@ -43,3 +43,13 @@ next-env.d.ts
 
 # Claude Code worktrees (parallel sessions)
 /.claude/worktrees/
+
+# Made at build time
+/lib/video-worker.generated.ts
+/public/_img/
+
+# Cloudflare
+/.open-next/
+.wrangler
+.dev.vars*
+*.cpuprofile

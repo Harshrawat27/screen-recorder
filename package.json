@@ -3,19 +3,28 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "node scripts/pack-worker.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/pack-worker.mjs && node scripts/pack-images.mjs",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "cloudflare:build": "opennextjs-cloudflare build -c cloudflare/app.jsonc && node scripts/pack-cloudflare.mjs",
+    "cloudflare:try": "wrangler dev -c cloudflare/front.jsonc -c cloudflare/app.jsonc --port 3000",
+    "cloudflare:deploy": "node scripts/deploy-cloudflare.mjs",
+    "cloudflare:deploy:test": "node scripts/deploy-cloudflare.mjs test",
+    "cloudflare:database": "node scripts/database-cloudflare.mjs",
+    "cloudflare:database:test": "node scripts/database-cloudflare.mjs test",
+    "cloudflare:keys": "node scripts/keys-cloudflare.mjs",
+    "cloudflare:keys:test": "node scripts/keys-cloudflare.mjs test"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
-    "@vercel/analytics": "^2.0.1",
     "better-auth": "^1.7.15",
     "cmdk": "^1.1.1",
     "hls.js": "^1.7.4",
     "mediabunny": "1.66.2",
-    "next": "16.4.6",
+    "next": "^16.5.3",
     "pg": "^8.23.1",
     "plyr": "^3.7.8",
     "posthog-js": "^1.453.2",
@@ -23,14 +32,17 @@
     "react-dom": "19.3.0"
   },
   "devDependencies": {
+    "@opennextjs/cloudflare": "^1.21.2",
     "@tailwindcss/turbopack": "^4",
     "@types/node": "^20",
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "16.4.6",
+    "eslint-config-next": "^16.5.3",
+    "sharp": "^0.35.6",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "wrangler": "^4.177.0"
   }
 }

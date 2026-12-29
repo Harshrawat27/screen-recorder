@@ -177,9 +177,8 @@ export default function Privacy() {
 
       <h2 id="analytics">Our website</h2>
       <ul>
-        <li>We use Vercel Web Analytics to count page visits. It doesn&rsquo;t use cookies.</li>
         <li>
-          We also use PostHog to understand how people use our website: which pages they visit, where they click, and how
+          We use PostHog to understand how people use our website: which pages they visit, where they click, and how
           they move from the home page to signing up, buying and setting up. PostHog sets a cookie (named{" "}
           <code>ph_…_posthog</code>) and receives your IP address, browser and the pages you visit. It can record your
           visit as a replay of clicks and scrolling, with anything you type hidden. PostHog stores this data in the
@@ -203,7 +202,7 @@ export default function Privacy() {
         </li>
         <li>
           People watching a share link don&rsquo;t need an account, unless the video is only for a team or for certain
-          people. Like any website, our hosting providers (Vercel and Cloudflare) process basic request details, such as IP
+          people. Like any website, our hosting provider (Cloudflare) processes basic request details, such as IP
           addresses, to deliver the page and the video.
         </li>
       </ul>
@@ -213,7 +212,7 @@ export default function Privacy() {
         <li>Google, to sign you in, and Google Ads, to measure our ads, as described above.</li>
         <li>Brevo, to send sign-in codes and team invites by email. It receives the email address and the message.</li>
         <li>Dodo Payments, to process payments. It receives your name and email for checkout and receipts.</li>
-        <li>Vercel, to host our website and database.</li>
+        <li>Cloudflare, to host our website, and Neon, to host our database.</li>
         <li>PostHog, for website analytics, as described above.</li>
         <li>Cloudflare, for your storage and video app (under your own account) and for our media address.</li>
       </ul>

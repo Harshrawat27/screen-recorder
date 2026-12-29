@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { pool } from "@/lib/db";
+import { tables } from "@/lib/tables";
 
 // Sign-ups from /service-as-a-software: people interested in the $20/month plan for every tool we
 // build. A table of its own, not linked to accounts or purchases. Read them in the Neon console:
@@ -20,15 +21,7 @@ create table if not exists saas_interest (
 create index if not exists saas_interest_created on saas_interest (created_at desc);
 `;
 
-const globalForInterest = globalThis as unknown as { interestReady?: Promise<void> };
-
-function ensureSchema() {
-  globalForInterest.interestReady ??= pool.query(SCHEMA).then(() => undefined);
-  return globalForInterest.interestReady.catch((err) => {
-    globalForInterest.interestReady = undefined;
-    throw err;
-  });
-}
+const ensureSchema = tables(SCHEMA);
 
 export const TEAM_SIZES = ["Just me", "2–5", "6–15", "16–50", "51+"] as const;
 
