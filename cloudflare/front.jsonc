@@ -22,6 +22,12 @@
   "preview_urls": false,
   "observability": { "enabled": true, "head_sampling_rate": 0.1 },
   "env": {
+    // The live website at a second address, to look at before www is moved to it (npm run cloudflare:prepare).
+    "check": {
+      "name": "showthrough-front-check",
+      "services": [{ "binding": "APP", "service": "showthrough-app" }],
+      "routes": [{ "pattern": "check.showthrough.com", "custom_domain": true }]
+    },
     "test": {
       "name": "showthrough-front-test",
       "services": [{ "binding": "APP", "service": "showthrough-app-test" }],

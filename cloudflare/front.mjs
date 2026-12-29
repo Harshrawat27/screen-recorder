@@ -17,6 +17,7 @@ const HEADERS = {
   "x-content-type-options": "nosniff",
   "referrer-policy": "strict-origin-when-cross-origin",
   "permissions-policy": "geolocation=(), usb=()",
+  "strict-transport-security": "max-age=63072000",
 };
 
 async function finishedPage(request, env, url) {
@@ -48,6 +49,7 @@ function analytics(request, url, visitor) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.protocol === "http:" && url.hostname.endsWith(".showthrough.com")) return Response.redirect(`https://${url.host}${url.pathname}${url.search}`, 308);
     if (url.hostname === "showthrough.com") return Response.redirect(`https://${SITE}${url.pathname}${url.search}`, 308);
     if (url.pathname.startsWith("/_pages/")) return new Response("Not found", { status: 404 });
 

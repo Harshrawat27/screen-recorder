@@ -11,6 +11,8 @@
     "lint": "eslint",
     "cloudflare:build": "opennextjs-cloudflare build -c cloudflare/app.jsonc && node scripts/pack-cloudflare.mjs",
     "cloudflare:try": "wrangler dev -c cloudflare/front.jsonc -c cloudflare/app.jsonc --port 3000",
+    "cloudflare:prepare": "node scripts/prepare-cloudflare.mjs",
+    "cloudflare:switch": "node scripts/switch-cloudflare.mjs",
     "cloudflare:deploy": "node scripts/deploy-cloudflare.mjs",
     "cloudflare:deploy:test": "node scripts/deploy-cloudflare.mjs test",
     "cloudflare:database": "node scripts/database-cloudflare.mjs",

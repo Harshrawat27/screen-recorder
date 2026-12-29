@@ -49,7 +49,16 @@ npm run cloudflare:deploy:test
 npm run cloudflare:keys:test       # after the first deploy, and whenever a key changes
 ```
 
-Without `:test` the same three are for the live site. `NEXT_PUBLIC_…` values are read from `.env.local` when the site is built. `KEY_ENCRYPTION_SECRET` must never change, or saved upload keys can't be read any more.
+Without `:test` the same three are for the live site. The first time, use these instead:
+
+```sh
+npm run cloudflare:prepare   # checks the keys, uploads everything, shows it on check.showthrough.com; www doesn't change
+npm run cloudflare:switch    # moves www.showthrough.com and showthrough.com to it
+```
+
+Going back to Vercel: in Cloudflare, Workers → `showthrough-front` → Domains, remove both domains. Then DNS → Records, add `CNAME www` and `CNAME @`, both to the project's `vercel-dns` address (Vercel → the project → Domains), **DNS only**.
+
+ `NEXT_PUBLIC_…` values are read from `.env.local` when the site is built. `KEY_ENCRYPTION_SECRET` must never change, or saved upload keys can't be read any more.
 
 ## Accounts (Better Auth + Google)
 
