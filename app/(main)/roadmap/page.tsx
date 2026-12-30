@@ -19,20 +19,11 @@ const big: { title: string; body: string; points: string[]; icon: React.ReactNod
     title: "Windows app",
     body: "Everything the Mac app does, on Windows: record any app, then let Studio add the zooms, the smooth cursor and the background.",
     points: ["Record any app, window or area", "Studio editor with automatic zooms", "Share links or files on your PC"],
+    featured: true,
     icon: (
       <svg viewBox="0 0 24 24" fill="none" className="size-5" aria-hidden>
         <rect x="3" y="4.5" width="18" height="12" rx="2" stroke="currentColor" strokeWidth="1.7" />
         <path d="M8.5 20h7M12 16.5V20" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-      </svg>
-    ),
-  },
-  {
-    title: "Loom import, every video",
-    body: "Bring over Loom videos that only stream (HLS), not just the ones Loom offers as a download, so your whole library comes across.",
-    points: ["Paste any public Loom link", "Goes straight into your own Cloudflare", "Into the folder you pick"],
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" className="size-5" aria-hidden>
-        <path d="M12 4v10m0 0-4-4m4 4 4-4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     ),
   },
@@ -60,6 +51,10 @@ const shipped: { week: string; items: ShippedItem[] }[] = [
         body: "Unlimited organizations, each with its own logo, custom domain, people and library.",
         href: "/guide/team/organizations",
         link: "How it works",
+      },
+      {
+        title: "Loom import, every video",
+        body: "Loom videos that only stream come across too, not just the ones Loom offers as a download, so your whole library can move.",
       },
     ],
   },
