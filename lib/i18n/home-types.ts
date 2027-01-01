@@ -87,7 +87,7 @@ export type HomeCopy = {
     teamEverything: string; // first line of the Team card
     businessEverything: string; // first line of the Business card
     savingsTitle: string; // heading above the Loom calculator
-    tiers: { individual: { name: string; updates: string; note: string }; team: { name: string; updates: string; note: string }; business: { name: string } };
+    tiers: { individual: { name: string; updates: string; note: string }; team: { name: string; updates: string; note: string }; business: { name: string; note: string } };
     badges: { open: string; closed: string; ended: string; later: string };
     once: string;
     buy: string; // {price}
@@ -98,7 +98,8 @@ export type HomeCopy = {
     updatesBefore: string;
     updatesLink: string;
     teamIncluded: string[];
-    businessIncluded: string[];
+    businessIncluded: string[]; // the first line is "Unlimited organizations", and gets the i
+    organizationHelp: { label: string; text: string }; // what the i next to it says
     macs: string; // {n}
     updatesAfter: string; // what moving up costs: {upgrade} Individual to Team, {toBusiness} Team to Business, {indBusiness} Individual to Business
     footnote: string;

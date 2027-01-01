@@ -309,6 +309,33 @@ function Check() {
  * On a computer it shares its rows with the cards next to it, so prices, buttons and lists line up.
  * `wide`: a card across the whole row, with what's included on the right.
  */
+/** A small i after a line. Its explanation shows under the line on hover, focus or tap, as wide as the card's text. */
+function Help({ label, text }: { label: string; text: string }) {
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={label}
+        aria-describedby="organization-help"
+        className="peer relative ml-1.5 inline-grid size-[18px] cursor-help place-items-center rounded-full align-[-3px] text-muted after:absolute after:-inset-2 hover:text-text focus-visible:text-text"
+      >
+        <svg viewBox="0 0 24 24" className="size-full" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <circle cx="12" cy="12" r="10" />
+          <path d="M12 16v-4" />
+          <path d="M12 8h.01" />
+        </svg>
+      </button>
+      <span
+        id="organization-help"
+        role="tooltip"
+        className="pointer-events-none invisible absolute inset-x-0 top-full z-10 mt-2 rounded-[14px] bg-text px-4 py-3 text-[14px] leading-[1.45] text-canvas opacity-0 shadow-pop transition-opacity duration-150 peer-hover:visible peer-hover:opacity-100 peer-focus:visible peer-focus:opacity-100"
+      >
+        {text}
+      </span>
+    </>
+  );
+}
+
 function PlanCard({
   name,
   badge,
@@ -326,7 +353,7 @@ function PlanCard({
   unit: string;
   note?: string;
   button: React.ReactNode;
-  items: { text: React.ReactNode; key: string }[];
+  items: { text: React.ReactNode; key: string; help?: { label: string; text: string } }[];
   highlight?: boolean;
   wide?: boolean;
 }) {
@@ -368,9 +395,12 @@ function PlanCard({
         }`}
       >
         {items.map((item) => (
-          <li key={item.key} className="flex items-start gap-3">
+          <li key={item.key} className="relative flex items-start gap-3">
             <Check />
-            <span>{item.text}</span>
+            <span>
+              {item.text}
+              {item.help && <Help {...item.help} />}
+            </span>
           </li>
         ))}
       </ul>
@@ -442,6 +472,7 @@ export function PlanCards({ locale = "en", className = "" }: { locale?: Locale; 
           name={t.tiers.business.name}
           price={BUSINESS_PRICE}
           unit={t.once}
+          note={t.tiers.business.note}
           button={
             <a href="/buy?plan=business" className={buttonClass("secondary", "lg", "w-full !px-2")}>
               {fill(t.buyBusiness, { price: BUSINESS_PRICE })}
@@ -449,8 +480,9 @@ export function PlanCards({ locale = "en", className = "" }: { locale?: Locale; 
           }
           items={[
             { key: "all", text: t.businessEverything },
-            ...t.businessIncluded.map((text) => ({ key: text, text })),
+            ...t.businessIncluded.map((text, i) => ({ key: text, text, help: i === 0 ? t.organizationHelp : undefined })),
             { key: "macs", text: fill(t.macs, { n: MACS.business }) },
+            { key: "updates", text: roadmapLink(t.tiers.team.updates) },
           ]}
         />
       </div>
