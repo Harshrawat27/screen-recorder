@@ -15,7 +15,7 @@
   "assets": { "directory": "../.open-next/app-assets", "binding": "ASSETS" },
   // Keeps connections to the database open. Its caching must stay off: a purchase or a lock counts at once.
   "hyperdrive": [
-    { "binding": "HYPERDRIVE", "id": "PUT_LIVE_HYPERDRIVE_ID_HERE", "localConnectionString": "postgres://st:st@127.0.0.1:5432/st" }
+    { "binding": "HYPERDRIVE", "id": "916309a0a4ea44f3bfa8abe8becd0c07", "localConnectionString": "postgres://st:st@127.0.0.1:5432/st" }
   ],
   "vars": { "BETTER_AUTH_URL": "https://www.showthrough.com" },
   "workers_dev": false,
@@ -24,7 +24,7 @@
   "env": {
     "test": {
       "name": "showthrough-app-test",
-      "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "PUT_TEST_HYPERDRIVE_ID_HERE" }],
+      "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "f1d802c2edea4f5ba9f12d3db051fdec" }],
       "vars": { "BETTER_AUTH_URL": "https://test.showthrough.com" }
     }
   }
