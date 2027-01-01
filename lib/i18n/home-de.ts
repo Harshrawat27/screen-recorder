@@ -148,8 +148,6 @@ export const de: HomeCopy = {
     ],
     macs: "{n} Mac-Lizenzen für die Mac-App",
     launch: { in: "Die Mac-App startet in", live: "Die Mac-App ist da", d: " T", h: " Std", m: " Min", s: " Sek" },
-    launchBadge: "Weihnachtspreis",
-    launchNote: "Bis 31. Dezember. Danach {was} $.",
     updatesBefore: "",
     updatesLink: "Alle künftigen Updates",
     updatesAfter: " sind in jedem bezahlten Plan inklusive, für immer. Wechselst du später, zahlst du nur die Differenz: {upgrade} $ von Individual zu Team, {toBusiness} $ von Team zu Business, {indBusiness} $ von Individual zu Business.",

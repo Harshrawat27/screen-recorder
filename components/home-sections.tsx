@@ -3,7 +3,7 @@ import { CookieSettingsLink } from "@/components/analytics";
 import { Savings } from "@/components/savings";
 import { CheckIcon, LogoMark, buttonClass } from "@/components/ui";
 import { site } from "@/lib/site";
-import { BUSINESS_FROM_INDIVIDUAL_PRICE, BUSINESS_FROM_TEAM_PRICE, BUSINESS_PRICE, INDIVIDUAL_PRICE, MACS, TEAM_PRICE, UPGRADE_PRICE, WAS_PRICE } from "@/lib/pricing";
+import { BUSINESS_FROM_INDIVIDUAL_PRICE, BUSINESS_FROM_TEAM_PRICE, BUSINESS_PRICE, INDIVIDUAL_PRICE, MACS, TEAM_PRICE, UPGRADE_PRICE } from "@/lib/pricing";
 import { MacCountdownPill } from "@/components/mac-countdown";
 import { IndiaPricingBanner } from "@/components/india-sale";
 import { type Locale, blogPath, fill, localeNames, localePath, locales, switchHref } from "@/lib/i18n";
@@ -314,8 +314,6 @@ function PlanCard({
   name,
   badge,
   price,
-  was,
-  deal,
   unit,
   note,
   button,
@@ -326,10 +324,6 @@ function PlanCard({
   name: string;
   badge?: string;
   price: number;
-  /** An earlier price, shown struck through before this one. */
-  was?: number;
-  /** A short line under the price, e.g. how long it lasts. */
-  deal?: string;
   unit: string;
   note?: string;
   button: React.ReactNode;
@@ -357,11 +351,6 @@ function PlanCard({
           )}
         </div>
         <p className="mt-6 flex flex-wrap items-baseline gap-x-2">
-          {was && (
-            <s className="font-display text-[32px] leading-none text-faint decoration-[1.5px]" style={{ letterSpacing: "-0.02em" }}>
-              ${was}
-            </s>
-          )}
           <span className="font-display text-[64px] leading-none" style={{ letterSpacing: "-0.03em" }}>
             ${price}
           </span>
@@ -369,7 +358,6 @@ function PlanCard({
         </p>
       </div>
       <div>
-        {deal && <p className="mt-2 text-[14px] font-medium text-[#D9451F] dark:text-[#FF8A68]">{deal}</p>}
         {note && <p className="mt-2 text-muted">{note}</p>}
       </div>
       <div className="mt-6">{button}</div>
@@ -422,10 +410,7 @@ export function PlanCards({ locale = "en", className = "" }: { locale?: Locale; 
         />
         <PlanCard
           name={t.tiers.individual.name}
-          badge={t.launchBadge}
           price={INDIVIDUAL_PRICE}
-          was={WAS_PRICE.individual}
-          deal={fill(t.launchNote, { was: WAS_PRICE.individual })}
           unit={t.once}
           note={t.tiers.individual.note}
           highlight
@@ -442,10 +427,7 @@ export function PlanCards({ locale = "en", className = "" }: { locale?: Locale; 
         />
         <PlanCard
           name={t.tiers.team.name}
-          badge={t.launchBadge}
           price={TEAM_PRICE}
-          was={WAS_PRICE.team}
-          deal={fill(t.launchNote, { was: WAS_PRICE.team })}
           unit={t.once}
           note={t.tiers.team.note}
           button={

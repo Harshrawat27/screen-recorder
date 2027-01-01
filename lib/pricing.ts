@@ -47,7 +47,7 @@ export const MAC_PRICE = 19;
 export const MAC_DOWNLOAD_URL: string = process.env.NEXT_PUBLIC_MAC_DOWNLOAD_URL || "https://download.showthrough.com/Showthrough.dmg";
 /** When the Mac app launches (the countdown on the home and pricing pages ends here). */
 export const MAC_LAUNCH = "2026-12-20T17:00:00+05:30";
-/** The prices shown struck through next to the real ones. */
+/** The prices the Christmas bar showed struck through (components/xmas-sale.tsx). */
 export const WAS_PRICE = { individual: 59, team: 99 } as const;
 /** Mac licenses each plan comes with (one license key; this many Macs can use it). */
 const PLAN_MACS = { individual: 3, team: 7, business: 30 };
@@ -107,9 +107,8 @@ export const PUBLIC_CODES = ["INDIA50", "INDIA30", "XMAS30"] as const;
 export const INDIA_SALE = { code: "INDIA30", percent: 30, ends: "2026-12-15T16:00:00+05:30" } as const;
 export const INDIA_CODE = "INDIA50";
 /**
- * The Christmas sale, until `ends`: Individual and Team stay at $39 and $79 (then $59 and $99,
- * WAS_PRICE: change the Dodo prices and INDIVIDUAL_PRICE / TEAM_PRICE when it ends). The Mac app
- * gets `code` (30% off), applied by itself on /buy?plan=mac. A bar above the navbar shows the sale.
+ * The Christmas sale (over): Individual and Team were $39 and $79, and stay there for now. The Mac
+ * app got `code` (30% off), applied by itself on /buy?plan=mac. A bar above the navbar shows the sale.
  */
 export const XMAS_SALE = { code: "XMAS30", percent: 30, ends: "2026-12-31T23:59:59+05:30" } as const;
 export const xmasOn = (now = Date.now()) => now < Date.parse(XMAS_SALE.ends);

@@ -148,8 +148,6 @@ export const fr: HomeCopy = {
     ],
     macs: "{n} licences Mac pour l’app Mac",
     launch: { in: "L’app Mac arrive dans", live: "L’app Mac est disponible", d: " j", h: " h", m: " min", s: " s" },
-    launchBadge: "Prix de Noël",
-    launchNote: "Jusqu’au 31 décembre. Ensuite {was} $.",
     updatesBefore: "",
     updatesLink: "Toutes les mises à jour futures",
     updatesAfter: " sont incluses dans chaque formule payante, à vie. Si vous changez de formule plus tard, vous ne payez que la différence : {upgrade} $ d’Individual à Team, {toBusiness} $ de Team à Business, {indBusiness} $ d’Individual à Business.",
