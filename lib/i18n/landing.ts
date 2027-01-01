@@ -22,11 +22,6 @@ export type LandingCopy = {
     download: string;
     button: string;
     note: string; // {mac}: the Mac app's own price; {ind}, {team} and {business}: Macs with each plan
-    soon: string;
-    available: string;
-    live: string;
-    units: { d: string; h: string; m: string; s: string };
-    timer: string;
   };
 };
 
@@ -155,11 +150,6 @@ const en: LandingCopy = {
     download: "Download for Mac",
     button: "See the Mac app",
     note: "${mac} once on its own, or included: {ind} Macs with Individual, {team} with Team, {business} with Business.",
-    soon: "Coming soon",
-    available: "Available now",
-    live: "The Mac app is live",
-    units: { d: "days", h: "hours", m: "minutes", s: "seconds" },
-    timer: "Time until the Mac app launches",
   },
 };
 
@@ -288,11 +278,6 @@ const de: LandingCopy = {
     download: "Für Mac laden",
     button: "Zur Mac-App",
     note: "Einzeln einmalig {mac} $, oder inklusive: {ind} Macs mit Individual, {team} mit Team, {business} mit Business.",
-    soon: "Demnächst",
-    available: "Jetzt verfügbar",
-    live: "Die Mac-App ist da",
-    units: { d: "Tage", h: "Stunden", m: "Minuten", s: "Sekunden" },
-    timer: "Zeit bis zum Start der Mac-App",
   },
 };
 
@@ -421,11 +406,6 @@ const fr: LandingCopy = {
     download: "Télécharger pour Mac",
     button: "Voir l’app Mac",
     note: "{mac} $ une fois seule, ou inclus : {ind} Mac avec Individual, {team} avec Team, {business} avec Business.",
-    soon: "Bientôt",
-    available: "Disponible",
-    live: "L’app Mac est disponible",
-    units: { d: "jours", h: "heures", m: "minutes", s: "secondes" },
-    timer: "Temps avant le lancement de l’app Mac",
   },
 };
 
@@ -554,11 +534,6 @@ const ja: LandingCopy = {
     download: "Mac版をダウンロード",
     button: "Macアプリを見る",
     note: "単体なら${mac}（1回のみ）。Individualには{ind}台分、Teamには{team}台分、Businessには{business}台分が含まれます。",
-    soon: "近日公開",
-    available: "公開中",
-    live: "Macアプリ公開中",
-    units: { d: "日", h: "時間", m: "分", s: "秒" },
-    timer: "Macアプリ公開までの時間",
   },
 };
 

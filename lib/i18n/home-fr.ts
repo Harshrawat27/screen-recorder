@@ -147,7 +147,6 @@ export const fr: HomeCopy = {
       "Des membres et une bibliothèque propres à chacune",
     ],
     macs: "{n} licences Mac pour l’app Mac",
-    launch: { in: "L’app Mac arrive dans", live: "L’app Mac est disponible", d: " j", h: " h", m: " min", s: " s" },
     updatesBefore: "",
     updatesLink: "Toutes les mises à jour futures",
     updatesAfter: " sont incluses dans chaque formule payante, à vie. Si vous changez de formule plus tard, vous ne payez que la différence : {upgrade} $ d’Individual à Team, {toBusiness} $ de Team à Business, {indBusiness} $ d’Individual à Business.",

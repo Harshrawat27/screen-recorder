@@ -148,7 +148,6 @@ export const en: HomeCopy = {
       "Separate people and library for each",
     ],
     macs: "{n} Mac licenses for the Mac app",
-    launch: { in: "Mac app launches in", live: "The Mac app is live", d: "d", h: "h", m: "m", s: "s" },
     updatesBefore: "",
     updatesLink: "Every future update",
     updatesAfter: " is included in every paid plan, for life. Move up later and pay only the difference: ${upgrade} from Individual to Team, ${toBusiness} from Team to Business, ${indBusiness} from Individual to Business.",

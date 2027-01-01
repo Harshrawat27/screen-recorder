@@ -222,14 +222,12 @@ export function PricingPage({ notice, locale = "en" }: { notice?: React.ReactNod
             <li key={p.name} className="rounded-[20px] border border-line bg-surface p-5">
               <p className="font-semibold">{p.name}</p>
               <p className="mt-1 text-[15px] text-muted">{fill(p.where, v)}</p>
-              <p
-                className={`mt-4 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                  p.soon ? "border border-line text-muted" : "bg-text text-canvas"
-                }`}
-              >
-                {p.soon && <span className="size-1.5 rounded-full bg-[#F35733]" />}
-                {p.soon ? t.soon : t.now}
-              </p>
+              {p.soon && (
+                <p className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-0.5 text-xs font-semibold text-muted">
+                  <span className="size-1.5 rounded-full bg-[#F35733]" />
+                  {t.soon}
+                </p>
+              )}
             </li>
           ))}
         </ul>

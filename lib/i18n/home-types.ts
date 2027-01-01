@@ -100,7 +100,6 @@ export type HomeCopy = {
     teamIncluded: string[];
     businessIncluded: string[];
     macs: string; // {n}
-    launch: { in: string; live: string; d: string; h: string; m: string; s: string }; // the Mac app countdown
     updatesAfter: string; // what moving up costs: {upgrade} Individual to Team, {toBusiness} Team to Business, {indBusiness} Individual to Business
     footnote: string;
   };

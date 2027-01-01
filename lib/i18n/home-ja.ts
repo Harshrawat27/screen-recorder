@@ -147,7 +147,6 @@ export const ja: HomeCopy = {
       "メンバーとライブラリも組織ごと",
     ],
     macs: "Macアプリ用ライセンス{n}台分",
-    launch: { in: "Macアプリ公開まで", live: "Macアプリ公開中", d: "日", h: "時間", m: "分", s: "秒" },
     updatesBefore: "",
     updatesLink: "今後のアップデート",
     updatesAfter: "はすべての有料プランにずっと含まれます。あとから上のプランに変えても、払うのは差額だけ。IndividualからTeamは${upgrade}、TeamからBusinessは${toBusiness}、IndividualからBusinessは${indBusiness}です。",

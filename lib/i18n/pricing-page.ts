@@ -26,7 +26,6 @@ export type PricingPageCopy = {
   panel: { title: string; tag: string; copy: string; macs: string; used: string; macsList: string[]; thisMac: string; active: string };
   whereTitle: string;
   where: { name: string; where: string; soon: boolean }[];
-  now: string;
   soon: string;
   othersTitle: string;
   ours: string;
@@ -122,7 +121,6 @@ const en: PricingPageCopy = {
     { name: "Mac app", where: "{indMacs} Macs on Individual, {teamMacs} on Team, {businessMacs} on Business", soon: false },
     { name: "Watching", where: "Any browser or phone, no account", soon: false },
   ],
-  now: "Available now",
   soon: "Coming soon",
   othersTitle: "Other recorders. Every month, every person.",
   ours: "Free, or {ind} once, or {team} once for your whole team",
@@ -234,7 +232,6 @@ const de: PricingPageCopy = {
     { name: "Mac-App", where: "{indMacs} Macs mit Individual, {teamMacs} mit Team, {businessMacs} mit Business", soon: false },
     { name: "Ansehen", where: "Jeder Browser oder jedes Handy, ohne Konto", soon: false },
   ],
-  now: "Jetzt verfügbar",
   soon: "Demnächst",
   othersTitle: "Andere Recorder. Jeden Monat, für jede Person.",
   ours: "Kostenlos, {ind} einmalig oder {team} einmalig für dein ganzes Team",
@@ -346,7 +343,6 @@ const fr: PricingPageCopy = {
     { name: "App Mac", where: "{indMacs} Mac avec Individual, {teamMacs} avec Team, {businessMacs} avec Business", soon: false },
     { name: "Visionnage", where: "N’importe quel navigateur ou téléphone, sans compte", soon: false },
   ],
-  now: "Disponible",
   soon: "Bientôt",
   othersTitle: "Les autres. Chaque mois, chaque personne.",
   ours: "Gratuit, ou {ind} une fois, ou {team} une fois pour toute votre équipe",
@@ -458,7 +454,6 @@ const ja: PricingPageCopy = {
     { name: "Macアプリ", where: "IndividualはMac {indMacs}台、Teamは{teamMacs}台、Businessは{businessMacs}台", soon: false },
     { name: "視聴", where: "どのブラウザやスマホでも、アカウント不要", soon: false },
   ],
-  now: "公開中",
   soon: "近日公開",
   othersTitle: "他のツールは、毎月、1人ごと。",
   ours: "無料、または{ind}の一回払い、チーム全員なら{team}の一回払い",
