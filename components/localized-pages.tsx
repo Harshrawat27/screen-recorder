@@ -38,6 +38,7 @@ export function LocalizedHome({ locale, price }: { locale: OtherLocale; price: n
       <main>
         {/* The same sections as the English home page (app/(main)/page.tsx). */}
         <SkyHero price={price} locale={locale} />
+        <CustomerQuote who="tracy" locale={locale} className="pt-20 sm:pt-28" />
         <ModeSections locale={locale} />
         <Comparison locale={locale} />
         <FounderNote locale={locale} />

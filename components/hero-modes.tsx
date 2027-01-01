@@ -1031,7 +1031,7 @@ function ModeClip({
 }
 
 // The customer review that follows a mode's section.
-const SECTION_QUOTES: Record<string, 'tracy' | 'arion'> = { instant: 'tracy', studio: 'arion' };
+const SECTION_QUOTES: Record<string, 'arion'> = { studio: 'arion' };
 
 /** One section per mode: heading, the demo in the dark box, then what it can do. */
 export function ModeSections({ locale = 'en' }: { locale?: Locale }) {

@@ -45,6 +45,7 @@ export default async function Home() {
       />
       <main>
         <SkyHero price={price} />
+        <CustomerQuote who="tracy" className="pt-20 sm:pt-28" />
         <ModeSections />
         <Comparison />
         <FounderNote />
