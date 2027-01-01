@@ -4,6 +4,7 @@ import { Faq, FinalCta, Pricing, SiteFooter, faqText } from "@/components/home-s
 import { Comparison, FounderNote, MacComingSoon } from "@/components/home-story";
 import { JsonLd } from "@/components/json-ld";
 import { SkyHero } from "@/components/sky-hero";
+import { CustomerQuote } from "@/components/customer-quote";
 import { ModeSections } from "@/components/hero-modes";
 import { INDIVIDUAL_PRICE } from "@/lib/pricing";
 import { authorId, personSchema } from "@/lib/author";
@@ -48,6 +49,7 @@ export default async function Home() {
         <Comparison />
         <FounderNote />
         <MacComingSoon price={price} />
+        <CustomerQuote who="satish" className="pb-24 sm:pb-32" />
         <Pricing price={price} />
         <Faq />
         <FinalCta price={price} />

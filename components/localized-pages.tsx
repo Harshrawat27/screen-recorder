@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Faq, FinalCta, Pricing, SiteFooter } from "@/components/home-sections";
+import { CustomerQuote } from "@/components/customer-quote";
 import { ModeSections } from "@/components/hero-modes";
 import { Comparison, FounderNote, MacComingSoon } from "@/components/home-story";
 import { PricingPage } from "@/components/pricing-page";
@@ -41,6 +42,7 @@ export function LocalizedHome({ locale, price }: { locale: OtherLocale; price: n
         <Comparison locale={locale} />
         <FounderNote locale={locale} />
         <MacComingSoon price={price} locale={locale} />
+        <CustomerQuote who="satish" locale={locale} className="pb-24 sm:pb-32" />
         <Pricing price={price} locale={locale} />
         <Faq locale={locale} />
         <FinalCta price={price} locale={locale} />

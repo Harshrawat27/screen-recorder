@@ -1,7 +1,8 @@
 'use client';
 
 import Image from 'next/image';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { CustomerQuote } from '@/components/customer-quote';
 import { useNear } from '@/components/near-clip';
 import { homeStill, homeVideo, type HomeVideo } from '@/lib/home-videos';
 import { HeroVideo } from '@/components/hero-video';
@@ -1029,6 +1030,9 @@ function ModeClip({
   );
 }
 
+// The customer review that follows a mode's section.
+const SECTION_QUOTES: Record<string, 'tracy' | 'arion'> = { instant: 'tracy', studio: 'arion' };
+
 /** One section per mode: heading, the demo in the dark box, then what it can do. */
 export function ModeSections({ locale = 'en' }: { locale?: Locale }) {
   const t = landingCopy(locale);
@@ -1039,9 +1043,10 @@ export function ModeSections({ locale = 'en' }: { locale?: Locale }) {
         const tm = t.modes[base.id as ModeId];
         const m = { ...base, title: tm.title, body: tm.body, features: base.features.map((f, i) => ({ ...f, title: tm.features[i]?.[0] ?? f.title, body: tm.features[i]?.[1] ?? f.body })) };
         const chapters = SECTION_CHAPTERS[m.id];
+        const quote = SECTION_QUOTES[m.id];
         return (
+        <Fragment key={m.id}>
         <section
-          key={m.id}
           id={`${m.id}-mode`}
           className='mx-auto max-w-6xl scroll-mt-20 px-4 pt-24 sm:px-8 sm:pt-32'
         >
@@ -1110,6 +1115,8 @@ export function ModeSections({ locale = 'en' }: { locale?: Locale }) {
             </>
           }
         </section>
+        {quote && <CustomerQuote who={quote} locale={locale} className='pt-24 sm:pt-32' />}
+        </Fragment>
         );
       })}
     </>
