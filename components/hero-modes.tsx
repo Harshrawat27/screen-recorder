@@ -2,6 +2,8 @@
 
 import Image from 'next/image';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useNear } from '@/components/near-clip';
+import { homeStill, homeVideo, type HomeVideo } from '@/lib/home-videos';
 import { HeroVideo } from '@/components/hero-video';
 import type { Locale } from '@/lib/i18n';
 import { type ModeId, landingCopy } from '@/lib/i18n/landing';
@@ -201,7 +203,7 @@ const MODES: {
   suffix: string;
   icon: React.ReactNode;
   wallpaper: string;
-  clip?: string;
+  clip: HomeVideo;
   title: string;
   body: string;
   features: Feature[];
@@ -212,7 +214,7 @@ const MODES: {
     suffix: ' mode',
     icon: I.bolt,
     wallpaper: 'alpine-sunrise-with-a-wooden-rowboat',
-    clip: 'https://assets.showthrough.com/landing%20page/instant%20mode.mp4',
+    clip: 'instant-tab',
     title: 'The standup you can skip.',
     body: 'Record in one click. Stop, and the link is already on your clipboard.',
     features: [
@@ -314,7 +316,7 @@ const MODES: {
     suffix: ' mode',
     icon: I.sparkle,
     wallpaper: 'neon-sunset-highway-through-the-mountains',
-    clip: 'https://assets.showthrough.com/landing%20page/studio-mode-first-section.mp4',
+    clip: 'studio-tab',
     title: 'The demo that sells.',
     body: 'Zooms, a smooth cursor and a background, added for you. Polish it, then export.',
     features: [
@@ -396,7 +398,7 @@ const MODES: {
     suffix: '',
     icon: I.frame,
     wallpaper: 'golden-hour-lavender-valley-cottage',
-    clip: 'https://assets.showthrough.com/landing%20page/screenshot%20small.mp4',
+    clip: 'screenshot-tab',
     title: "The Slack essay you don't have to write.",
     body: 'Grab any part of the page, mark it up and share a link.',
     features: [
@@ -447,7 +449,7 @@ export function HeroModes({ locale = 'en' }: { locale?: Locale }) {
         label: m.label,
         suffix: t.modes[m.id as ModeId].suffix,
         icon: m.icon,
-        clip: m.clip ?? '',
+        clip: m.clip,
       }))}
     />
   );
@@ -455,8 +457,7 @@ export function HeroModes({ locale = 'en' }: { locale?: Locale }) {
 
 // What each mode does, step by step, as tabs in its section below the hero. Every clip is the
 // Instant one for now, until each step has its own.
-const STAND_IN =
-  'https://assets.showthrough.com/landing%20page/instant%20mode.mp4';
+const STAND_IN: HomeVideo = 'instant-tab';
 const square = <rect x='7' y='7' width='10' height='10' rx='2' />;
 const camOff = (
   <>
@@ -480,14 +481,16 @@ const STEPS: Record<string, ClipTab[]> = {
 };
 
 // A mode section that shows one clip, playing on a loop, instead of its steps (for now).
-const SECTION_CLIPS: Record<string, string> = {};
+const SECTION_CLIPS: Record<string, HomeVideo> = {};
 
 // A mode section that shows one video split into chapters, with the timeline under it. `start` is
 // in seconds; each chapter runs until the next one starts (the last, to the end of the video).
+// `length` is the whole video's, so the timeline is right before the video has loaded.
 type Chapter = { id: string; label: string; icon: React.ReactNode; start: number };
-const SECTION_CHAPTERS: Record<string, { src: string; chapters: Chapter[] }> = {
+const SECTION_CHAPTERS: Record<string, { clip: HomeVideo; length: number; chapters: Chapter[] }> = {
   instant: {
-    src: 'https://assets.showthrough.com/landing%20page/showthrough-launch-new-panel.mp4',
+    clip: 'instant-section',
+    length: 37,
     chapters: [
       { id: 'record', label: 'Record', icon: I.record, start: 0 },
       { id: 'stop', label: 'Stop & copy', icon: square, start: 11 },
@@ -495,7 +498,8 @@ const SECTION_CHAPTERS: Record<string, { src: string; chapters: Chapter[] }> = {
     ],
   },
   studio: {
-    src: 'https://assets.showthrough.com/landing%20page/studio-mode.mp4',
+    clip: 'studio-section',
+    length: 43.4,
     chapters: [
       { id: 'background', label: 'Background', icon: I.image, start: 0 },
       { id: 'zoom', label: 'Auto zoom', icon: I.zoom, start: 8 },
@@ -513,7 +517,7 @@ type ClipTab = {
   label: string;
   suffix?: string;
   icon: React.ReactNode;
-  clip: string;
+  clip: HomeVideo;
 };
 
 /**
@@ -527,6 +531,8 @@ function ClipTabs({ name, items }: { name: string; items: ClipTab[] }) {
   const [play, setPlay] = useState(0);
   const item = items.find((m) => m.id === id) ?? items[0];
   const [auto, setAuto] = useState(true);
+  // The first clip gets the whole connection; the other tabs' clips load once it can play through.
+  const [rest, setRest] = useState(false);
   // The line fills as the clip plays (written straight to it, not through React).
   const fillRef = useRef<HTMLSpanElement>(null);
   const onProgress = (p: number) => {
@@ -649,19 +655,21 @@ function ClipTabs({ name, items }: { name: string; items: ClipTab[] }) {
         id={panel}
         className='rounded-[24px] bg-[var(--card)] p-3 sm:rounded-[32px] sm:p-8 lg:p-10'
       >
-        {/* Every clip is loaded up front and stacked; switching tabs fades one in, so nothing waits on the network. */}
+        {/* The clips are stacked; switching tabs fades one in. Each shows its still until it plays. */}
         <div className='grid'>
-          {[...new Set(items.map((m) => m.clip))].map((src) => {
-            const on = src === item.clip;
+          {[...new Set(items.map((m) => m.clip))].map((clip) => {
+            const on = clip === item.clip;
             return (
               <div
-                key={src}
+                key={clip}
                 className={`[grid-area:1/1] transition-opacity duration-300 motion-reduce:transition-none ${
                   on ? 'opacity-100' : 'pointer-events-none opacity-0'
                 }`}
               >
                 <ModeClip
-                  src={src}
+                  clip={clip}
+                  load={on || rest}
+                  onReady={() => setRest(true)}
                   active={on}
                   play={play}
                   loop={!auto}
@@ -705,12 +713,13 @@ const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60))
  * wide as it is long, a playhead runs across, and the video plays round and round. Pressing a
  * chapter jumps there.
  */
-function ChapterTimeline({ name, src, chapters }: { name: string; src: string; chapters: Chapter[] }) {
+function ChapterTimeline({ name, clip, length, chapters }: { name: string; clip: HomeVideo; length: number; chapters: Chapter[] }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const segRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const headRef = useRef<HTMLSpanElement>(null);
   const nowRef = useRef<HTMLSpanElement>(null);
-  const [duration, setDuration] = useState(0);
+  const near = useNear(videoRef);
+  const [duration, setDuration] = useState(length);
   const [at, setAt] = useState(0);
   const starts = chapters.map((c) => c.start);
   const ends = chapters.map((_, k) => (k + 1 < chapters.length ? chapters[k + 1].start : duration || chapters[k].start + 1));
@@ -740,7 +749,7 @@ function ChapterTimeline({ name, src, chapters }: { name: string; src: string; c
   // Off screen: paused; back on screen: playing again.
   useEffect(() => {
     const video = videoRef.current;
-    if (!video) return;
+    if (!video || !near) return;
     if (video.duration > 0) setDuration(video.duration);
     const seen = new IntersectionObserver(([e]) => {
       if (e.isIntersecting) video.play().catch(() => {});
@@ -748,7 +757,7 @@ function ChapterTimeline({ name, src, chapters }: { name: string; src: string; c
     });
     seen.observe(video);
     return () => seen.disconnect();
-  }, []);
+  }, [near]);
 
   const go = (k: number) => {
     const video = videoRef.current;
@@ -763,15 +772,16 @@ function ChapterTimeline({ name, src, chapters }: { name: string; src: string; c
       <div className='overflow-hidden rounded-[16px] sm:rounded-[22px]'>
         <video
           ref={videoRef}
-          src={src}
+          src={near ? homeVideo(clip) : undefined}
+          poster={homeStill(clip)}
           muted
           loop
           playsInline
           preload='auto'
           disablePictureInPicture
           aria-hidden
-          onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
-          className='pointer-events-none block h-auto w-full'
+          onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || length)}
+          className='pointer-events-none block aspect-video h-auto w-full'
         />
       </div>
 
@@ -853,7 +863,7 @@ function StepTimeline({ name, items }: { name: string; items: ClipTab[] }) {
                 className={`[grid-area:1/1] transition-opacity duration-300 motion-reduce:transition-none ${on ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
               >
                 <ModeClip
-                  src={m.clip}
+                  clip={m.clip}
                   active={on}
                   play={play}
                   loop={false}
@@ -913,7 +923,9 @@ function StepTimeline({ name, items }: { name: string; items: ClipTab[] }) {
  * far it has played (for the tab's fill), and ends (to move to the next tab) unless it loops.
  */
 function ModeClip({
-  src,
+  clip,
+  load,
+  onReady,
   active = true,
   play,
   loop,
@@ -921,7 +933,11 @@ function ModeClip({
   onEnded,
   onDuration,
 }: {
-  src: string;
+  clip: HomeVideo;
+  /** Whether to fetch the video yet; until then only its still shows. Left out: once it's near the screen. */
+  load?: boolean;
+  /** Enough of the clip is here to play it through. */
+  onReady?: () => void;
   active?: boolean;
   play: number;
   loop: boolean;
@@ -931,14 +947,21 @@ function ModeClip({
   onDuration?: (seconds: number) => void;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
+  const near = useNear(ref);
+  const fetching = load ?? near;
   const told = useRef(onDuration);
   useEffect(() => {
     told.current = onDuration;
   });
-  // Its length may be known before React is listening, so check once on mount too.
+  const ready = useRef(onReady);
+  useEffect(() => {
+    ready.current = onReady;
+  });
+  // Its length (and that it's ready) may be known before React is listening, so check once on mount too.
   useEffect(() => {
     const video = ref.current;
     if (video && video.readyState >= 1 && video.duration > 0) told.current?.(video.duration);
+    if (video && video.readyState >= 4) ready.current?.();
   }, []);
   const report = useRef(onProgress);
   const ended = useRef(onEnded);
@@ -963,14 +986,14 @@ function ModeClip({
   // Off screen: paused (and not moving on to the next tab); back on screen: playing again.
   useEffect(() => {
     const video = ref.current;
-    if (!video) return;
+    if (!video || !fetching) return;
     const seen = new IntersectionObserver(([e]) => {
       if (e.isIntersecting && live.current) video.play().catch(() => {});
       else video.pause();
     });
     seen.observe(video);
     return () => seen.disconnect();
-  }, []);
+  }, [fetching]);
   // The fill follows the clip every frame, so it moves smoothly.
   useEffect(() => {
     let frame = 0;
@@ -987,18 +1010,20 @@ function ModeClip({
     <div className='overflow-hidden rounded-[16px] sm:rounded-[22px]'>
       <video
         ref={ref}
-        src={src}
+        src={fetching ? homeVideo(clip) : undefined}
+        poster={homeStill(clip)}
         muted
         loop={loop}
         playsInline
         preload='auto'
         disablePictureInPicture
         aria-hidden
+        onCanPlayThrough={() => ready.current?.()}
         onEnded={() => ended.current?.()}
         onLoadedMetadata={(e) => {
           if (e.currentTarget.duration > 0) told.current?.(e.currentTarget.duration);
         }}
-        className='pointer-events-none block h-auto w-full'
+        className='pointer-events-none block aspect-video h-auto w-full'
       />
     </div>
   );
@@ -1040,13 +1065,14 @@ export function ModeSections({ locale = 'en' }: { locale?: Locale }) {
             <div className='mt-12 sm:mt-14'>
               <ChapterTimeline
                 name={tm.tag}
-                src={chapters.src}
+                clip={chapters.clip}
+                length={chapters.length}
                 chapters={chapters.chapters.map((c) => ({ ...c, label: t.chapters[c.id] ?? c.label }))}
               />
             </div>
           ) : SECTION_CLIPS[m.id] ? (
             <div className='mx-auto mt-12 max-w-6xl sm:mt-14'>
-              <ModeClip src={SECTION_CLIPS[m.id]} play={0} loop />
+              <ModeClip clip={SECTION_CLIPS[m.id]} play={0} loop />
             </div>
           ) : STEPS[m.id] ? (
             <div className='mt-12 sm:mt-14'>
@@ -1054,7 +1080,7 @@ export function ModeSections({ locale = 'en' }: { locale?: Locale }) {
             </div>
           ) : m.clip ? (
             <div className='mx-auto mt-12 max-w-6xl sm:mt-14'>
-              <ModeClip src={m.clip} play={0} loop />
+              <ModeClip clip={m.clip} play={0} loop />
             </div>
           ) : (
             <div
