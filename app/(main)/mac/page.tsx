@@ -3,6 +3,7 @@ import Link from "next/link";
 import { SiteFooter } from "@/components/home-sections";
 import { JsonLd } from "@/components/json-ld";
 import { ClipCard, ClipSection, EditorTour, ModeShowcase } from "@/components/mac-landing";
+import { homeStill, homeVideo } from "@/lib/home-videos";
 import { macAsset } from "@/lib/mac-assets";
 import { AppleIcon, SiteNav } from "@/components/site-nav";
 import { CheckIcon, buttonClass } from "@/components/ui";
@@ -182,7 +183,8 @@ export default async function MacPage({ searchParams }: PageProps<"/mac">) {
           <div className="mt-9">
             <div className="mx-auto max-w-5xl overflow-hidden rounded-[22px] border border-line bg-canvas shadow-[0_50px_100px_-50px_rgb(0_0_0/0.5)]" style={{ aspectRatio: "16 / 9" }}>
               <video
-                src={macAsset("perfect-size-mac-recording.mp4")}
+                src={homeVideo("mac")}
+                poster={homeStill("mac")}
                 autoPlay
                 muted
                 loop

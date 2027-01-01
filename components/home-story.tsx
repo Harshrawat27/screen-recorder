@@ -2,7 +2,8 @@ import Image from "next/image";
 import { CheckIcon, LogoMark, buttonClass } from "@/components/ui";
 import { AppleIcon } from "@/components/site-nav";
 import { MACS, MAC_DOWNLOAD_URL, MAC_PRICE } from "@/lib/pricing";
-import { macAsset } from "@/lib/mac-assets";
+import { NearClip } from "@/components/near-clip";
+import { homeStill, homeVideo } from "@/lib/home-videos";
 import { site } from "@/lib/site";
 import { type Locale, fill } from "@/lib/i18n";
 import { landingCopy } from "@/lib/i18n/landing";
@@ -191,9 +192,6 @@ export function FounderNote({ locale = "en" }: { locale?: Locale }) {
 
 /* ---------- Mac app ---------- */
 
-/** The Mac app's 3D MacBook clip (assets.showthrough.com), shown on the home page and on /mac. */
-export const MAC_MOCKUP_CLIP = macAsset("perfect-size-mac-recording.mp4");
-
 // Small marks for the Mac features, drawn as plain line icons.
 const MAC_ICONS = [
   // 3D mockup: a laptop
@@ -239,15 +237,10 @@ export function MacComingSoon({ locale = "en" }: { price?: number; locale?: Loca
       <div className="relative mt-14 sm:mt-16">
         <div aria-hidden className="absolute inset-x-0 -inset-y-10 -z-10 sm:-inset-x-6 rounded-[48px] bg-[radial-gradient(60%_60%_at_50%_45%,rgb(243_87_51/0.16),transparent_70%)] blur-2xl" />
         <div className="overflow-hidden rounded-[24px] border border-line bg-canvas shadow-[0_50px_100px_-50px_rgb(0_0_0/0.55)]" style={{ aspectRatio: "16 / 9" }}>
-          <video
-            src={MAC_MOCKUP_CLIP}
-            autoPlay
-            muted
-            loop
-            playsInline
-            preload="metadata"
-            disablePictureInPicture
-            aria-label="A screen recording shown on a 3D MacBook in the Showthrough Mac app"
+          <NearClip
+            src={homeVideo("mac")}
+            still={homeStill("mac")}
+            label="A screen recording shown on a 3D MacBook in the Showthrough Mac app"
             className="pointer-events-none block size-full object-cover"
           />
         </div>
