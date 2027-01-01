@@ -2,8 +2,8 @@ import { type Locale } from "@/lib/i18n";
 import { site } from "@/lib/site";
 
 // What customers wrote in public reviews, shown on the home page between its sections. Their words
-// stay exactly as written, in English on every language's page, with a link to the review itself.
-type Review = { title: string; text?: string; name: string; place: string; url: string };
+// stay exactly as written, in English on every language's page, with a link to the review where there is one.
+type Review = { title: string; text?: string; name: string; place?: string; url?: string };
 
 const STORE = "Chrome Web Store";
 const REVIEWS = {
@@ -24,8 +24,6 @@ const REVIEWS = {
     title: "Excellent guide to get going and great UI.",
     text: "What an amazing and simple set up. Well done. Give customer ease of mind immediately. Played around with it a little, and again. So easy and obvious. I love great software which is simple and easy to use. I will recommend this to my colleagues.",
     name: "Satish Strömberg",
-    place: "AppSumo",
-    url: "https://appsumo.com/products/showthrough/reviews/excellent-guide-to-get-going-and-great-u-408569/",
   },
 } satisfies Record<string, Review>;
 
@@ -56,9 +54,11 @@ export function CustomerQuote({ who, locale = "en", className = "" }: { who: key
       </blockquote>
       <figcaption className="mt-6 text-[15px]">
         <span className="font-semibold">{review.name}</span>
-        <a href={review.url} target="_blank" rel="noopener noreferrer" className="mt-1 block text-sm text-muted underline decoration-line-strong underline-offset-4 hover:text-text">
-          {t.source(review.place)}
-        </a>
+        {review.place && (
+          <a href={review.url} target="_blank" rel="noopener noreferrer" className="mt-1 block text-sm text-muted underline decoration-line-strong underline-offset-4 hover:text-text">
+            {t.source(review.place)}
+          </a>
+        )}
       </figcaption>
     </figure>
   );
